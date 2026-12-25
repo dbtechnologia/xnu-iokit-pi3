@@ -5,7 +5,7 @@
 # identify each board's own chips at run time (BCM43430Wifi by chip id,
 # BCM43430Bluetooth by LMP subversion, SMSC9514USBDriver/LAN7800USBDriver by
 # USB id) and both boards' Wi-Fi/Bluetooth firmware installed - using the CURRENT from-source kernel
-# (build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped)
+# (build/xnu-latest-build/out/kernel.development.bcm2837-7195.unstripped)
 # instead of the frozen pre-session snapshot in sdcard/. Otherwise
 # byte-for-byte the same recipe as tools/make_sd_image.sh (which builds
 # qemu/hfs_root_test.img for QEMU) -- same partition layout, same real
@@ -61,9 +61,9 @@ mkdir -p qemu
 OUT="${1:-qemu/realhw_root.img}"
 SIZE_MB="${2:-3072}"
 
-KERNEL_SRC="build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped"
+KERNEL_SRC="build/xnu-latest-build/out/kernel.development.bcm2837-7195.unstripped"
 if [ ! -f "$KERNEL_SRC" ]; then
-    echo "error: $KERNEL_SRC not found -- run tools/build_xnu_latest.sh and copy its" >&2
+    echo "error: $KERNEL_SRC not found -- run tools/build_xnu_7195.sh and copy its" >&2
     echo "  output there first (see CLAUDE.md's Build commands section)" >&2
     exit 1
 fi
