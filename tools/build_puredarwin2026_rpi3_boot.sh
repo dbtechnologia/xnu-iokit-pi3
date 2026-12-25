@@ -15,7 +15,7 @@ OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
 BOOT_ARGS="${PUREDARWIN_BOOT_ARGS:-cpus=4 -v}"
 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
 
-for tool in git nix python3 make clang strings; do
+for tool in git nix python3 make strings; do
     command -v "$tool" >/dev/null 2>&1 || { echo "error: required tool '$tool' is not installed" >&2; exit 1; }
 done
 "${CROSS_COMPILE}gcc" --version >/dev/null 2>&1 || {
