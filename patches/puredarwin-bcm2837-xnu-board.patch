@@ -1,7 +1,7 @@
 diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 --- a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 +++ b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
-@@ -303,6 +303,17 @@
+@@ -303,6 +303,16 @@
  #define CORE_NCTRS                     8 /* Placeholder; KPC is not enabled for this target */
  #endif  /* ARM64_BOARD_CONFIG_SUN50I */
  
@@ -162,7 +162,7 @@ diff --git a/src/Kernel/xnu/SETUP/config/doconf b/src/Kernel/xnu/SETUP/config/do
 diff --git a/src/Kernel/xnu/config/MASTER.arm64 b/src/Kernel/xnu/config/MASTER.arm64
 --- a/src/Kernel/xnu/config/MASTER.arm64
 +++ b/src/Kernel/xnu/config/MASTER.arm64
-@@ -52,7 +52,9 @@
+@@ -52,6 +52,8 @@
  #if SOC_IS_VIRTUALIZED
  #  CPU_COUNTERS_BASE = [ ]
 -#else /*!SOC_IS_VIRTUALIZED*/
