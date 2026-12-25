@@ -67,9 +67,16 @@ against the manifest, not merely present in this file.
 ```
 tools/build_xnu_7195.sh          # current integrated baseline (third_party/xnu-7195)
 tools/build_xnu_latest.sh        # isolated Darwin 25.5 / XNU 12377.121.6 BCM2837 kernel target
+tools/build_puredarwin2026_rpi3_boot.sh # opt-in PureDarwin 2026.12.1 boot bundle (not a full OS image)
 tools/build_kexts.sh [outdir]    # compile iokit/*/*.cpp standalone (default: build/kexts)
 ```
 
+- `build_puredarwin2026_rpi3_boot.sh` consumes the PureDarwin source branch
+  `dbtechnologia/PureDarwinXmas2026:gpt/raspberrypi-bcm2837` as a build input,
+  then stages the BCM2837 kernel/KC, xnu-loader, CPIO and dedicated ARM64
+  U-Boot under `build/puredarwin-2026-rpi3-boot/`. It does not modify that
+  source repository or create a complete root filesystem/image. See
+  `docs/puredarwin-2026-bcm2837.md` for the current limits.
 - `build_xnu_latest.sh` targets XNU 12377.121.6 / Darwin 25.5.0 and publishes
   `build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped`.
   It is not yet the full-system build: the driver sync and Apple-family vendor
