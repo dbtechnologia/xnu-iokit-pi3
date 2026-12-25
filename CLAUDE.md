@@ -4,9 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A from-source port of XNU (Darwin 20.3.0 / xnu-7195) to the Raspberry Pi 3
-(BCM2837), booted primarily under QEMU (`-M raspi3`) with real hardware as
-a secondary target. There is no opendirectoryd, no
+An established from-source port of XNU 7195 / Darwin 20.3.0 to the Raspberry Pi 3
+(BCM2837), with an active migration branch targeting PureDarwin 2026.12.1,
+Darwin 25.5.0 and XNU 12377.121.6. The 7195 tree remains the integrated,
+known boot baseline until the migration gates in
+`docs/puredarwin-2026-migration.md` are closed; do not treat the isolated
+latest-kernel build as a working system image. There is no opendirectoryd, no
 prelink/kext-cache pipeline — userland's PID-1 is real, dynamically-linked
 `launchd.macho` (`tools/userland_staging/build_launchd.sh`), an explicit
 "outright replace" of this project's earlier custom static PID-1
@@ -62,10 +65,17 @@ against the manifest, not merely present in this file.
 ## Build commands
 
 ```
-tools/build_xnu_7195.sh          # build the kernel (third_party/xnu-7195, branch bcm2837-bringup)
+tools/build_xnu_7195.sh          # current integrated baseline (third_party/xnu-7195)
+tools/build_xnu_latest.sh        # isolated Darwin 25.5 / XNU 12377.121.6 BCM2837 kernel target
 tools/build_kexts.sh [outdir]    # compile iokit/*/*.cpp standalone (default: build/kexts)
 ```
 
+- `build_xnu_latest.sh` targets XNU 12377.121.6 / Darwin 25.5.0 and publishes
+  `build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped`.
+  It is not yet the full-system build: the driver sync and Apple-family vendor
+  helpers below still target `third_party/xnu-7195`, and userland compatibility
+  has not been closed. Do not point `runvm.sh` or the SD-image scripts at this
+  artifact until the gates in `docs/puredarwin-2026-migration.md` pass.
 - `build_xnu_7195.sh` requires the live/daily-driver Xcode's `iPhoneOS`
   SDK (`SDKROOT=iphoneos`, `PLATFORM=iPhoneOS` — BCM2837 is embedded-only
   upstream; do not mix with `SDKROOT=macosx`, it desyncs `CONFIG_EMBEDDED`
