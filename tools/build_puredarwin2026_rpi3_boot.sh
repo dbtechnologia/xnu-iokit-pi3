@@ -179,8 +179,31 @@ CONFIG
 echo "+ preparing Raspberry Pi bootable FAT partition"
 # Raspberry Pi firmware needs a conventional FAT MBR entry. Keep GPT intact
 # for xnu-loader and the Darwin root volume.
-sgdisk --hybrid=1:0C "$IMAGE"
-sfdisk --activate "$IMAGE" 1
+sgdisk --hybrid=1:EE "$IMAGE"
+# sgdisk derives MBR type 0xEF from the GPT ESP GUID. The Pi 3 ROM expects
+# FAT32-LBA type 0x0C in the first MBR slot, so correct that one type byte.
+python3 - "$IMAGE" <<'PYMBR'
+import pathlib
+import sys
+
+image = pathlib.Path(sys.argv[1])
+with image.open("r+b") as disk:
+    disk.seek(510)
+    if disk.read(2) != b"\x55\xaa":
+        raise SystemExit("error: hybrid MBR signature is missing")
+    disk.seek(446)
+    entry = bytearray(disk.read(16))
+    if len(entry) != 16 or entry[4] not in (0x0B, 0x0C, 0xEF):
+        raise SystemExit(f"error: unexpected first MBR partition type 0x{entry[4]:02x}")
+    entry[4] = 0x0C
+    disk.seek(446)
+    disk.write(entry)
+PYMBR
+sgdisk -O "$IMAGE" | tee "$OUT_DIR/mbr-partitions.txt"
+grep -Eqi '0C|0c' "$OUT_DIR/mbr-partitions.txt" || {
+    echo "error: first MBR partition is not FAT32-LBA type 0x0C" >&2
+    exit 1
+}
 ESP_START="$(sgdisk -i 1 "$IMAGE" | sed -n 's/.*First sector: *\([0-9][0-9]*\).*/\1/p')"
 [ -n "$ESP_START" ] || {
     echo "error: cannot determine EFI System Partition offset" >&2
