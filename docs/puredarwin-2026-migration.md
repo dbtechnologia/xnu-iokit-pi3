@@ -38,8 +38,9 @@ Do not switch the default build, QEMU boot, or real-hardware SD image to XNU 123
 
 - Verify the exact `third_party/xnu-latest` fork/ref resolves to XNU 12377.121.6 and contains the BCM2837 board configuration.
 - Build the RELEASE ARM64 BCM2837 kernel and its matching Kernel Collection from a clean dependency state.
-- Build the pinned ARM64 xnu-loader and dedicated ARM64 U-Boot with the Pi 3B+ FDT and an explicit `booti` command.
-- Verify the CPIO contains the matching Kernel Collection and boot arguments.
+- Build the complete `image-arm64-bcm2837` disk image, including the XNU/KC, EFI `BOOTAA64.EFI` loader and ext4 Darwin root filesystem.
+- Build pinned ARM64 U-Boot for the Pi 3B+ and configure its EFI boot command; install pinned Raspberry Pi firmware.
+- Verify the hybrid MBR exposes the first FAT partition as type `0x0C`, inspect the EFI files, and run GPT consistency checks.
 - Record the actual output paths, source revisions, architecture, kernel version, and build logs.
 - Ensure build scripts publish only newly produced artifacts; never silently reuse stale kernels or boot bundles.
 
@@ -59,7 +60,7 @@ Do not switch the default build, QEMU boot, or real-hardware SD image to XNU 123
 
 ### Gate D — Pi 3B+ boot and hardware
 
-- Validate the U-Boot built-in BCM2837B0 FDT handoff, memory map, UART, interrupt routing, timer, SMP, SD root, USB hub, LAN7800 Ethernet, CYW43455 Wi-Fi, and BCM4345C0 Bluetooth.
+- Validate U-Boot's BCM2837B0 device-tree handoff to the EFI xnu-loader, memory map, UART, interrupt routing, timer, SMP and SD root, then USB hub, LAN7800 Ethernet, CYW43455 Wi-Fi and BCM4345C0 Bluetooth.
 - Verify the serial console and interactive shell before moving to higher-level services.
 - Test on a physical Pi 3B+; QEMU success alone does not verify board-specific peripherals.
 
@@ -69,9 +70,16 @@ Do not switch the default build, QEMU boot, or real-hardware SD image to XNU 123
 - Add a distinct BCM2711 platform profile and required drivers for Pi 4; do not assume BCM2837 peripherals or addresses apply.
 - Evaluate Pi 2 by exact board revision and CPU architecture. Pi 2 v1.0/v1.1 is 32-bit-only; Pi 2 v1.2 is BCM2837/ARM64-capable. Do not promise one image for all Pi 2 revisions without a validated boot path.
 
-## Boot-bundle status
+## Raspberry Pi 3B+ image status
 
-The opt-in build command is `tools/build_puredarwin2026_rpi3_boot.sh`. It stages the XNU 12377.121.6 kernel/KC, xnu-loader, CPIO initrd, U-Boot and Pi firmware under `build/puredarwin-2026-rpi3-boot/`. Its GitHub Actions workflow currently checks shell syntax and the CPIO packer self-test; it does not perform the Nix kernel build, U-Boot build, QEMU boot or physical-hardware validation. The bundle is a boot-chain milestone only, not the complete PureDarwin 2026 system.
+The build command is `tools/build_puredarwin2026_rpi3_boot.sh`. It builds the
+PureDarwin Nix output `image-arm64-bcm2837`, adds pinned Pi firmware and a
+dedicated ARM64 U-Boot, verifies the FAT/EFI contents and GPT, then creates
+raw and xz-compressed disk images plus checksums. GitHub Actions now runs
+this full build on pushes to the migration branch and publishes a
+prerelease only after a successful build. The image remains experimental:
+Actions does not test boot on a physical Raspberry Pi, and the storage
+driver and peripheral support still require hardware validation.
 
 ## Safety rules for the migration branch
 
