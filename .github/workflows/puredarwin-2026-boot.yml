@@ -41,8 +41,17 @@ jobs:
           lines = patch_text.splitlines()
           header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
           i = 0
+          new_file = False
           hunks = 0
           while i < len(lines):
+              if lines[i].startswith("diff --git "):
+                  new_file = False
+                  i += 1
+                  continue
+              if lines[i] == "--- /dev/null":
+                  new_file = True
+                  i += 1
+                  continue
               if not lines[i].startswith("@@ "):
                   i += 1
                   continue
@@ -73,7 +82,7 @@ jobs:
                       f"hunk count mismatch at line {i}: expected "
                       f"{old_expected}/{new_expected}, got {old_seen}/{new_seen}"
                   )
-              if context_seen == 0:
+              if context_seen == 0 and not new_file:
                   raise SystemExit(f"zero-context hunk rejected by policy near line {i}")
               hunks += 1
           if hunks == 0:
