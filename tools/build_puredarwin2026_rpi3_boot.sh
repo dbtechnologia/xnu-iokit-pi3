@@ -24,13 +24,18 @@ done
 }
 
 mkdir -p "$(dirname "$PD_SRC")" "$(dirname "$UBOOT_SRC")" "$OUT_DIR"
+# Clear only artifacts owned by this staging script. Never touch the legacy
+# sdcard directory or any existing disk image.
+rm -rf "$OUT_DIR/puredarwin" "$OUT_DIR/u-boot-build"
+rm -f "$OUT_DIR/u-boot.bin" "$OUT_DIR/README.txt" "$OUT_DIR/config.txt" \
+    "$OUT_DIR/bootcode.bin" "$OUT_DIR/start.elf" "$OUT_DIR/fixup.dat"
 if [ ! -d "$PD_SRC/.git" ]; then
     echo "+ cloning PureDarwin 2026 at $PD_REF (including submodules)"
     git clone --recurse-submodules --branch "$PD_REF" "$PD_REPO_URL" "$PD_SRC"
 else
     current="$(git -C "$PD_SRC" branch --show-current)"
     [ "$current" = "$PD_REF" ] || { echo "error: $PD_SRC is on '$current', expected '$PD_REF'" >&2; exit 1; }
-    git -C "$PD_SRC" diff --quiet || { echo "error: PureDarwin checkout has uncommitted changes: $PD_SRC" >&2; exit 1; }
+    [ -z "$(git -C "$PD_SRC" status --porcelain)" ] || { echo "error: PureDarwin checkout has uncommitted changes: $PD_SRC" >&2; exit 1; }
     git -C "$PD_SRC" submodule update --init --recursive
 fi
 
@@ -41,6 +46,10 @@ fi
 if [ ! -d "$UBOOT_SRC/.git" ]; then
     echo "+ cloning Raspberry Pi U-Boot fork at $UBOOT_REF"
     git clone --branch "$UBOOT_REF" "$UBOOT_REPO_URL" "$UBOOT_SRC"
+else
+    current="$(git -C "$UBOOT_SRC" branch --show-current)"
+    [ "$current" = "$UBOOT_REF" ] || { echo "error: U-Boot checkout is on an unexpected branch" >&2; exit 1; }
+    [ -z "$(git -C "$UBOOT_SRC" status --porcelain)" ] || { echo "error: U-Boot checkout has uncommitted changes: $UBOOT_SRC" >&2; exit 1; }
 fi
 
 [ -f "$UBOOT_SRC/configs/rpi_arm64_defconfig" ] || { echo "error: U-Boot lacks configs/rpi_arm64_defconfig" >&2; exit 1; }
