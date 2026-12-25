@@ -1,7 +1,7 @@
 diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 --- a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 +++ b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
-@@ -302,6 +302,16 @@
+@@ -303,6 +303,15 @@
  #define CORE_NCTRS                     8 /* Placeholder; KPC is not enabled for this target */
  #endif  /* ARM64_BOARD_CONFIG_SUN50I */
  
@@ -20,7 +20,7 @@ diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h b/src/Kernel/xn
 diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/Makefile b/src/Kernel/xnu/pexpert/pexpert/arm64/Makefile
 --- a/src/Kernel/xnu/pexpert/pexpert/arm64/Makefile
 +++ b/src/Kernel/xnu/pexpert/pexpert/arm64/Makefile
-@@ -37,6 +37,7 @@ PRIVATE_KERNELFILES = \
+@@ -34,6 +34,7 @@ PRIVATE_KERNELFILES = \
  	VMAPPLE.h \
  	QEMUVIRT.h \
  	SUN50I.h \
@@ -32,7 +32,7 @@ diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h b/src/Kernel/xnu/pex
 new file mode 100644
 --- /dev/null
 +++ b/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,26 @@
 +#ifndef _PEXPERT_ARM_BCM2837_H
 +#define _PEXPERT_ARM_BCM2837_H
 +
@@ -62,7 +62,7 @@ new file mode 100644
 diff --git a/src/Kernel/xnu/osfmk/arm64/proc_reg.h b/src/Kernel/xnu/osfmk/arm64/proc_reg.h
 --- a/src/Kernel/xnu/osfmk/arm64/proc_reg.h
 +++ b/src/Kernel/xnu/osfmk/arm64/proc_reg.h
-@@ -263,6 +263,11 @@
+@@ -263,4 +263,10 @@
  #define MMU_I_CLINE 6
  #define MMU_CLINE   6
  
