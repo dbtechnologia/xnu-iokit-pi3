@@ -109,8 +109,15 @@ make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" ol
 grep -Fxq 'CONFIG_USE_BOOTCOMMAND=y' "$UBOOT_BUILD/.config" || { echo "error: U-Boot default boot command is not enabled" >&2; exit 1; }
 grep -Fxq "CONFIG_DEFAULT_DEVICE_TREE=\"$UBOOT_DTB\"" "$UBOOT_BUILD/.config" || { echo "error: U-Boot did not select $UBOOT_DTB" >&2; exit 1; }
 grep -Fq 'xnu-loader.Image' "$UBOOT_BUILD/.config" || { echo "error: U-Boot boot command was not retained by Kconfig" >&2; exit 1; }
-grep -q '^CONFIG_CMD_BOOTEFI=y
+grep -q '^CONFIG_CMD_BOOTEFI=y$' "$UBOOT_BUILD/.config" || { echo "error: CMD_BOOTEFI is not enabled" >&2; exit 1; }
+grep -q '^CONFIG_EFI_LOADER=y$' "$UBOOT_BUILD/.config" || { echo "error: EFI_LOADER is not enabled" >&2; exit 1; }
+grep -q '^CONFIG_CMD_FAT=y$' "$UBOOT_BUILD/.config" || { echo "error: CMD_FAT is not enabled" >&2; exit 1; }
+grep -q '^CONFIG_CMD_MMC=y$' "$UBOOT_BUILD/.config" || { echo "error: CMD_MMC is not enabled" >&2; exit 1; }
+make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" -j"$(getconf _NPROCESSORS_ONLN)" u-boot.bin
 [ -s "$UBOOT_BUILD/u-boot.bin" ] || { echo "error: U-Boot did not produce u-boot.bin" >&2; exit 1; }
+strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "bootefi" || { echo "error: U-Boot binary lacks bootefi" >&2; exit 1; }
+strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "BOOTAA64.EFI" || { echo "error: U-Boot binary lacks EFI loader path" >&2; exit 1; }
+ || { echo "error: U-Boot did not produce u-boot.bin" >&2; exit 1; }
 strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "xnu-loader.Image" || { echo "error: U-Boot binary lacks the PureDarwin boot command" >&2; exit 1; }
 strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "bootefi" || { echo "error: U-Boot binary lacks bootefi" >&2; exit 1; }
 strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "BOOTAA64.EFI" || { echo "error: U-Boot binary lacks EFI loader path" >&2; exit 1; }
