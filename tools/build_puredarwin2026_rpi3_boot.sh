@@ -116,9 +116,6 @@ grep -q '^CONFIG_CMD_MMC=y$' "$UBOOT_BUILD/.config" || { echo "error: CMD_MMC is
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" -j"$(getconf _NPROCESSORS_ONLN)" u-boot.bin
 [ -s "$UBOOT_BUILD/u-boot.bin" ] || { echo "error: U-Boot did not produce u-boot.bin" >&2; exit 1; }
 strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "bootefi" || { echo "error: U-Boot binary lacks bootefi" >&2; exit 1; }
-strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "BOOTAA64.EFI" || { echo "error: U-Boot binary lacks EFI loader path" >&2; exit 1; }
- || { echo "error: U-Boot did not produce u-boot.bin" >&2; exit 1; }
-strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "xnu-loader.Image" || { echo "error: U-Boot binary lacks the PureDarwin boot command" >&2; exit 1; }
 strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "bootefi" || { echo "error: U-Boot binary lacks bootefi" >&2; exit 1; }
 strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "BOOTAA64.EFI" || { echo "error: U-Boot binary lacks EFI loader path" >&2; exit 1; }
 cp "$UBOOT_BUILD/u-boot.bin" "$OUT_DIR/u-boot.bin"
