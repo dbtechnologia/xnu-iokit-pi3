@@ -45,6 +45,11 @@
 	#address-cells = <2>;
 	#size-cells = <2>;
 
+	/* Shared BCM2837 SoC identity for Pi 3B, Pi 3B+ and Pi 2 v1.2. */
+	compatible = "brcm,bcm2837";
+	/* ARM peripheral base; DTB cells are big-endian. */
+	peripheral-base = <0x3f000000>;
+
 	/* Real, unmodified Apple IODTPlatformExpert::getMachineName()
 	 * (iokit/Kernel/IOPlatformExpert.cpp) reads this exact property
 	 * (gIODTModelKey == "model") off the root node's provider and
