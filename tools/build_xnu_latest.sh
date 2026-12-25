@@ -21,7 +21,9 @@ PUBLISHED="$BUILD_ROOT/out/kernel.development.bcm2837-12377.unstripped"
 # Remove prior outputs before a build so a successful no-op or partial build
 # cannot be mistaken for a fresh Darwin 25 kernel. A failed build leaves no
 # published latest-kernel artifact to consume accidentally.
-if [[ " $* " != *" clean "* ]]; then
+if [[ " $* " == *" clean "* ]]; then
+	rm -f "$PUBLISHED"
+else
 	rm -f "$BUILT" "$PUBLISHED"
 fi
 
