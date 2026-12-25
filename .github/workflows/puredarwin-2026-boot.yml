@@ -1,5 +1,5 @@
 # Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: NOASSERTION
-name: PureDarwin 2026 Raspberry Pi boot tooling
+name: PureDarwin 2026 Raspberry Pi 3B+ image and release
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   static-and-cpio:
@@ -38,10 +38,9 @@ jobs:
           bash -n tools/build_puredarwin2026_rpi3_boot.sh
           bash -n tools/build_xnu_latest.sh
 
-
-  full-bcm2837-boot-build:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    name: Build PureDarwin 2026 BCM2837 boot bundle
+  full-bcm2837-image-build:
+    needs: static-and-cpio
+    name: Build full PureDarwin 2026 Raspberry Pi 3B+ image
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -51,8 +50,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            bc bison build-essential flex gcc-aarch64-linux-gnu gdisk mtools \
-            libncurses-dev libssl-dev python3-dev swig
+            bc bison build-essential curl file flex gcc-aarch64-linux-gnu \
+            gdisk mtools libncurses-dev libssl-dev python3-dev swig xz-utils
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31
@@ -63,15 +62,42 @@ jobs:
             extra-substituters = https://hydra.lab004.dev
             extra-trusted-public-keys = hydra.lab004.dev-1:gPXVaEarmWgIFDuqmpf+9gXetBCC9jxzkZg+CZ8cC+M=
 
-      - name: Build kernel, KC, loader and U-Boot staging bundle
+      - name: Build full disk image and Raspberry Pi boot firmware
         env:
           CROSS_COMPILE: aarch64-linux-gnu-
           OUT_DIR: build/puredarwin-2026-rpi3-boot
         run: tools/build_puredarwin2026_rpi3_boot.sh
 
-      - name: Upload boot staging bundle
+      - name: Upload reproducible build outputs
         uses: actions/upload-artifact@v4
         with:
-          name: puredarwin-2026-rpi3-boot-staging
-          path: build/puredarwin-2026-rpi3-boot/**
+          name: puredarwin-2026-rpi3bplus-image
+          path: |
+            build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img
+            build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img.xz
+            build/puredarwin-2026-rpi3-boot/u-boot.bin
+            build/puredarwin-2026-rpi3-boot/README.txt
+            build/puredarwin-2026-rpi3-boot/RELEASE_NOTES.md
+            build/puredarwin-2026-rpi3-boot/SHA256SUMS
           if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish GitHub prerelease with the disk image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/gpt/puredarwin-2026-migration'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT_DIR: build/puredarwin-2026-rpi3-boot
+        run: |
+          set -euo pipefail
+          TAG="puredarwin-2026-rpi3bplus-${GITHUB_SHA::12}"
+          gh release create "$TAG" \
+            "$OUT_DIR/puredarwin-rpi3.img" \
+            "$OUT_DIR/puredarwin-rpi3.img.xz" \
+            "$OUT_DIR/u-boot.bin" \
+            "$OUT_DIR/README.txt" \
+            "$OUT_DIR/SHA256SUMS" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "PureDarwin 2026.12.1 — Raspberry Pi 3B+ (experimental)" \
+            --notes-file "$OUT_DIR/RELEASE_NOTES.md" \
+            --prerelease
