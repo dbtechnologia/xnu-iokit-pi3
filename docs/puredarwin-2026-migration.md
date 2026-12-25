@@ -1,0 +1,73 @@
+# PureDarwin 2026 migration
+
+## Target
+
+- Distribution baseline: PureDarwin 2026.12.1
+- Darwin kernel release: 25.5.0
+- XNU source release: 12377.121.6
+- Primary board: Raspberry Pi 3 Model B+
+- Initial hardware family: BCM2837 / BCM2837B0
+- Follow-on board targets: Raspberry Pi 3, Raspberry Pi 4 (BCM2711), and Raspberry Pi 2 where the CPU revision supports the selected kernel architecture.
+
+The migration is an in-place evolution of this repository. Do not replace the existing Raspberry Pi work with an unrelated upstream tree, and do not implement Giannini Lab as part of this project.
+
+## Repository and branch
+
+The implementation repository is `dbtechnologia/xnu-iokit-pi3`.
+The migration work is being isolated on `gpt/puredarwin-2026-migration`; keep `master` unchanged until the migration has passed its build and boot gates.
+
+## Audit findings (2026-12-25)
+
+1. The repository's established, end-to-end build path is still XNU 7195 / Darwin 20.3:
+   - `build_everything.sh` invokes `tools/build_xnu_7195.sh`.
+   - `runvm.sh` boots `kernel.development.bcm2837-7195.unstripped`.
+   - `tools/make_realhw_sd_image.sh` packages that same 7195 kernel.
+2. An isolated `tools/build_xnu_latest.sh` already targets XNU 12377.121.6 / Darwin 25.5.0 and configures `MACHINE_CONFIGS=BCM2837`. It now publishes its unstripped kernel to `build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped`.
+3. The latest-kernel script does not yet perform the driver synchronization and Apple-family vendoring performed by `tools/build_xnu_7195.sh`. The existing helpers (`sync_iokit_drivers.sh`, `vendor_usb_into_xnu.sh`, `vendor_iographics_into_xnu.sh`, `vendor_iohid_into_xnu.sh`, `vendor_ioaudio_into_xnu.sh`, and `vendor_netbt_into_xnu.sh`) are explicitly hard-coded to `third_party/xnu-7195`.
+4. The standalone IOKit compile path, `tools/build_kexts.sh`, uses the Xcode 12 / iPhoneOS SDK vintage associated with XNU 7195. It is not evidence that those sources compile against XNU 12377.
+5. The userland build and image provisioning contain assumptions about the older kernel's syscall, IOKit, storage, and boot contracts. They require a compatibility audit against Darwin 25 before the newer kernel can be treated as the system kernel.
+6. The existing device-support document describes Pi 3B and 3B+ as supported and Pi 2 / Pi 4 as unsupported. That is the current repository status, not the desired final scope.
+
+## Migration gates
+
+Do not switch the default build, QEMU boot, or real-hardware SD image to XNU 12377 until all applicable gates below are closed.
+
+### Gate A — source and build reproducibility
+
+- Verify the exact `third_party/xnu-latest` fork/ref resolves to XNU 12377.121.6 and contains the BCM2837 board configuration.
+- Build the DEVELOPMENT ARM64 BCM2837 kernel from a clean dependency state.
+- Record the actual output path, Mach-O architecture, kernel version, and build log.
+- Ensure the build script publishes only a newly produced kernel; never silently reuse a stale artifact.
+
+### Gate B — IOKit and platform integration
+
+- Port/synchronize the BCM2837 platform expert, interrupt controller, SD, DMA, mailbox, USB/DWC2, Ethernet, Wi-Fi, Bluetooth, audio, VCHIQ, V3D, and framebuffer integration to the XNU 12377 tree.
+- Port the Apple USB, HID, graphics, audio, networking, storage, and Bluetooth dependencies that the selected board configuration actually needs.
+- Reconcile `conf/files`, per-object compiler flags, generated MIG/IIG sources, private-header compatibility, and kernel ABI changes.
+- Keep source-of-truth files in this repository; generated/vendor copies must be reproducible and must not overwrite uncommitted work.
+
+### Gate C — userland and root filesystem
+
+- Audit the Darwin 25 syscall and Mach trap interfaces used by launchd, dyld, libSystem, networking, storage, and the shipped commands.
+- Rebuild or port userland components against the Darwin 25 SDK/API vintage; do not assume a successful XNU link proves userland compatibility.
+- Verify the boot filesystem, root filesystem, device nodes, launchd PID 1 hand-off, and required firmware payloads.
+- Check kernel/userland version agreement and fail image creation when incompatible artifacts are mixed.
+
+### Gate D — Pi 3B+ boot and hardware
+
+- Validate device tree, memory map, UART, interrupt routing, timer, SMP, SD root, USB hub, LAN7800 Ethernet, CYW43455 Wi-Fi, and BCM4345C0 Bluetooth.
+- Verify the serial console and interactive shell before moving to higher-level services.
+- Test on a physical Pi 3B+; QEMU success alone does not verify board-specific peripherals.
+
+### Gate E — board expansion
+
+- Reuse the BCM2837 platform only where the hardware contract is genuinely shared.
+- Add a distinct BCM2711 platform profile and required drivers for Pi 4; do not assume BCM2837 peripherals or addresses apply.
+- Evaluate Pi 2 by exact board revision and CPU architecture. Pi 2 v1.0/v1.1 is 32-bit-only; Pi 2 v1.2 is BCM2837/ARM64-capable. Do not promise one image for all Pi 2 revisions without a validated boot path.
+
+## Safety rules for the migration branch
+
+- Keep the known 7195 boot/image path available as a comparison baseline until the Darwin 25 path is complete.
+- Never label a kernel, image, board, or peripheral as working unless the relevant build, QEMU, or physical-hardware test actually passed.
+- Prefer one integrated verification pass after source and dependency audits; avoid repeating boot tests while known compile/link integration gaps remain.
+- Do not merge the migration branch into `master` until the build and hardware gates are documented with evidence.
