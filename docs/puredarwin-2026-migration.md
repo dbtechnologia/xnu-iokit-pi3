@@ -22,8 +22,10 @@ The migration work is being isolated on `gpt/puredarwin-2026-migration`; keep `m
    - `build_everything.sh` invokes `tools/build_xnu_7195.sh`.
    - `runvm.sh` boots `kernel.development.bcm2837-7195.unstripped`.
    - `tools/make_realhw_sd_image.sh` packages that same 7195 kernel.
-2. An isolated `tools/build_xnu_latest.sh` already targets XNU 12377.121.6 / Darwin 25.5.0 and configures `MACHINE_CONFIGS=BCM2837`. It now publishes its unstripped kernel to `build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped`.
-3. The latest-kernel script does not yet perform the driver synchronization and Apple-family vendoring performed by `tools/build_xnu_7195.sh`. The existing helpers (`sync_iokit_drivers.sh`, `vendor_usb_into_xnu.sh`, `vendor_iographics_into_xnu.sh`, `vendor_iohid_into_xnu.sh`, `vendor_ioaudio_into_xnu.sh`, and `vendor_netbt_into_xnu.sh`) are explicitly hard-coded to `third_party/xnu-7195`.
+2. The PureDarwin 2026.12.1 source/build branch is `dbtechnologia/PureDarwinXmas2026:gpt/raspberrypi-bcm2837`. This is an upstream build input for this integration repository, not the repository in which Raspberry Pi integration changes are being made. No changes are to be committed to that source repository as part of this task.
+3. That PureDarwin branch exposes Nix outputs for the XNU 12377.121.6 BCM2837 RELEASE kernel, matching Kernel Collection, and ARM64 `xnu-loader.Image`. The integration script `tools/build_puredarwin2026_rpi3_boot.sh` consumes those outputs and stages a separate boot bundle with a newc CPIO initrd and a dedicated ARM64 U-Boot binary.
+4. `tools/build_xnu_latest.sh` is a separate direct-XNU experiment; it is not the source of the PureDarwin Kernel Collection or the complete boot bundle. It publishes to `build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped`.
+5. The legacy driver synchronization and Apple-family vendoring helpers (`sync_iokit_drivers.sh`, `vendor_usb_into_xnu.sh`, `vendor_iographics_into_xnu.sh`, `vendor_iohid_into_xnu.sh`, `vendor_ioaudio_into_xnu.sh`, and `vendor_netbt_into_xnu.sh`) are explicitly hard-coded to `third_party/xnu-7195`; they do not port those drivers to XNU 12377.
 4. The standalone IOKit compile path, `tools/build_kexts.sh`, uses the Xcode 12 / iPhoneOS SDK vintage associated with XNU 7195. It is not evidence that those sources compile against XNU 12377.
 5. The userland build and image provisioning contain assumptions about the older kernel's syscall, IOKit, storage, and boot contracts. They require a compatibility audit against Darwin 25 before the newer kernel can be treated as the system kernel.
 6. The existing device-support document describes Pi 3B and 3B+ as supported and Pi 2 / Pi 4 as unsupported. That is the current repository status, not the desired final scope.
@@ -35,9 +37,11 @@ Do not switch the default build, QEMU boot, or real-hardware SD image to XNU 123
 ### Gate A — source and build reproducibility
 
 - Verify the exact `third_party/xnu-latest` fork/ref resolves to XNU 12377.121.6 and contains the BCM2837 board configuration.
-- Build the DEVELOPMENT ARM64 BCM2837 kernel from a clean dependency state.
-- Record the actual output path, Mach-O architecture, kernel version, and build log.
-- Ensure the build script publishes only a newly produced kernel; never silently reuse a stale artifact.
+- Build the RELEASE ARM64 BCM2837 kernel and its matching Kernel Collection from a clean dependency state.
+- Build the pinned ARM64 xnu-loader and dedicated ARM64 U-Boot with the Pi 3B+ FDT and an explicit `booti` command.
+- Verify the CPIO contains the matching Kernel Collection and boot arguments.
+- Record the actual output paths, source revisions, architecture, kernel version, and build logs.
+- Ensure build scripts publish only newly produced artifacts; never silently reuse stale kernels or boot bundles.
 
 ### Gate B — IOKit and platform integration
 
@@ -55,7 +59,7 @@ Do not switch the default build, QEMU boot, or real-hardware SD image to XNU 123
 
 ### Gate D — Pi 3B+ boot and hardware
 
-- Validate device tree, memory map, UART, interrupt routing, timer, SMP, SD root, USB hub, LAN7800 Ethernet, CYW43455 Wi-Fi, and BCM4345C0 Bluetooth.
+- Validate the U-Boot built-in BCM2837B0 FDT handoff, memory map, UART, interrupt routing, timer, SMP, SD root, USB hub, LAN7800 Ethernet, CYW43455 Wi-Fi, and BCM4345C0 Bluetooth.
 - Verify the serial console and interactive shell before moving to higher-level services.
 - Test on a physical Pi 3B+; QEMU success alone does not verify board-specific peripherals.
 
@@ -64,6 +68,10 @@ Do not switch the default build, QEMU boot, or real-hardware SD image to XNU 123
 - Reuse the BCM2837 platform only where the hardware contract is genuinely shared.
 - Add a distinct BCM2711 platform profile and required drivers for Pi 4; do not assume BCM2837 peripherals or addresses apply.
 - Evaluate Pi 2 by exact board revision and CPU architecture. Pi 2 v1.0/v1.1 is 32-bit-only; Pi 2 v1.2 is BCM2837/ARM64-capable. Do not promise one image for all Pi 2 revisions without a validated boot path.
+
+## Boot-bundle status
+
+The opt-in build command is `tools/build_puredarwin2026_rpi3_boot.sh`. It stages the XNU 12377.121.6 kernel/KC, xnu-loader, CPIO initrd, U-Boot and Pi firmware under `build/puredarwin-2026-rpi3-boot/`. Its GitHub Actions workflow currently checks shell syntax and the CPIO packer self-test; it does not perform the Nix kernel build, U-Boot build, QEMU boot or physical-hardware validation. The bundle is a boot-chain milestone only, not the complete PureDarwin 2026 system.
 
 ## Safety rules for the migration branch
 
