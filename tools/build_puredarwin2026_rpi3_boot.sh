@@ -16,7 +16,7 @@ OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
 BOOT_ARGS="${PUREDARWIN_BOOT_ARGS:-cpus=4 wifi=1 -v}"
 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
 
-for tool in git nix python3 make strings; do
+for tool in git nix python3 make strings sgdisk sfdisk mcopy mdir; do
     command -v "$tool" >/dev/null 2>&1 || { echo "error: required tool '$tool' is not installed" >&2; exit 1; }
 done
 "${CROSS_COMPILE}gcc" --version >/dev/null 2>&1 || {
@@ -28,7 +28,7 @@ mkdir -p "$(dirname "$PD_SRC")" "$(dirname "$UBOOT_SRC")" "$OUT_DIR"
 # Clear only artifacts owned by this staging script. Never touch the legacy
 # sdcard directory or any existing disk image.
 rm -rf "$OUT_DIR/puredarwin" "$OUT_DIR/u-boot-build"
-rm -f "$OUT_DIR/u-boot.bin" "$OUT_DIR/README.txt" "$OUT_DIR/config.txt" \
+rm -f "$OUT_DIR/u-boot.bin" "$OUT_DIR/README.txt" "$OUT_DIR/config.txt" "$OUT_DIR/puredarwin-rpi3.img" \
     "$OUT_DIR/bootcode.bin" "$OUT_DIR/start.elf" "$OUT_DIR/fixup.dat"
 if [ ! -d "$PD_SRC/.git" ]; then
     echo "+ cloning PureDarwin 2026 at $PD_REF (including submodules)"
@@ -62,33 +62,16 @@ case "$SYSTEM" in
     *) echo "error: unsupported Nix host system: $SYSTEM" >&2; exit 1 ;;
 esac
 
-echo "+ building XNU 12377.121.6 BCM2837 kernel"
-KERNEL_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.$SYSTEM.kernel.arm64.bcm2837.release")"
-echo "+ building BCM2837 boot Kernel Collection"
-KC_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.$SYSTEM.kc.arm64.bcm2837")"
-echo "+ building PureDarwin ARM64 booti loader"
-LOADER_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.$SYSTEM.pd.arm64.xnu-loader-bcm2837")"
+echo "+ building complete PureDarwin BCM2837 disk image"
+IMAGE_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#image-arm64-bcm2837")"
+IMAGE_SOURCE="$IMAGE_OUT/puredarwin-rpi3.img"
+[ -s "$IMAGE_SOURCE" ] || { echo "error: expected full disk image missing: $IMAGE_SOURCE" >&2; exit 1; }
+IMAGE="$OUT_DIR/puredarwin-rpi3.img"
+cp "$IMAGE_SOURCE" "$IMAGE"
 
-KERNEL_BIN="$KERNEL_OUT/System/Library/Kernels/kernel.release.bcm2837"
-KC_BIN="$KC_OUT/kernel"
-LOADER_BIN="$LOADER_OUT/boot/xnu-loader.Image"
-for file in "$KERNEL_BIN" "$KC_BIN" "$LOADER_BIN"; do
-    [ -s "$file" ] || { echo "error: expected build artifact missing: $file" >&2; exit 1; }
-done
-
-echo "+ using U-Boot built-in standard BCM2837B0 Linux FDT (not the legacy Apple DeviceTree blob)"
-
-STAGE="$OUT_DIR/puredarwin"
-mkdir -p "$STAGE"
-cp "$LOADER_BIN" "$STAGE/Image"
-python3 tools/pack_puredarwin_boot_cpio.py \
-    --kernel-collection "$KC_BIN" --boot-args "$BOOT_ARGS" --output "$STAGE/initrd.cpio"
-python3 tools/pack_puredarwin_boot_cpio.py --verify "$STAGE/initrd.cpio"
-
-# U-Boot's built-in control FDT is the standard BCM2837B0 Linux FDT. The
-# legacy devicetrees/rpi3-realhw.dtb is Apple DeviceTree format and must not
-# be passed to the Linux Image loader.
-BOOT_COMMAND='setenv kernel_addr_r 0x02000000; setenv initrd_addr_r 0x08000000; setenv bootargs console=ttyS0,115200; fatload mmc 0:1 ${kernel_addr_r} puredarwin/Image && fatload mmc 0:1 ${initrd_addr_r} puredarwin/initrd.cpio && setenv initrd_size ${filesize} && booti ${kernel_addr_r} ${initrd_addr_r}:${initrd_size} ${fdtcontroladdr}'
+# The full image already contains BOOTAA64.EFI, the XNU KC, boot arguments,
+# the BCM2837 root kernel and the ext4 root filesystem. U-Boot launches it.
+BOOT_COMMAND='setenv kernel_addr_r 0x02000000; fatload mmc 0:1 ${kernel_addr_r} EFI/BOOT/BOOTAA64.EFI && bootefi ${kernel_addr_r} ${fdtcontroladdr}'
 UBOOT_BUILD="$OUT_DIR/u-boot-build"
 mkdir -p "$UBOOT_BUILD"
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" rpi_arm64_defconfig
@@ -105,7 +88,12 @@ boot_command = sys.argv[2]
 boot_dtb = sys.argv[3]
 lines = config.read_text().splitlines()
 values = {
-    "CMD_BOOTI": "y",
+    "CMD_BOOTEFI": "y",
+    "EFI_LOADER": "y",
+    "CMD_FAT": "y",
+    "CMD_MMC": "y",
+    "PARTITIONS": "y",
+    "EFI_PARTITION": "y",
     "USE_BOOTCOMMAND": "y",
     "BOOTDELAY": "1",
     "DEFAULT_DEVICE_TREE": json.dumps(boot_dtb),
@@ -121,17 +109,17 @@ make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" ol
 grep -Fxq 'CONFIG_USE_BOOTCOMMAND=y' "$UBOOT_BUILD/.config" || { echo "error: U-Boot default boot command is not enabled" >&2; exit 1; }
 grep -Fxq "CONFIG_DEFAULT_DEVICE_TREE=\"$UBOOT_DTB\"" "$UBOOT_BUILD/.config" || { echo "error: U-Boot did not select $UBOOT_DTB" >&2; exit 1; }
 grep -Fq 'xnu-loader.Image' "$UBOOT_BUILD/.config" || { echo "error: U-Boot boot command was not retained by Kconfig" >&2; exit 1; }
-grep -q '^CONFIG_CMD_BOOTI=y$' "$UBOOT_BUILD/.config" || { echo "error: CMD_BOOTI is not enabled" >&2; exit 1; }
+grep -q '^CONFIG_CMD_BOOTEFI=y
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" -j"$(getconf _NPROCESSORS_ONLN)" u-boot.bin
 [ -s "$UBOOT_BUILD/u-boot.bin" ] || { echo "error: U-Boot did not produce u-boot.bin" >&2; exit 1; }
 strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "xnu-loader.Image" || { echo "error: U-Boot binary lacks the PureDarwin boot command" >&2; exit 1; }
-strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "booti" || { echo "error: U-Boot binary lacks booti" >&2; exit 1; }
+strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "bootefi" || { echo "error: U-Boot binary lacks bootefi" >&2; exit 1; }
+strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "BOOTAA64.EFI" || { echo "error: U-Boot binary lacks EFI loader path" >&2; exit 1; }
 cp "$UBOOT_BUILD/u-boot.bin" "$OUT_DIR/u-boot.bin"
 
-# Existing Pi firmware files are reused without changing the legacy boot files.
+# Existing Pi firmware files are reused, then copied into the image EFI partition.
 for file in bootcode.bin start.elf fixup.dat; do
     [ -s "$ROOT/sdcard/$file" ] || { echo "error: missing sdcard/$file" >&2; exit 1; }
-    cp "$ROOT/sdcard/$file" "$OUT_DIR/$file"
 done
 cat > "$OUT_DIR/config.txt" <<'CONFIG'
 arm_64bit=1
@@ -144,35 +132,59 @@ gpu_mem=128
 force_turbo=1
 CONFIG
 
+# A hybrid MBR makes the first FAT ESP visible to older Pi firmware, while
+# retaining GPT for U-Boot and xnu-loader to enumerate the ext4 root volume.
+sgdisk --hybrid=1:EE "$IMAGE"
+sfdisk --activate "$IMAGE" 1
+ESP_START="$(sgdisk -i 1 "$IMAGE" | sed -n 's/.*First sector: *\([0-9][0-9]*\).*/\1/p')"
+[ -n "$ESP_START" ] || { echo "error: cannot determine EFI System Partition offset" >&2; exit 1; }
+ESP_OFFSET_BYTES=$((ESP_START * 512))
+ESP_SPEC="$IMAGE@@$ESP_OFFSET_BYTES"
+mcopy -i "$ESP_SPEC" -o "$UBOOT_BUILD/u-boot.bin" ::/u-boot.bin
+mcopy -i "$ESP_SPEC" -o "$ROOT/sdcard/bootcode.bin" ::/bootcode.bin
+mcopy -i "$ESP_SPEC" -o "$ROOT/sdcard/start.elf" ::/start.elf
+mcopy -i "$ESP_SPEC" -o "$ROOT/sdcard/fixup.dat" ::/fixup.dat
+mcopy -i "$ESP_SPEC" -o "$OUT_DIR/config.txt" ::/config.txt
+mdir -i "$ESP_SPEC" :: | tee "$OUT_DIR/efi-partition.txt"
+for required in u-boot.bin BOOTAA64.EFI kernel boot-args.txt; do
+    mdir -i "$ESP_SPEC" ::/ | grep -qi "$required" || { echo "error: EFI partition missing $required" >&2; exit 1; }
+done
+sgdisk -v "$IMAGE"
+
 PD_COMMIT="$(git -C "$PD_SRC" rev-parse HEAD)"
 UBOOT_COMMIT="$(git -C "$UBOOT_SRC" rev-parse HEAD)"
 
 cat > "$OUT_DIR/README.txt" <<EOF
-PureDarwin 2026 BCM2837 boot staging bundle
-Loader: PureDarwin xnu-loader ARM64 Linux Image (U-Boot booti)
-Kernel: XNU 12377.121.6 BCM2837
-Kernel Collection: matching BCM2837 boot KC
-Initrd: newc CPIO with EFI/BOOT/kernel and EFI/BOOT/boot-args.txt
-Device tree: U-Boot built-in standard Linux FDT $UBOOT_DTB
+PureDarwin 2026 Raspberry Pi 3B+ disk image
+==========================================
+Image: puredarwin-rpi3.img
+Kernel: XNU 12377.121.6 BCM2837 RELEASE
+Boot KC: matching BCM2837 Kernel Collection
+EFI application: EFI/BOOT/BOOTAA64.EFI (PureDarwin xnu-loader)
+Root volume: ext4, generated by the PureDarwin image builder
+U-Boot: u-boot.bin, configured for bootefi and $UBOOT_DTB
+Firmware: bootcode.bin, start.elf, fixup.dat, config.txt
+Boot arguments: cpus=4 wifi=1 and PureDarwin BCM2837 defaults
 PureDarwin source commit: $PD_COMMIT
 U-Boot source commit: $UBOOT_COMMIT
 
-Copy this directory's contents to a FAT32 boot partition. Its root contains
-u-boot.bin and the puredarwin/ directory.
+The EFI partition has a hybrid MBR entry for Raspberry Pi firmware and
+retains GPT metadata for U-Boot and the XNU loader. The full ext4 Darwin
+root filesystem is included in the image.
 
-THIS IS BOOT STAGING, NOT A COMPLETE PUREDARWIN SD-CARD IMAGE. It does not
-contain a Darwin root filesystem, migrated userland, or all Raspberry Pi
-drivers. The Arasan SDHCI KEXT has not yet passed a kernel build or hardware
-test in this environment. USB, Ethernet, Wi-Fi, Bluetooth, V3D/VCHIQ, audio
-and a bootable root volume remain separate integration work.
+This image targets Pi 3B+ by default. Pi 3B and Pi 2 Model B v1.2 need
+a separately selected U-Boot FDT and hardware validation. Pi 2 v1.0/v1.1
+is 32-bit and excluded. Pi 4/BCM2711 needs a separate kernel/platform port.
 
-Do not load devicetrees/rpi3-realhw.dtb here: it is Apple DeviceTree format for the legacy XNU-7195 path, not a Linux FDT. U-Boot passes its built-in BCM2837B0 FDT to xnu-loader.
+The BCM2837 SDHOST/SDHCI KEXT has not yet passed target compilation or a
+real-board boot test. USB, Ethernet, Wi-Fi, Bluetooth, V3D/VCHIQ and audio
+remain additional driver ports/validation work.
 
-The original XNU-7195 image builder and sdcard/u-boot.bin are untouched.
+The original XNU-7195 recovery image builder and sdcard/u-boot.bin are
+untouched.
 EOF
 
-echo "PureDarwin 2026 boot staging bundle created: $OUT_DIR"
-echo "Kernel: $KERNEL_BIN"
-echo "Kernel Collection: $KC_BIN"
-echo "Loader: $LOADER_BIN"
-echo "No existing SD-card image was overwritten."
+echo "PureDarwin 2026 BCM2837 disk image created: $IMAGE"
+echo "EFI partition sector: $ESP_START (offset $ESP_OFFSET_BYTES bytes)"
+echo "U-Boot binary: $UBOOT_BUILD/u-boot.bin"
+echo "Legacy XNU-7195 image builder remains unchanged."
