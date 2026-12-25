@@ -28,6 +28,53 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Validate unified patch hunk counts
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          path = pathlib.Path("patches/puredarwin-bcm2837-xnu-board.patch")
+          lines = path.read_text().splitlines()
+          header = re.compile(r"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@")
+          i = 0
+          hunks = 0
+          while i < len(lines):
+              if not lines[i].startswith("@@ "):
+                  i += 1
+                  continue
+              match = header.match(lines[i])
+              if not match:
+                  raise SystemExit(f"invalid hunk header at line {i + 1}: {lines[i]}")
+              old_expected = int(match.group(2) or 1)
+              new_expected = int(match.group(4) or 1)
+              old_seen = new_seen = 0
+              i += 1
+              while i < len(lines) and not lines[i].startswith(("@@ ", "diff --git ")):
+                  line = lines[i]
+                  if line.startswith(" "):
+                      old_seen += 1
+                      new_seen += 1
+                  elif line.startswith("-"):
+                      old_seen += 1
+                  elif line.startswith("+"):
+                      new_seen += 1
+                  elif line.startswith("\\\\"):
+                      pass
+                  else:
+                      raise SystemExit(f"invalid unified-diff line {i + 1}: {line!r}")
+                  i += 1
+              if (old_seen, new_seen) != (old_expected, new_expected):
+                  raise SystemExit(
+                      f"hunk count mismatch at line {i}: expected "
+                      f"{old_expected}/{new_expected}, got {old_seen}/{new_seen}"
+                  )
+              hunks += 1
+          if hunks == 0:
+              raise SystemExit("no unified-diff hunks found")
+          print(f"validated {hunks} unified-diff hunks")
+          PY
+
       - name: CPIO builder self-test
         run: python3 tools/pack_puredarwin_boot_cpio.py --self-test
       - name: Python syntax
