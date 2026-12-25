@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: NOASSERTION
-"""Build and verify the newc initrd used by PureDarwin xnu-loader on BCM2837."""
+"""Build and verify an optional newc initrd archive for PureDarwin experiments.
+
+The current Raspberry Pi 3B+ disk-image boot path loads BOOTAA64.EFI and
+its Kernel Collection directly from the EFI System Partition; it does not
+consume this archive. Keep this utility standalone until a target boot
+configuration explicitly requires a CPIO initrd.
+"""
 
 from __future__ import annotations
 
