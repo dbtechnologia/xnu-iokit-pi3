@@ -7,12 +7,14 @@ on:
     paths:
       - "tools/pack_puredarwin_boot_cpio.py"
       - "tools/build_puredarwin2026_rpi3_boot.sh"
+      - "tools/build_xnu_latest.sh"
       - ".github/workflows/puredarwin-2026-boot.yml"
   push:
     branches: [gpt/puredarwin-2026-migration]
     paths:
       - "tools/pack_puredarwin_boot_cpio.py"
       - "tools/build_puredarwin2026_rpi3_boot.sh"
+      - "tools/build_xnu_latest.sh"
       - ".github/workflows/puredarwin-2026-boot.yml"
   workflow_dispatch:
 
@@ -32,7 +34,9 @@ jobs:
       - name: Python syntax
         run: python3 -m py_compile tools/pack_puredarwin_boot_cpio.py
       - name: Shell syntax
-        run: bash -n tools/build_puredarwin2026_rpi3_boot.sh
+        run: |
+          bash -n tools/build_puredarwin2026_rpi3_boot.sh
+          bash -n tools/build_xnu_latest.sh
 
 
   full-bcm2837-boot-build:
