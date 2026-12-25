@@ -37,6 +37,10 @@ diff --git a/src/Kernel/xnu/osfmk/arm64/proc_reg.h b/src/Kernel/xnu/osfmk/arm64/
 diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
 --- a/src/Kernel/xnu/config/MASTER
 +++ b/src/Kernel/xnu/config/MASTER
-@@ -640,1 +640,1 @@
+@@ -638,5 +638,5 @@
+ options     KPERF                  # <kperf>
+ 
 -options     CONFIG_CPU_COUNTERS     # <config_cpu_counters>
 +# CPU counters disabled for BCM2837: XNU ARM64 KPC currently assumes Apple's CPMU.
+ 
+ options     CONFIG_PERVASIVE_CPI    # <config_pervasive_cpi>

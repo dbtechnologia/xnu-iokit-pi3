@@ -72,6 +72,8 @@ jobs:
                       f"hunk count mismatch at line {i}: expected "
                       f"{old_expected}/{new_expected}, got {old_seen}/{new_seen}"
                   )
+              if not any(line.startswith(" ") for line in lines[i - old_seen - new_seen:i]):
+                  raise SystemExit(f"zero-context hunk rejected by policy near line {i}")
               hunks += 1
           if hunks == 0:
               raise SystemExit("no unified-diff hunks found")
