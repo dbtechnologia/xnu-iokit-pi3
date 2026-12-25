@@ -12,7 +12,7 @@ UBOOT_REF="${UBOOT_REF:-master}"
 PD_SRC="${PD_SRC:-$ROOT/third_party/PureDarwinXmas2026}"
 UBOOT_SRC="${UBOOT_SRC:-$ROOT/third_party/u-boot}"
 OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
-BOOT_ARGS="${PUREDARWIN_BOOT_ARGS:-cpus=4 -v}"
+BOOT_ARGS="${PUREDARWIN_BOOT_ARGS:-cpus=4 wifi=1 -v}"
 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
 
 for tool in git nix python3 make strings; do
@@ -54,7 +54,6 @@ fi
 
 [ -f "$UBOOT_SRC/configs/rpi_arm64_defconfig" ] || { echo "error: U-Boot lacks configs/rpi_arm64_defconfig" >&2; exit 1; }
 [ -f "$UBOOT_SRC/arch/arm/dts/bcm2837-rpi-3-b-plus.dts" ] || { echo "error: U-Boot lacks the BCM2837B0 Pi 3B+ FDT source" >&2; exit 1; }
-[ -x "$UBOOT_SRC/scripts/config" ] || { echo "error: U-Boot scripts/config is missing" >&2; exit 1; }
 
 SYSTEM="${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
 case "$SYSTEM" in
@@ -92,7 +91,30 @@ BOOT_COMMAND='setenv kernel_addr_r 0x02000000; setenv initrd_addr_r 0x08000000; 
 UBOOT_BUILD="$OUT_DIR/u-boot-build"
 mkdir -p "$UBOOT_BUILD"
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" rpi_arm64_defconfig
-"$UBOOT_SRC/scripts/config" --file "$UBOOT_BUILD/.config" --enable CMD_BOOTI --enable USE_BOOTCOMMAND --set-val BOOTDELAY 1 --set-str DEFAULT_DEVICE_TREE bcm2837-rpi-3-b-plus --set-str BOOTCOMMAND "$BOOT_COMMAND"
+# The project U-Boot fork does not ship scripts/config. Update its
+# generated Kconfig file directly, then let olddefconfig normalise it.
+python3 - "$UBOOT_BUILD/.config" "$BOOT_COMMAND" <<'PYCFG'
+import json
+import pathlib
+import re
+import sys
+
+config = pathlib.Path(sys.argv[1])
+boot_command = sys.argv[2]
+lines = config.read_text().splitlines()
+values = {
+    "CMD_BOOTI": "y",
+    "USE_BOOTCOMMAND": "y",
+    "BOOTDELAY": "1",
+    "DEFAULT_DEVICE_TREE": json.dumps("bcm2837-rpi-3-b-plus"),
+    "BOOTCOMMAND": json.dumps(boot_command),
+}
+for symbol, value in values.items():
+    pattern = re.compile(rf"^(?:# )?CONFIG_{re.escape(symbol)}(?:=.*| is not set)$")
+    lines = [line for line in lines if not pattern.match(line)]
+    lines.append(f"CONFIG_{symbol}={value}")
+config.write_text("\n".join(lines) + "\n")
+PYCFG
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
 grep -Fxq 'CONFIG_USE_BOOTCOMMAND=y' "$UBOOT_BUILD/.config" || { echo "error: U-Boot default boot command is not enabled" >&2; exit 1; }
 grep -Fxq 'CONFIG_DEFAULT_DEVICE_TREE="bcm2837-rpi-3-b-plus"' "$UBOOT_BUILD/.config" || { echo "error: U-Boot did not select the Pi 3B+ FDT" >&2; exit 1; }
