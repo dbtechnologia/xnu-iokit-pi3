@@ -48,10 +48,12 @@ U-Boot device-tree selection and hardware validation. Pi 2 v1.0/v1.1 is
 32-bit BCM2836/ARMv7 and is excluded. Pi 4/BCM2711 requires a separate
 platform port.
 
-The BCM2837 build deliberately disables XNU's `CONFIG_CPU_COUNTERS` option:
-the current ARM64 KPC/CPC implementation programs Apple-specific CPMU
-registers, which are not the ARMv8 PMUv3 interface implemented by Cortex-A53.
-This avoids compiling an unsupported performance-counter backend; native
+The BCM2837 build uses its own `MASTER.arm64.bcm2837` XNU configuration,
+derived from the existing Allwinner ARM64 profile but excluding the generic
+CPU-counter/KPC backend. The XNU ARM64 KPC/CPC implementation in this source
+revision assumes Apple's CPMU and is not a Cortex-A53 ARMv8 PMUv3 driver.
+The target compiler flags also identify the actual Cortex-A53 CPU and machine
+configuration, rather than relying on a generic AArch64 default. Native
 ARMv8 PMUv3 support remains future work.
 
 The image build is not proof of successful hardware operation. The

@@ -74,6 +74,20 @@ XNU_BOARD_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-board.patch"
 }
 git -C "$PD_SRC" apply --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply "$XNU_BOARD_PATCH"
+
+# Verify the board, compiler, and kernel-config profiles agree on BCM2837.
+BCM_BOARD_CONFIG="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h"
+BCM_MACHINE_FLAGS="$PD_SRC/src/Kernel/xnu/cmake/MakeInc.def.in"
+BCM_KERNEL_PROFILE="$PD_SRC/src/Kernel/xnu/config/MASTER.arm64.bcm2837"
+grep -Fq '#ifdef ARM64_BOARD_CONFIG_BCM2837' "$BCM_BOARD_CONFIG"
+grep -Fq 'MACHINE_FLAGS_ARM64_BCM2837 = -DARM64_BOARD_CONFIG_BCM2837 -DCURRENT_MACHINE_CONFIG_LC=$(CURRENT_MACHINE_CONFIG_LC) -mcpu=cortex-a53' "$BCM_MACHINE_FLAGS"
+grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]' "$BCM_KERNEL_PROFILE"
+! grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf kpc ]' "$BCM_KERNEL_PROFILE" || {
+    echo "error: BCM2837 kernel profile must not enable the Apple CPMU/KPC backend" >&2
+    exit 1
+}
+grep -Fq '#elif defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
+
 cleanup_xnu_board_patch() {
     git -C "$PD_SRC" apply --reverse "$XNU_BOARD_PATCH" >/dev/null 2>&1 || true
 }
