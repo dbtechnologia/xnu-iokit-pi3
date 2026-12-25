@@ -21,7 +21,7 @@ on:
 # The push and pull_request events can target the same branch. Keep only
 # the newest full image build so duplicate runs do not waste runner time.
 concurrency:
-  group: puredarwin-rpi3-${{ github.event.pull_request.head.ref || github.ref }}
+  group: puredarwin-rpi3-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
