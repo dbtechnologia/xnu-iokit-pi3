@@ -67,8 +67,8 @@ step "1/6 clone third_party/ dependencies (setup_third_party.sh)"
 run_step ./setup_third_party.sh
 
 # ---- 2. kernel ----
-step "2/6 build kernel (tools/build_xnu_7195.sh)"
-run_step tools/build_xnu_7195.sh
+step "2/6 build kernel (tools/build_xnu_latest.sh)"
+run_step tools/build_xnu_latest.sh
 
 # ---- 3. kexts ----
 step "3/6 build IOKit kexts (tools/build_kexts.sh)"
