@@ -9,16 +9,13 @@ PD_REF="${PD_REF:-gpt/raspberrypi-bcm2837}"
 PD_RELEASE="2026.12.1"
 UBOOT_REPO_URL="${UBOOT_REPO_URL:-https://github.com/anurodhp/u-boot.git}"
 UBOOT_REF="${UBOOT_REF:-master}"
-DTC_REPO_URL="${DTC_REPO_URL:-https://github.com/anurodhp/dtc-appledevicetree.git}"
-DTC_REF="${DTC_REF:-master}"
-DTC_SRC="${DTC_SRC:-$ROOT/third_party/dtc-AppleDeviceTree}"
 PD_SRC="${PD_SRC:-$ROOT/third_party/PureDarwinXmas2026}"
 UBOOT_SRC="${UBOOT_SRC:-$ROOT/third_party/u-boot}"
 OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
 BOOT_ARGS="${PUREDARWIN_BOOT_ARGS:-cpus=4 -v}"
 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
 
-for tool in git nix python3 make clang; do
+for tool in git nix python3 make clang strings; do
     command -v "$tool" >/dev/null 2>&1 || { echo "error: required tool '$tool' is not installed" >&2; exit 1; }
 done
 "${CROSS_COMPILE}gcc" --version >/dev/null 2>&1 || {
@@ -46,14 +43,8 @@ if [ ! -d "$UBOOT_SRC/.git" ]; then
     git clone --branch "$UBOOT_REF" "$UBOOT_REPO_URL" "$UBOOT_SRC"
 fi
 
-if [ ! -d "$DTC_SRC/.git" ]; then
-    echo "+ cloning the required Apple DeviceTree compiler at $DTC_REF"
-    git clone --branch "$DTC_REF" "$DTC_REPO_URL" "$DTC_SRC"
-fi
-echo "+ building dtc-AppleDeviceTree"
-make -C "$DTC_SRC" -j"$(getconf _NPROCESSORS_ONLN)"
-[ -x "$DTC_SRC/dtc" ] || { echo "error: patched Apple DeviceTree compiler was not built" >&2; exit 1; }
-[ -f "$UBOOT_SRC/configs/rpi3_xnu_defconfig" ] || { echo "error: U-Boot lacks configs/rpi3_xnu_defconfig" >&2; exit 1; }
+[ -f "$UBOOT_SRC/configs/rpi_arm64_defconfig" ] || { echo "error: U-Boot lacks configs/rpi_arm64_defconfig" >&2; exit 1; }
+[ -f "$UBOOT_SRC/arch/arm/dts/bcm2837-rpi-3-b-plus.dts" ] || { echo "error: U-Boot lacks the BCM2837B0 Pi 3B+ FDT source" >&2; exit 1; }
 [ -x "$UBOOT_SRC/scripts/config" ] || { echo "error: U-Boot scripts/config is missing" >&2; exit 1; }
 
 SYSTEM="${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
@@ -85,19 +76,23 @@ python3 tools/pack_puredarwin_boot_cpio.py \
     --kernel-collection "$KC_BIN" --boot-args "$BOOT_ARGS" --output "$STAGE/initrd.cpio"
 python3 tools/pack_puredarwin_boot_cpio.py --verify "$STAGE/initrd.cpio"
 
-# Save the initrd size immediately after loading it, before loading the DTB.
-BOOT_COMMAND='setenv kernel_addr_r 0x02000000; setenv initrd_addr_r 0x08000000; fatload mmc 0:1 ${kernel_addr_r} puredarwin/Image && fatload mmc 0:1 ${initrd_addr_r} puredarwin/initrd.cpio && setenv initrd_size ${filesize} && booti ${kernel_addr_r} ${initrd_addr_r}:${initrd_size} ${fdtcontroladdr}'
+# U-Boot's built-in control FDT is the standard BCM2837B0 Linux FDT. The
+# legacy devicetrees/rpi3-realhw.dtb is Apple DeviceTree format and must not
+# be passed to the Linux Image loader.
+BOOT_COMMAND='setenv kernel_addr_r 0x02000000; setenv initrd_addr_r 0x08000000; setenv bootargs console=ttyS0,115200; fatload mmc 0:1 ${kernel_addr_r} puredarwin/Image && fatload mmc 0:1 ${initrd_addr_r} puredarwin/initrd.cpio && setenv initrd_size ${filesize} && booti ${kernel_addr_r} ${initrd_addr_r}:${initrd_size} ${fdtcontroladdr}'
 UBOOT_BUILD="$OUT_DIR/u-boot-build"
 mkdir -p "$UBOOT_BUILD"
-make -C "$UBOOT_SRC" O="$UBOOT_BUILD" CROSS_COMPILE="$CROSS_COMPILE" rpi3_xnu_defconfig
+make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" rpi_arm64_defconfig
 "$UBOOT_SRC/scripts/config" --file "$UBOOT_BUILD/.config" --enable CMD_BOOTI --enable USE_BOOTCOMMAND --set-val BOOTDELAY 1 --set-str DEFAULT_DEVICE_TREE bcm2837-rpi-3-b-plus --set-str BOOTCOMMAND "$BOOT_COMMAND"
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
 grep -Fxq 'CONFIG_USE_BOOTCOMMAND=y' "$UBOOT_BUILD/.config" || { echo "error: U-Boot default boot command is not enabled" >&2; exit 1; }
 grep -Fxq 'CONFIG_DEFAULT_DEVICE_TREE="bcm2837-rpi-3-b-plus"' "$UBOOT_BUILD/.config" || { echo "error: U-Boot did not select the Pi 3B+ FDT" >&2; exit 1; }
 grep -Fq 'xnu-loader.Image' "$UBOOT_BUILD/.config" || { echo "error: U-Boot boot command was not retained by Kconfig" >&2; exit 1; }
 grep -q '^CONFIG_CMD_BOOTI=y$' "$UBOOT_BUILD/.config" || { echo "error: CMD_BOOTI is not enabled" >&2; exit 1; }
-make -C "$UBOOT_SRC" O="$UBOOT_BUILD" CROSS_COMPILE="$CROSS_COMPILE" -j"$(getconf _NPROCESSORS_ONLN)" u-boot.bin
+make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" -j"$(getconf _NPROCESSORS_ONLN)" u-boot.bin
 [ -s "$UBOOT_BUILD/u-boot.bin" ] || { echo "error: U-Boot did not produce u-boot.bin" >&2; exit 1; }
+strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "xnu-loader.Image" || { echo "error: U-Boot binary lacks the PureDarwin boot command" >&2; exit 1; }
+strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "booti" || { echo "error: U-Boot binary lacks booti" >&2; exit 1; }
 cp "$UBOOT_BUILD/u-boot.bin" "$OUT_DIR/u-boot.bin"
 
 # Existing Pi firmware files are reused without changing the legacy boot files.
