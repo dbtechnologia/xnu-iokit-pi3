@@ -66,7 +66,24 @@ jobs:
         env:
           CROSS_COMPILE: aarch64-linux-gnu-
           OUT_DIR: build/puredarwin-2026-rpi3-boot
-        run: tools/build_puredarwin2026_rpi3_boot.sh
+        run: |
+          set +e
+          tools/build_puredarwin2026_rpi3_boot.sh > puredarwin-build.log 2>&1
+          build_status=$?
+          tail -n 300 puredarwin-build.log
+          if [ "$build_status" -ne 0 ]; then
+            tail -n 300 puredarwin-build.log > puredarwin-build-failure-tail.log
+          fi
+          exit "$build_status"
+
+      - name: Upload concise build failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: puredarwin-build-failure-diagnostics
+          path: puredarwin-build-failure-tail.log
+          if-no-files-found: ignore
+          compression-level: 9
 
       - name: Upload reproducible build outputs
         uses: actions/upload-artifact@v4
