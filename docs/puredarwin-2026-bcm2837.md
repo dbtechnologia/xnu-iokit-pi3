@@ -35,10 +35,10 @@ Outputs are written under
 - `u-boot.bin` — dedicated Pi 3B+ ARM64 U-Boot.
 - `README.txt`, `RELEASE_NOTES.md`, and `SHA256SUMS`.
 
-The GitHub Actions workflow runs static checks and the full image build on
-push to `gpt/puredarwin-2026-migration`. A successful push build publishes
-a GitHub prerelease with the image, compressed image, U-Boot and checksums.
-Pull-request and manually dispatched builds do not publish releases.
+The GitHub Actions workflow runs static checks and the full image build for
+pull requests targeting `master` when Raspberry Pi build files change, or
+when manually dispatched. These runs upload build artifacts but do not
+publish a release automatically.
 
 ## Board scope and limitations
 
@@ -47,6 +47,12 @@ Pi 2 Model B v1.2 share the BCM2837 kernel family but require separate
 U-Boot device-tree selection and hardware validation. Pi 2 v1.0/v1.1 is
 32-bit BCM2836/ARMv7 and is excluded. Pi 4/BCM2711 requires a separate
 platform port.
+
+The BCM2837 build deliberately disables XNU's `CONFIG_CPU_COUNTERS` option:
+the current ARM64 KPC/CPC implementation programs Apple-specific CPMU
+registers, which are not the ARMv8 PMUv3 interface implemented by Cortex-A53.
+This avoids compiling an unsupported performance-counter backend; native
+ARMv8 PMUv3 support remains future work.
 
 The image build is not proof of successful hardware operation. The
 BCM2837 SD storage driver and the U-Boot-to-xnu-loader handoff require

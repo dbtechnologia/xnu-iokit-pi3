@@ -35,7 +35,10 @@ jobs:
           import re
 
           path = pathlib.Path("patches/puredarwin-bcm2837-xnu-board.patch")
-          lines = path.read_text().splitlines()
+          patch_text = path.read_text()
+          if "CONFIG_CPU_COUNTERS" not in patch_text or "Apple's CPMU" not in patch_text:
+              raise SystemExit("BCM2837 patch must disable unsupported Apple CPMU/KPC")
+          lines = patch_text.splitlines()
           header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
           i = 0
           hunks = 0

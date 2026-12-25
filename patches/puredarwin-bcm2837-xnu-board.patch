@@ -34,3 +34,9 @@ diff --git a/src/Kernel/xnu/osfmk/arm64/proc_reg.h b/src/Kernel/xnu/osfmk/arm64/
 +#define MMU_CLINE   6
 +
  #elif defined (SC8280XP) || defined(X1E80100)
+diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
+--- a/src/Kernel/xnu/config/MASTER
++++ b/src/Kernel/xnu/config/MASTER
+@@ -640,1 +640,1 @@
+-options     CONFIG_CPU_COUNTERS     # <config_cpu_counters>
++# CPU counters disabled for BCM2837: XNU ARM64 KPC currently assumes Apple's CPMU.
