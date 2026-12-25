@@ -1,11 +1,11 @@
 # Architecture
 
-XNU-on-rpi3: a from-source port of XNU (xnu-7195, Darwin 20.3.0 / macOS
-11.2) to the Raspberry Pi 3 (BCM2837), booted under QEMU's `raspi3`
-machine model (primary target) or real hardware (secondary, blocked on a
-serial cable for confirmation — see `docs/roadmap.md`). This document
-describes the pieces and how they fit together; `docs/roadmap.md` and
-`docs/backlog.md` describe status and open issues.
+XNU-on-rpi3: an established from-source port of XNU 7195 / Darwin 20.3.0
+(macOS 11.2) to Raspberry Pi 3 (BCM2837), with a separate migration effort
+targeting PureDarwin 2026.12.1 / Darwin 25.5.0 / XNU 12377.121.6. This
+architecture document describes the currently integrated 7195 system; the
+newer kernel is not yet the default boot/image target. See
+`docs/puredarwin-2026-migration.md` for the migration audit and release gates.
 
 ## Big picture: boot chain
 
