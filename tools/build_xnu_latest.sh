@@ -3,17 +3,19 @@
 # xnu-12377.121.6, matching this host's actual Xcode/SDK - unlike
 # tools/build_xnu.sh's xnu-6153.11.26 tree, this one uses the REAL modern
 # xcodebuild (no CoreChart workaround needed - see project memory).
-set -ex
+set -euo pipefail
 cd "$(dirname "$0")/.."
-BUILD_ROOT="$PWD/build/xnu-latest-build"
+REPO_ROOT="$PWD"
+BUILD_ROOT="$REPO_ROOT/build/xnu-latest-build"
 
 unset DEVELOPER_DIR
 export SDKROOT_RESOLVED="$BUILD_ROOT/sdk/MacOSX.sdk"
 export CTFCONVERT="$BUILD_ROOT/dtrace/dst/usr/local/bin/ctfconvert"
 export CTFMERGE="$BUILD_ROOT/dtrace/dst/usr/local/bin/ctfmerge"
 
-cd third_party/xnu-latest
-exec make LOGCOLORS=y \
+cd -P third_party/xnu-latest
+XNU_ROOT="$PWD"
+make LOGCOLORS=y \
 	SDKROOT=macosx \
 	SDKVERSION=26.5 \
 	RC_DARWIN_KERNEL_VERSION=25.5.0 \
@@ -25,3 +27,23 @@ exec make LOGCOLORS=y \
 	KERNEL_CONFIGS=DEVELOPMENT \
 	BUILD_WERROR=0 \
 	"$@"
+
+# Publish only the unstripped BCM2837 DEVELOPMENT kernel that the boot and
+# image scripts consume. Keep the version in the filename so an older
+# 7195 image can never be mistaken for this Darwin 25.5 kernel.
+BUILT="$XNU_ROOT/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped"
+PUBLISHED="$BUILD_ROOT/out/kernel.development.bcm2837-12377.unstripped"
+if [ -f "$BUILT" ]; then
+	mkdir -p "$(dirname "$PUBLISHED")"
+	cp "$BUILT" "$PUBLISHED"
+	file "$PUBLISHED" | grep -q "Mach-O" || {
+		echo "error: built kernel is not a Mach-O executable: $PUBLISHED" >&2
+		exit 1
+	}
+	echo "published Darwin 25.5.0 / XNU 12377.121.6 kernel -> $PUBLISHED"
+elif [[ " $* " == *" clean "* ]]; then
+	echo "clean requested; no kernel publication expected"
+else
+	echo "error: XNU build returned without producing $BUILT" >&2
+	exit 1
+fi
