@@ -47,8 +47,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            bc bison flex gcc-aarch64-linux-gnu gcc-multilib g++-multilib \
-            libgnutls28-dev libncurses-dev libssl-dev python3-dev swig
+            bc bison build-essential flex gcc-aarch64-linux-gnu \
+            libncurses-dev libssl-dev python3-dev swig
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31
