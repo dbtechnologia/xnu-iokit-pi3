@@ -14,6 +14,7 @@ on:
       - "tools/pack_puredarwin_boot_cpio.py"
       - "tools/build_puredarwin2026_rpi3_boot.sh"
       - ".github/workflows/puredarwin-2026-boot.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,3 +33,41 @@ jobs:
         run: python3 -m py_compile tools/pack_puredarwin_boot_cpio.py
       - name: Shell syntax
         run: bash -n tools/build_puredarwin2026_rpi3_boot.sh
+
+
+  full-bcm2837-boot-build:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    name: Build PureDarwin 2026 BCM2837 boot bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison flex gcc-aarch64-linux-gnu gcc-multilib g++-multilib \
+            libgnutls28-dev libncurses-dev libssl-dev python3-dev swig
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            extra-substituters = https://hydra.lab004.dev
+            extra-trusted-public-keys = hydra.lab004.dev-1:gPXVaEarmWgIFDuqmpf+9gXetBCC9jxzkZg+CZ8cC+M=
+
+      - name: Build kernel, KC, loader and U-Boot staging bundle
+        env:
+          CROSS_COMPILE: aarch64-linux-gnu-
+          OUT_DIR: build/puredarwin-2026-rpi3-boot
+        run: tools/build_puredarwin2026_rpi3_boot.sh
+
+      - name: Upload boot staging bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: puredarwin-2026-rpi3-boot-staging
+          path: build/puredarwin-2026-rpi3-boot/**
+          if-no-files-found: error
