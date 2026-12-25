@@ -1,7 +1,7 @@
 diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 --- a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 +++ b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
-@@ -303,6 +303,17 @@
+@@ -303,5 +303,16 @@
  #define CORE_NCTRS                     8 /* Placeholder; KPC is not enabled for this target */
  #endif  /* ARM64_BOARD_CONFIG_SUN50I */
  
