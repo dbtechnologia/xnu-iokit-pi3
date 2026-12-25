@@ -64,6 +64,21 @@ grep -Fq 'release = "2026.12.1";' "$PD_SRC/nix/version.nix" || {
     exit 1
 }
 
+# The pinned upstream tree advertises BCM2837 as a machine target, but its
+# ARM64 board_config.h has no BCM2837 branch. Apply the narrowly scoped
+# Cortex-A53 board definition maintained with this integration.
+XNU_BOARD_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-board.patch"
+[ -s "$XNU_BOARD_PATCH" ] || {
+    echo "error: missing BCM2837 XNU board patch: $XNU_BOARD_PATCH" >&2
+    exit 1
+}
+git -C "$PD_SRC" apply --check "$XNU_BOARD_PATCH"
+git -C "$PD_SRC" apply "$XNU_BOARD_PATCH"
+cleanup_xnu_board_patch() {
+    git -C "$PD_SRC" apply --reverse "$XNU_BOARD_PATCH" >/dev/null 2>&1 || true
+}
+trap cleanup_xnu_board_patch EXIT
+
 echo "+ checking out pinned U-Boot source"
 clone_or_verify "$UBOOT_REPO_URL" master "$UBOOT_COMMIT" "$UBOOT_SRC"
 [ -f "$UBOOT_SRC/configs/rpi_arm64_defconfig" ] || {
