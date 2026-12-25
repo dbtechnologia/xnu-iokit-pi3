@@ -9,6 +9,7 @@ PD_REF="${PD_REF:-gpt/raspberrypi-bcm2837}"
 PD_RELEASE="2026.12.1"
 UBOOT_REPO_URL="${UBOOT_REPO_URL:-https://github.com/anurodhp/u-boot.git}"
 UBOOT_REF="${UBOOT_REF:-master}"
+UBOOT_DTB="${UBOOT_DTB:-bcm2837-rpi-3-b-plus}"
 PD_SRC="${PD_SRC:-$ROOT/third_party/PureDarwinXmas2026}"
 UBOOT_SRC="${UBOOT_SRC:-$ROOT/third_party/u-boot}"
 OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
@@ -53,7 +54,7 @@ else
 fi
 
 [ -f "$UBOOT_SRC/configs/rpi_arm64_defconfig" ] || { echo "error: U-Boot lacks configs/rpi_arm64_defconfig" >&2; exit 1; }
-[ -f "$UBOOT_SRC/arch/arm/dts/bcm2837-rpi-3-b-plus.dts" ] || { echo "error: U-Boot lacks the BCM2837B0 Pi 3B+ FDT source" >&2; exit 1; }
+[ -f "$UBOOT_SRC/arch/arm/dts/$UBOOT_DTB.dts" ] || { echo "error: U-Boot lacks arch/arm/dts/$UBOOT_DTB.dts" >&2; exit 1; }
 
 SYSTEM="${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
 case "$SYSTEM" in
@@ -93,7 +94,7 @@ mkdir -p "$UBOOT_BUILD"
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" rpi_arm64_defconfig
 # The project U-Boot fork does not ship scripts/config. Update its
 # generated Kconfig file directly, then let olddefconfig normalise it.
-python3 - "$UBOOT_BUILD/.config" "$BOOT_COMMAND" <<'PYCFG'
+python3 - "$UBOOT_BUILD/.config" "$BOOT_COMMAND" "$UBOOT_DTB" <<'PYCFG'
 import json
 import pathlib
 import re
@@ -101,12 +102,13 @@ import sys
 
 config = pathlib.Path(sys.argv[1])
 boot_command = sys.argv[2]
+boot_dtb = sys.argv[3]
 lines = config.read_text().splitlines()
 values = {
     "CMD_BOOTI": "y",
     "USE_BOOTCOMMAND": "y",
     "BOOTDELAY": "1",
-    "DEFAULT_DEVICE_TREE": json.dumps("bcm2837-rpi-3-b-plus"),
+    "DEFAULT_DEVICE_TREE": json.dumps(boot_dtb),
     "BOOTCOMMAND": json.dumps(boot_command),
 }
 for symbol, value in values.items():
@@ -117,7 +119,7 @@ config.write_text("\n".join(lines) + "\n")
 PYCFG
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
 grep -Fxq 'CONFIG_USE_BOOTCOMMAND=y' "$UBOOT_BUILD/.config" || { echo "error: U-Boot default boot command is not enabled" >&2; exit 1; }
-grep -Fxq 'CONFIG_DEFAULT_DEVICE_TREE="bcm2837-rpi-3-b-plus"' "$UBOOT_BUILD/.config" || { echo "error: U-Boot did not select the Pi 3B+ FDT" >&2; exit 1; }
+grep -Fxq "CONFIG_DEFAULT_DEVICE_TREE=\"$UBOOT_DTB\"" "$UBOOT_BUILD/.config" || { echo "error: U-Boot did not select $UBOOT_DTB" >&2; exit 1; }
 grep -Fq 'xnu-loader.Image' "$UBOOT_BUILD/.config" || { echo "error: U-Boot boot command was not retained by Kconfig" >&2; exit 1; }
 grep -q '^CONFIG_CMD_BOOTI=y$' "$UBOOT_BUILD/.config" || { echo "error: CMD_BOOTI is not enabled" >&2; exit 1; }
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" -j"$(getconf _NPROCESSORS_ONLN)" u-boot.bin
@@ -151,7 +153,7 @@ Loader: PureDarwin xnu-loader ARM64 Linux Image (U-Boot booti)
 Kernel: XNU 12377.121.6 BCM2837
 Kernel Collection: matching BCM2837 boot KC
 Initrd: newc CPIO with EFI/BOOT/kernel and EFI/BOOT/boot-args.txt
-Device tree: U-Boot built-in standard FDT for Raspberry Pi 3B+ (BCM2837B0)
+Device tree: U-Boot built-in standard Linux FDT $UBOOT_DTB
 PureDarwin source commit: $PD_COMMIT
 U-Boot source commit: $UBOOT_COMMIT
 
