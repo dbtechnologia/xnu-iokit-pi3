@@ -87,7 +87,7 @@ NIX_FAILURE_LOG="$OUT_DIR/nix-build-failure.log"
 rm -f "$NIX_BUILD_LOG" "$NIX_FAILURE_LOG"
 if ! nix build -L --no-link --print-out-paths "$PD_SRC#packages.$SYSTEM.image-arm64-bcm2837" >"$NIX_BUILD_LOG" 2>&1; then
     cat "$NIX_BUILD_LOG"
-    FAILED_DERIVATION="$(sed -n "s/.*Cannot build '\(\/nix\/store\/[^']*\.drv\)'.*/\1/p" "$NIX_BUILD_LOG" | head -n 1)"
+    FAILED_DERIVATION="$(awk -F"'" '/Cannot build/ {print $2; exit}' "$NIX_BUILD_LOG")"
     if [ -n "$FAILED_DERIVATION" ]; then
         echo "+ collecting complete Nix log for failed derivation: $FAILED_DERIVATION" >&2
         nix log "$FAILED_DERIVATION" >"$NIX_FAILURE_LOG" 2>&1 || true
@@ -103,7 +103,12 @@ if ! nix build -L --no-link --print-out-paths "$PD_SRC#packages.$SYSTEM.image-ar
     exit 1
 fi
 cat "$NIX_BUILD_LOG"
-IMAGE_OUT="$(grep -E '^/nix/store/[a-z0-9]{32}-[^[:space:]]+
+IMAGE_OUT="$(awk '/^\/nix\/store\// && $0 !~ /\.drv$/ { output=$0 } END { print output }' "$NIX_BUILD_LOG")"
+[ -n "$IMAGE_OUT" ] || {
+    echo "error: Nix completed without reporting the image output path" >&2
+    exit 1
+}
+IMAGE_SOURCE="$IMAGE_OUT/puredarwin-rpi3.img"
 [ -s "$IMAGE_SOURCE" ] || {
     echo "error: PureDarwin image derivation did not produce $IMAGE_SOURCE" >&2
     exit 1
