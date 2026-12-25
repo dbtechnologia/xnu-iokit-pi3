@@ -102,6 +102,16 @@ clone_or_verify "$UBOOT_REPO_URL" master "$UBOOT_COMMIT" "$UBOOT_SRC"
     echo "error: U-Boot is missing the selected device tree: $UBOOT_DTB" >&2
     exit 1
 }
+# The Raspberry Pi board code exports the firmware-provided FDT as fdt_addr.
+# bootefi must receive that FDT; fdtcontroladdr is only U-Boot's internal tree.
+grep -Fq 'env_set_hex("fdt_addr", fw_dtb_pointer)' "$UBOOT_SRC/board/raspberrypi/rpi/rpi.c" || {
+    echo "error: pinned U-Boot does not export the firmware FDT as fdt_addr" >&2
+    exit 1
+}
+grep -Fq 'fdt_opt = env_get("fdt_addr")' "$UBOOT_SRC/cmd/bootefi.c" || {
+    echo "error: pinned U-Boot bootefi cannot consume the firmware FDT" >&2
+    exit 1
+}
 
 SYSTEM="${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
 [ "$SYSTEM" = "x86_64-linux" ] || {

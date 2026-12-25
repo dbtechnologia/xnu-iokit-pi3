@@ -38,6 +38,11 @@ jobs:
           patch_text = path.read_text()
           required_fragments = (
               "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
+              "src/Kernel/xnu/SETUP/config/doconf",
+              "src/Kernel/xnu/config/MASTER.arm64",
+              "SOC_HAS_NO_APPLE_CPMU",
+              "#elif SOC_HAS_NO_APPLE_CPMU",
+              "#  CPU_COUNTERS_BASE = [ ]",
               "PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]",
               "MACHINE_FLAGS_ARM64_BCM2837",
               "-mcpu=cortex-a53",
@@ -96,6 +101,23 @@ jobs:
           if hunks == 0:
               raise SystemExit("no unified-diff hunks found")
           print(f"validated {hunks} unified-diff hunks")
+          PY
+
+      - name: Verify Raspberry Pi firmware FDT handoff
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          script = pathlib.Path("tools/build_puredarwin2026_rpi3_boot.sh").read_text()
+          match = re.search(r"^BOOT_COMMAND='([^']*)'$", script, re.M)
+          if not match:
+              raise SystemExit("missing U-Boot BOOT_COMMAND")
+          command = match.group(1)
+          if "${fdt_addr}" not in command or "${fdtcontroladdr}" in command:
+              raise SystemExit("EFI must receive the firmware FDT via fdt_addr, never U-Boot's control FDT")
+          if "test -n \"${fdt_addr}\"" not in command:
+              raise SystemExit("EFI boot must fail closed when the firmware FDT is missing")
+          print("validated firmware-provided FDT handoff")
           PY
 
       - name: CPIO builder self-test
