@@ -15,6 +15,16 @@ export CTFMERGE="$BUILD_ROOT/dtrace/dst/usr/local/bin/ctfmerge"
 
 cd -P third_party/xnu-latest
 XNU_ROOT="$PWD"
+BUILT="$XNU_ROOT/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped"
+PUBLISHED="$BUILD_ROOT/out/kernel.development.bcm2837-12377.unstripped"
+
+# Remove prior outputs before a build so a successful no-op or partial build
+# cannot be mistaken for a fresh Darwin 25 kernel. A failed build leaves no
+# published latest-kernel artifact to consume accidentally.
+if [[ " $* " != *" clean "* ]]; then
+	rm -f "$BUILT" "$PUBLISHED"
+fi
+
 make LOGCOLORS=y \
 	SDKROOT=macosx \
 	SDKVERSION=26.5 \
@@ -31,8 +41,6 @@ make LOGCOLORS=y \
 # Publish only the unstripped BCM2837 DEVELOPMENT kernel that the boot and
 # image scripts consume. Keep the version in the filename so an older
 # 7195 image can never be mistaken for this Darwin 25.5 kernel.
-BUILT="$XNU_ROOT/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped"
-PUBLISHED="$BUILD_ROOT/out/kernel.development.bcm2837-12377.unstripped"
 if [ -f "$BUILT" ]; then
 	mkdir -p "$(dirname "$PUBLISHED")"
 	cp "$BUILT" "$PUBLISHED"
