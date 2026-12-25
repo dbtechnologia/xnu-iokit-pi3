@@ -81,7 +81,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: puredarwin-build-failure-diagnostics
-          path: puredarwin-build-failure-tail.log
+          path: |
+            puredarwin-build-failure-tail.log
+            build/puredarwin-2026-rpi3-boot/nix-build-failure.log
           if-no-files-found: ignore
           compression-level: 9
 
