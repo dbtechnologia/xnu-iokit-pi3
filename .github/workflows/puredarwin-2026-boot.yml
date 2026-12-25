@@ -18,6 +18,12 @@ on:
       - ".github/workflows/puredarwin-2026-boot.yml"
   workflow_dispatch:
 
+# The push and pull_request events can target the same branch. Keep only
+# the newest full image build so duplicate runs do not waste runner time.
+concurrency:
+  group: puredarwin-rpi3-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
