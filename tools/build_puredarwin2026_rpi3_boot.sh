@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: NOASSERTION
+# Opt-in PureDarwin 2026 BCM2837 boot staging build; legacy XNU-7195 stays intact.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+PD_REPO_URL="${PD_REPO_URL:-https://github.com/dbtechnologia/PureDarwinXmas2026.git}"
+PD_REF="${PD_REF:-gpt/raspberrypi-bcm2837}"
+UBOOT_REPO_URL="${UBOOT_REPO_URL:-https://github.com/anurodhp/u-boot.git}"
+UBOOT_REF="${UBOOT_REF:-master}"
+PD_SRC="${PD_SRC:-$ROOT/third_party/PureDarwinXmas2026}"
+UBOOT_SRC="${UBOOT_SRC:-$ROOT/third_party/u-boot}"
+OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
+BOOT_ARGS="${PUREDARWIN_BOOT_ARGS:-cpus=4 -v}"
+CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
+
+for tool in git nix python3 make; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "error: required tool '$tool' is not installed" >&2; exit 1; }
+done
+"${CROSS_COMPILE}gcc" --version >/dev/null 2>&1 || {
+    echo "error: ${CROSS_COMPILE}gcc is required to build Raspberry Pi U-Boot" >&2
+    exit 1
+}
+
+mkdir -p "$(dirname "$PD_SRC")" "$(dirname "$UBOOT_SRC")" "$OUT_DIR"
+if [ ! -d "$PD_SRC/.git" ]; then
+    echo "+ cloning PureDarwin 2026 at $PD_REF (including submodules)"
+    git clone --recurse-submodules --branch "$PD_REF" "$PD_REPO_URL" "$PD_SRC"
+else
+    current="$(git -C "$PD_SRC" branch --show-current)"
+    [ "$current" = "$PD_REF" ] || { echo "error: $PD_SRC is on '$current', expected '$PD_REF'" >&2; exit 1; }
+    git -C "$PD_SRC" diff --quiet || { echo "error: PureDarwin checkout has uncommitted changes: $PD_SRC" >&2; exit 1; }
+    git -C "$PD_SRC" submodule update --init --recursive
+fi
+
+if [ ! -d "$UBOOT_SRC/.git" ]; then
+    echo "+ cloning Raspberry Pi U-Boot fork at $UBOOT_REF"
+    git clone --branch "$UBOOT_REF" "$UBOOT_REPO_URL" "$UBOOT_SRC"
+fi
+[ -f "$UBOOT_SRC/configs/rpi3_xnu_defconfig" ] || { echo "error: U-Boot lacks configs/rpi3_xnu_defconfig" >&2; exit 1; }
+[ -x "$UBOOT_SRC/scripts/config" ] || { echo "error: U-Boot scripts/config is missing" >&2; exit 1; }
+
+SYSTEM="${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
+case "$SYSTEM" in
+    x86_64-linux|x86_64-darwin|aarch64-linux|aarch64-darwin) ;;
+    *) echo "error: unsupported Nix host system: $SYSTEM" >&2; exit 1 ;;
+esac
+
+echo "+ building XNU 12377.121.6 BCM2837 kernel"
+KERNEL_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.$SYSTEM.kernel.arm64.bcm2837.release")"
+echo "+ building BCM2837 boot Kernel Collection"
+KC_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.$SYSTEM.kc.arm64.bcm2837")"
+echo "+ building PureDarwin ARM64 booti loader"
+LOADER_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.pd.arm64.xnu-loader-bcm2837")"
+
+KERNEL_BIN="$KERNEL_OUT/System/Library/Kernels/kernel.release.bcm2837"
+KC_BIN="$KC_OUT/kernel"
+LOADER_BIN="$LOADER_OUT/boot/xnu-loader.Image"
+for file in "$KERNEL_BIN" "$KC_BIN" "$LOADER_BIN"; do
+    [ -s "$file" ] || { echo "error: expected build artifact missing: $file" >&2; exit 1; }
+done
+
+echo "+ building shared BCM2837 device tree"
+make -C devicetrees rpi3-realhw.dtb
+DTB="$ROOT/devicetrees/rpi3-realhw.dtb"
+[ -s "$DTB" ] || { echo "error: expected DTB missing: $DTB" >&2; exit 1; }
+
+STAGE="$OUT_DIR/puredarwin"
+mkdir -p "$STAGE"
+cp "$LOADER_BIN" "$STAGE/Image"
+cp "$DTB" "$STAGE/rpi3.dtb"
+python3 tools/pack_puredarwin_boot_cpio.py \
+    --kernel-collection "$KC_BIN" --boot-args "$BOOT_ARGS" --output "$STAGE/initrd.cpio"
+python3 tools/pack_puredarwin_boot_cpio.py --verify "$STAGE/initrd.cpio"
+
+# Save the initrd size immediately after loading it, before loading the DTB.
+BOOT_COMMAND='setenv kernel_addr_r 0x02000000; setenv initrd_addr_r 0x08000000; setenv fdt_addr_r 0x01000000; fatload mmc 0:1 ${kernel_addr_r} puredarwin/Image && fatload mmc 0:1 ${initrd_addr_r} puredarwin/initrd.cpio && setenv initrd_size ${filesize} && fatload mmc 0:1 ${fdt_addr_r} puredarwin/rpi3.dtb && booti ${kernel_addr_r} ${initrd_addr_r}:${initrd_size} ${fdt_addr_r}'
+UBOOT_BUILD="$OUT_DIR/u-boot-build"
+mkdir -p "$UBOOT_BUILD"
+make -C "$UBOOT_SRC" O="$UBOOT_BUILD" CROSS_COMPILE="$CROSS_COMPILE" rpi3_xnu_defconfig
+"$UBOOT_SRC/scripts/config" --file "$UBOOT_BUILD/.config" --enable CMD_BOOTI --set-val BOOTDELAY 1 --set-str BOOTCOMMAND "$BOOT_COMMAND"
+make -C "$UBOOT_SRC" O="$UBOOT_BUILD" CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
+grep -q '^CONFIG_CMD_BOOTI=y$' "$UBOOT_BUILD/.config" || { echo "error: CMD_BOOTI is not enabled" >&2; exit 1; }
+make -C "$UBOOT_SRC" O="$UBOOT_BUILD" CROSS_COMPILE="$CROSS_COMPILE" -j"$(getconf _NPROCESSORS_ONLN)" u-boot.bin
+[ -s "$UBOOT_BUILD/u-boot.bin" ] || { echo "error: U-Boot did not produce u-boot.bin" >&2; exit 1; }
+cp "$UBOOT_BUILD/u-boot.bin" "$OUT_DIR/u-boot.bin"
+
+# Existing Pi firmware files are reused without changing the legacy boot files.
+for file in bootcode.bin start.elf fixup.dat config.txt; do
+    [ -s "$ROOT/sdcard/$file" ] || { echo "error: missing sdcard/$file" >&2; exit 1; }
+    cp "$ROOT/sdcard/$file" "$OUT_DIR/$file"
+done
+
+cat > "$OUT_DIR/README.txt" <<EOF
+PureDarwin 2026 BCM2837 boot staging bundle
+Loader: PureDarwin xnu-loader ARM64 Linux Image (U-Boot booti)
+Kernel: XNU 12377.121.6 BCM2837
+Kernel Collection: matching BCM2837 boot KC
+Initrd: newc CPIO with EFI/BOOT/kernel and EFI/BOOT/boot-args.txt
+Device tree: Pi 3B, Pi 3B+ and Pi 2 Model B v1.2 BCM2837 tree
+
+Copy this directory's contents to a FAT32 boot partition. Its root contains
+u-boot.bin and the puredarwin/ directory.
+
+THIS IS BOOT STAGING, NOT A COMPLETE PUREDARWIN SD-CARD IMAGE. It does not
+contain a Darwin root filesystem, migrated userland, or all Raspberry Pi
+drivers. The Arasan SDHCI KEXT has not yet passed a kernel build or hardware
+test in this environment. USB, Ethernet, Wi-Fi, Bluetooth, V3D/VCHIQ, audio
+and a bootable root volume remain separate integration work.
+
+The original XNU-7195 image builder and sdcard/u-boot.bin are untouched.
+EOF
+
+echo "PureDarwin 2026 boot staging bundle created: $OUT_DIR"
+echo "Kernel: $KERNEL_BIN"
+echo "Kernel Collection: $KC_BIN"
+echo "Loader: $LOADER_BIN"
+echo "No existing SD-card image was overwritten."
