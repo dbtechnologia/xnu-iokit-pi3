@@ -1,5 +1,5 @@
 #!/bin/bash
-# Boots the current from-source xnu-7195 build (branch bcm2837-bringup) via
+# Boots the current from-source XNU 12377.121.6 / Darwin 25.5.0 BCM2837 build via
 # qemu-zhuowei's raspi3 loader - the proven boot-verification path (see
 # project memory "FROM-SOURCE BOOT MILESTONE REACHED"). Do NOT swap in plain
 # system qemu-system-aarch64 - it lacks qemu-zhuowei's local
@@ -194,7 +194,7 @@ fi
 BT_SERIAL="${BT_SERIAL:-null}"
 exec ./third_party/qemu-zhuowei/aarch64-softmmu/qemu-system-aarch64 -M "$QEMU_MACHINE" -m 1024 -display "$QEMU_DISPLAY" \
   -serial "$BT_SERIAL" -serial stdio \
-  -kernel build/xnu-latest-build/out/kernel.development.bcm2837-7195.unstripped \
+  -kernel build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped \
   -dtb "${QEMU_DTB:-devicetrees/rpi3.dtb}" \
   -drive "file=$SD_IMAGE,if=sd,format=raw" \
   $USB_DEVICES \
