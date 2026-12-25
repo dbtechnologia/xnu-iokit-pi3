@@ -1,7 +1,7 @@
 diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 --- a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 +++ b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
-@@ -303,6 +303,18 @@
+@@ -303,6 +303,17 @@
  #define CORE_NCTRS                     8 /* Placeholder; KPC is not enabled for this target */
  #endif  /* ARM64_BOARD_CONFIG_SUN50I */
  
@@ -14,7 +14,6 @@ diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h b/src/Kernel/xn
 +#define MAX_L2_CLINE                   6  /* Cortex-A53: 64-byte cache lines */
 +#define MAX_CPUS                       4  /* quad Cortex-A53 */
 +#define MAX_CPU_CLUSTERS               1
-+#define CORE_NCTRS                     8 /* Placeholder; KPC is not enabled for this target */
 +#endif  /* ARM64_BOARD_CONFIG_BCM2837 */
 +
  #ifdef ARM64_BOARD_CONFIG_T6041
