@@ -8,7 +8,7 @@ cd "$ROOT"
 
 PD_REPO_URL="${PD_REPO_URL:-https://github.com/dbtechnologia/PureDarwinXmas2026.git}"
 PD_REF="${PD_REF:-gpt/raspberrypi-bcm2837}"
-PD_COMMIT="${PD_COMMIT:-afc332b0060545fd9941ded19deafb1a45709566}"
+PD_COMMIT="${PD_COMMIT:-f9381a5a1258be237b2136ab8c2f010ec8d79b4d}"
 UBOOT_REPO_URL="${UBOOT_REPO_URL:-https://github.com/anurodhp/u-boot.git}"
 UBOOT_COMMIT="${UBOOT_COMMIT:-e275b176b5681c6f9df65bc70d7919c7e89876e5}"
 FIRMWARE_COMMIT="${FIRMWARE_COMMIT:-9e4cd2592a1012a79b70e1abe6ed71953c4a0c37}"
