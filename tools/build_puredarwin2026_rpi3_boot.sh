@@ -37,7 +37,8 @@ if [ ! -d "$UBOOT_SRC/.git" ]; then
     echo "+ cloning Raspberry Pi U-Boot fork at $UBOOT_REF"
     git clone --branch "$UBOOT_REF" "$UBOOT_REPO_URL" "$UBOOT_SRC"
 fi
-[ -f "$UBOOT_SRC/configs/rpi3_xnu_defconfig" ] || { echo "error: U-Boot lacks configs/rpi3_xnu_defconfig" >&2; exit 1; }
+[ -f "$UBOOT_SRC/configs/rpi_arm64_defconfig" ] || { echo "error: U-Boot lacks configs/rpi_arm64_defconfig" >&2; exit 1; }
+[ -f "$UBOOT_SRC/arch/arm/dts/bcm2837-rpi-3-b-plus.dts" ] || { echo "error: U-Boot lacks the BCM2837B0 Pi 3B+ FDT source" >&2; exit 1; }
 [ -x "$UBOOT_SRC/scripts/config" ] || { echo "error: U-Boot scripts/config is missing" >&2; exit 1; }
 
 SYSTEM="${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
@@ -51,7 +52,7 @@ KERNEL_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.$SYS
 echo "+ building BCM2837 boot Kernel Collection"
 KC_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.$SYSTEM.kc.arm64.bcm2837")"
 echo "+ building PureDarwin ARM64 booti loader"
-LOADER_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.pd.arm64.xnu-loader-bcm2837")"
+LOADER_OUT="$(nix build --no-link --print-out-paths "$PD_SRC#legacyPackages.$SYSTEM.pd.arm64.xnu-loader-bcm2837")"
 
 KERNEL_BIN="$KERNEL_OUT/System/Library/Kernels/kernel.release.bcm2837"
 KC_BIN="$KC_OUT/kernel"
@@ -60,28 +61,27 @@ for file in "$KERNEL_BIN" "$KC_BIN" "$LOADER_BIN"; do
     [ -s "$file" ] || { echo "error: expected build artifact missing: $file" >&2; exit 1; }
 done
 
-echo "+ building shared BCM2837 device tree"
-make -C devicetrees rpi3-realhw.dtb
-DTB="$ROOT/devicetrees/rpi3-realhw.dtb"
-[ -s "$DTB" ] || { echo "error: expected DTB missing: $DTB" >&2; exit 1; }
+echo "+ using U-Boot built-in standard BCM2837B0 Linux FDT (not the legacy Apple DeviceTree blob)"
 
 STAGE="$OUT_DIR/puredarwin"
 mkdir -p "$STAGE"
 cp "$LOADER_BIN" "$STAGE/Image"
-cp "$DTB" "$STAGE/rpi3.dtb"
 python3 tools/pack_puredarwin_boot_cpio.py \
     --kernel-collection "$KC_BIN" --boot-args "$BOOT_ARGS" --output "$STAGE/initrd.cpio"
 python3 tools/pack_puredarwin_boot_cpio.py --verify "$STAGE/initrd.cpio"
 
 # Save the initrd size immediately after loading it, before loading the DTB.
-BOOT_COMMAND='setenv kernel_addr_r 0x02000000; setenv initrd_addr_r 0x08000000; setenv fdt_addr_r 0x01000000; fatload mmc 0:1 ${kernel_addr_r} puredarwin/Image && fatload mmc 0:1 ${initrd_addr_r} puredarwin/initrd.cpio && setenv initrd_size ${filesize} && fatload mmc 0:1 ${fdt_addr_r} puredarwin/rpi3.dtb && booti ${kernel_addr_r} ${initrd_addr_r}:${initrd_size} ${fdt_addr_r}'
+BOOT_COMMAND='setenv kernel_addr_r 0x02000000; setenv initrd_addr_r 0x08000000; fatload mmc 0:1 ${kernel_addr_r} puredarwin/Image && fatload mmc 0:1 ${initrd_addr_r} puredarwin/initrd.cpio && setenv initrd_size ${filesize} && booti ${kernel_addr_r} ${initrd_addr_r}:${initrd_size} ${fdtcontroladdr}'
 UBOOT_BUILD="$OUT_DIR/u-boot-build"
 mkdir -p "$UBOOT_BUILD"
-make -C "$UBOOT_SRC" O="$UBOOT_BUILD" CROSS_COMPILE="$CROSS_COMPILE" rpi3_xnu_defconfig
-"$UBOOT_SRC/scripts/config" --file "$UBOOT_BUILD/.config" --enable CMD_BOOTI --set-val BOOTDELAY 1 --set-str BOOTCOMMAND "$BOOT_COMMAND"
-make -C "$UBOOT_SRC" O="$UBOOT_BUILD" CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
+make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" rpi_arm64_defconfig
+"$UBOOT_SRC/scripts/config" --file "$UBOOT_BUILD/.config" --enable CMD_BOOTI --enable USE_BOOTCOMMAND --set-val BOOTDELAY 1 --set-str DEFAULT_DEVICE_TREE bcm2837-rpi-3-b-plus --set-str BOOTCOMMAND "$BOOT_COMMAND"
+make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
+grep -Fxq 'CONFIG_USE_BOOTCOMMAND=y' "$UBOOT_BUILD/.config" || { echo "error: U-Boot default boot command is not enabled" >&2; exit 1; }
+grep -Fxq 'CONFIG_DEFAULT_DEVICE_TREE="bcm2837-rpi-3-b-plus"' "$UBOOT_BUILD/.config" || { echo "error: U-Boot did not select the Pi 3B+ FDT" >&2; exit 1; }
+grep -Fq 'xnu-loader.Image' "$UBOOT_BUILD/.config" || { echo "error: U-Boot boot command was not retained by Kconfig" >&2; exit 1; }
 grep -q '^CONFIG_CMD_BOOTI=y$' "$UBOOT_BUILD/.config" || { echo "error: CMD_BOOTI is not enabled" >&2; exit 1; }
-make -C "$UBOOT_SRC" O="$UBOOT_BUILD" CROSS_COMPILE="$CROSS_COMPILE" -j"$(getconf _NPROCESSORS_ONLN)" u-boot.bin
+make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" -j"$(getconf _NPROCESSORS_ONLN)" u-boot.bin
 [ -s "$UBOOT_BUILD/u-boot.bin" ] || { echo "error: U-Boot did not produce u-boot.bin" >&2; exit 1; }
 cp "$UBOOT_BUILD/u-boot.bin" "$OUT_DIR/u-boot.bin"
 
@@ -97,7 +97,7 @@ Loader: PureDarwin xnu-loader ARM64 Linux Image (U-Boot booti)
 Kernel: XNU 12377.121.6 BCM2837
 Kernel Collection: matching BCM2837 boot KC
 Initrd: newc CPIO with EFI/BOOT/kernel and EFI/BOOT/boot-args.txt
-Device tree: Pi 3B, Pi 3B+ and Pi 2 Model B v1.2 BCM2837 tree
+Device tree: U-Boot built-in standard FDT for Raspberry Pi 3B+ (BCM2837B0)
 
 Copy this directory's contents to a FAT32 boot partition. Its root contains
 u-boot.bin and the puredarwin/ directory.
@@ -107,6 +107,8 @@ contain a Darwin root filesystem, migrated userland, or all Raspberry Pi
 drivers. The Arasan SDHCI KEXT has not yet passed a kernel build or hardware
 test in this environment. USB, Ethernet, Wi-Fi, Bluetooth, V3D/VCHIQ, audio
 and a bootable root volume remain separate integration work.
+
+Do not load devicetrees/rpi3-realhw.dtb here: it is Apple DeviceTree format for the legacy XNU-7195 path, not a Linux FDT. U-Boot passes its built-in BCM2837B0 FDT to xnu-loader.
 
 The original XNU-7195 image builder and sdcard/u-boot.bin are untouched.
 EOF
