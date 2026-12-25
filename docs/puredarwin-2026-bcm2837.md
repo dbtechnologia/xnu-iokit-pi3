@@ -33,8 +33,11 @@ tools/build_puredarwin2026_rpi3_boot.sh
 The script uses the PureDarwin source branch
 `gpt/raspberrypi-bcm2837` and the U-Boot fork
 `anurodhp/u-boot` by default. Optional environment settings:
-`PD_SRC`, `PD_REF`, `UBOOT_SRC`, `UBOOT_REF`, `CROSS_COMPILE`,
-`NIX_SYSTEM`, `PUREDARWIN_BOOT_ARGS`, and `OUT_DIR`.
+`PD_SRC`, `PD_REF`, `UBOOT_SRC`, `UBOOT_REF`, `UBOOT_DTB`,
+`CROSS_COMPILE`, `NIX_SYSTEM`, `PUREDARWIN_BOOT_ARGS`, and `OUT_DIR`.
+`UBOOT_DTB` defaults to `bcm2837-rpi-3-b-plus`; `bcm2837-rpi-3-b`
+can be selected for a Pi 3B boot attempt. `bcm2836-rpi-2-b` is only an
+experimental candidate for Pi 2 Model B v1.2 and is not hardware validated.
 
 The script stages files under `build/puredarwin-2026-rpi3-boot/`. It does
 not overwrite `sdcard/u-boot.bin`, the old XNU kernel, or an existing SD
@@ -53,20 +56,22 @@ identities, including Pi 3B, Pi 3B+ and Pi 2 Model B v1.2. It selects the
 BCM283x ARMCTRL path and publishes the `bcm2837-io` peripheral container
 and its SDHCI child.
 
-The current boot bundle is specifically configured for Pi 3B+. Pi 3B and
-Pi 2 Model B v1.2 need their own U-Boot FDT selection and separate boot
-validation before being declared supported. Pi 2 Model B v1.0/v1.1 uses a
-32-bit BCM2836/ARMv7 CPU and cannot boot this ARM64 kernel. Pi 4/BCM2711 is
+The current default boot bundle targets Pi 3B+. Pi 3B can use its own U-Boot
+FDT selection; Pi 2 Model B v1.2 has an experimental `bcm2836-rpi-2-b` FDT
+selection, but neither has passed separate boot validation. Pi 2 Model B
+v1.0/v1.1 uses a 32-bit BCM2836/ARMv7 CPU and cannot boot this ARM64 kernel. Pi 4/BCM2711 is
 deliberately excluded from this target: its GIC-400 and peripheral layout
 require an independent platform port.
 
 ## Current limits
 
-The first peripheral port moves the Arasan SDHCI driver, VideoCore mailbox
-helper, GPIO helper, and SDIO host nub support into a PureDarwin KEXT. The
-boot SD card claims the SDHCI controller; the alternative SDHost arbitration
-is not enabled. The SDHCI KEXT has not yet passed the XNU 12377 build or
-hardware tests.
+The BCM2837 storage KEXT contains both the Arasan SDHCI controller and the
+Broadcom SDHOST controller, plus VideoCore mailbox and GPIO helpers. The
+Pi 3B+ Linux FDT names the SDHOST node `mmc@7e202000` and the Arasan node
+`sdhci@7e300000`; the IOKit personalities and SDHOST probe accept these
+names. The default boot arguments include `wifi=1`, which makes SDHOST claim
+the microSD card and makes SDHCI enter SDIO mode. The SDIO host nub exists,
+but the CYW43455 Wi-Fi function driver is not included in this KEXT.
 
 USB DWC2, LAN9514/LAN7800 Ethernet, CYW43438/CYW43455 Wi-Fi, Bluetooth,
 V3D/VCHIQ, PWM/DMA audio, and a complete Darwin root/userland image remain
@@ -76,10 +81,13 @@ system image and must not be treated as a production SD-card release.
 ## Validation status
 
 The GitHub Actions workflow runs the CPIO packer self-test, Python syntax
-check, and shell syntax check. It does not run the Nix kernel/KC build, the
-U-Boot cross-build, QEMU boot, or physical-hardware tests.
+check, shell syntax check, and a full Linux build job. The full job installs
+Nix and the AArch64 cross-toolchain, then attempts the XNU kernel, boot KC,
+loader and U-Boot staging build. A green static job alone is not evidence of
+a successful kernel build; inspect the full-build job separately. No physical
+board test is performed by Actions.
 
-The required next validation sequence is:
+The required remaining validation sequence is:
 
 1. Build the PureDarwin BCM2837 kernel, KEXT set and Kernel Collection.
 2. Build the ARM64 xnu-loader and Pi 3B+ U-Boot boot path.
