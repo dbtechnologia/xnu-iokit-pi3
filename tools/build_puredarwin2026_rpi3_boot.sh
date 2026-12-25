@@ -3,22 +3,22 @@
 # Build a complete PureDarwin BCM2837 image, then install Pi firmware and U-Boot.
 set -Eeuo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-PD_REPO_URL="\${PD_REPO_URL:-https://github.com/dbtechnologia/PureDarwinXmas2026.git}"
-PD_REF="\${PD_REF:-gpt/raspberrypi-bcm2837}"
-PD_COMMIT="\${PD_COMMIT:-afc332b0060545fd9941ded19deafb1a45709566}"
-UBOOT_REPO_URL="\${UBOOT_REPO_URL:-https://github.com/anurodhp/u-boot.git}"
-UBOOT_COMMIT="\${UBOOT_COMMIT:-e275b176b5681c6f9df65bc70d7919c7e89876e5}"
-FIRMWARE_COMMIT="\${FIRMWARE_COMMIT:-9e4cd2592a1012a79b70e1abe6ed71953c4a0c37}"
-UBOOT_DTB="\${UBOOT_DTB:-bcm2837-rpi-3-b-plus}"
-PD_SRC="\${PD_SRC:-$ROOT/third_party/PureDarwinXmas2026}"
-UBOOT_SRC="\${UBOOT_SRC:-$ROOT/third_party/u-boot}"
-OUT_DIR="\${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
-FIRMWARE_DIR="\${FIRMWARE_DIR:-$ROOT/build/raspberrypi-firmware}"
-CROSS_COMPILE="\${CROSS_COMPILE:-aarch64-linux-gnu-}"
-BOOT_COMMAND='setenv kernel_addr_r 0x02000000; fatload mmc 0:1 \${kernel_addr_r} EFI/BOOT/BOOTAA64.EFI && bootefi \${kernel_addr_r} \${fdtcontroladdr}'
+PD_REPO_URL="${PD_REPO_URL:-https://github.com/dbtechnologia/PureDarwinXmas2026.git}"
+PD_REF="${PD_REF:-gpt/raspberrypi-bcm2837}"
+PD_COMMIT="${PD_COMMIT:-afc332b0060545fd9941ded19deafb1a45709566}"
+UBOOT_REPO_URL="${UBOOT_REPO_URL:-https://github.com/anurodhp/u-boot.git}"
+UBOOT_COMMIT="${UBOOT_COMMIT:-e275b176b5681c6f9df65bc70d7919c7e89876e5}"
+FIRMWARE_COMMIT="${FIRMWARE_COMMIT:-9e4cd2592a1012a79b70e1abe6ed71953c4a0c37}"
+UBOOT_DTB="${UBOOT_DTB:-bcm2837-rpi-3-b-plus}"
+PD_SRC="${PD_SRC:-$ROOT/third_party/PureDarwinXmas2026}"
+UBOOT_SRC="${UBOOT_SRC:-$ROOT/third_party/u-boot}"
+OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
+FIRMWARE_DIR="${FIRMWARE_DIR:-$ROOT/build/raspberrypi-firmware}"
+CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
+BOOT_COMMAND='setenv kernel_addr_r 0x02000000; fatload mmc 0:1 ${kernel_addr_r} EFI/BOOT/BOOTAA64.EFI && bootefi ${kernel_addr_r} ${fdtcontroladdr}'
 
 for tool in git nix python3 make strings sgdisk sfdisk mcopy mdir curl sha256sum xz file; do
     command -v "$tool" >/dev/null 2>&1 || {
@@ -26,8 +26,8 @@ for tool in git nix python3 make strings sgdisk sfdisk mcopy mdir curl sha256sum
         exit 1
     }
 done
-"\${CROSS_COMPILE}gcc" --version >/dev/null 2>&1 || {
-    echo "error: \${CROSS_COMPILE}gcc is required to build Raspberry Pi U-Boot" >&2
+"${CROSS_COMPILE}gcc" --version >/dev/null 2>&1 || {
+    echo "error: ${CROSS_COMPILE}gcc is required to build Raspberry Pi U-Boot" >&2
     exit 1
 }
 
@@ -75,7 +75,7 @@ clone_or_verify "$UBOOT_REPO_URL" master "$UBOOT_COMMIT" "$UBOOT_SRC"
     exit 1
 }
 
-SYSTEM="\${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
+SYSTEM="${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
 [ "$SYSTEM" = "x86_64-linux" ] || {
     echo "error: this release workflow currently requires x86_64-linux, got $SYSTEM" >&2
     exit 1
