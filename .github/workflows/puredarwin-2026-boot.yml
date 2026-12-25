@@ -36,8 +36,16 @@ jobs:
 
           path = pathlib.Path("patches/puredarwin-bcm2837-xnu-board.patch")
           patch_text = path.read_text()
-          if "CONFIG_CPU_COUNTERS" not in patch_text or "Apple's CPMU" not in patch_text:
-              raise SystemExit("BCM2837 patch must disable unsupported Apple CPMU/KPC")
+          required_fragments = (
+              "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
+              "PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]",
+              "MACHINE_FLAGS_ARM64_BCM2837",
+              "-mcpu=cortex-a53",
+              "#elif defined (BCM2837)",
+          )
+          for fragment in required_fragments:
+              if fragment not in patch_text:
+                  raise SystemExit(f"BCM2837 patch is missing required platform correlation: {fragment}")
           lines = patch_text.splitlines()
           header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
           i = 0
