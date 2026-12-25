@@ -96,10 +96,23 @@ strings "$UBOOT_BUILD/u-boot.bin" | grep -Fq "booti" || { echo "error: U-Boot bi
 cp "$UBOOT_BUILD/u-boot.bin" "$OUT_DIR/u-boot.bin"
 
 # Existing Pi firmware files are reused without changing the legacy boot files.
-for file in bootcode.bin start.elf fixup.dat config.txt; do
+for file in bootcode.bin start.elf fixup.dat; do
     [ -s "$ROOT/sdcard/$file" ] || { echo "error: missing sdcard/$file" >&2; exit 1; }
     cp "$ROOT/sdcard/$file" "$OUT_DIR/$file"
 done
+cat > "$OUT_DIR/config.txt" <<'CONFIG'
+arm_64bit=1
+kernel=u-boot.bin
+hdmi_force_hotplug=1
+disable_overscan=1
+enable_uart=1
+core_freq=250
+gpu_mem=128
+force_turbo=1
+CONFIG
+
+PD_COMMIT="$(git -C "$PD_SRC" rev-parse HEAD)"
+UBOOT_COMMIT="$(git -C "$UBOOT_SRC" rev-parse HEAD)"
 
 cat > "$OUT_DIR/README.txt" <<EOF
 PureDarwin 2026 BCM2837 boot staging bundle
@@ -108,6 +121,8 @@ Kernel: XNU 12377.121.6 BCM2837
 Kernel Collection: matching BCM2837 boot KC
 Initrd: newc CPIO with EFI/BOOT/kernel and EFI/BOOT/boot-args.txt
 Device tree: U-Boot built-in standard FDT for Raspberry Pi 3B+ (BCM2837B0)
+PureDarwin source commit: $PD_COMMIT
+U-Boot source commit: $UBOOT_COMMIT
 
 Copy this directory's contents to a FAT32 boot partition. Its root contains
 u-boot.bin and the puredarwin/ directory.
