@@ -18,7 +18,7 @@ UBOOT_SRC="${UBOOT_SRC:-$ROOT/third_party/u-boot}"
 OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
 FIRMWARE_DIR="${FIRMWARE_DIR:-$ROOT/build/raspberrypi-firmware}"
 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
-BOOT_COMMAND='setenv kernel_addr_r 0x02000000; fatload mmc 0:1 ${kernel_addr_r} EFI/BOOT/BOOTAA64.EFI && bootefi ${kernel_addr_r} ${fdtcontroladdr}'
+BOOT_COMMAND='setenv kernel_addr_r 0x02000000; fatload mmc 0:1 ${kernel_addr_r} EFI/BOOT/BOOTAA64.EFI && test -n "${fdt_addr}" && bootefi ${kernel_addr_r} ${fdt_addr}'
 
 for tool in git nix python3 make strings sgdisk sfdisk mcopy mdir curl sha256sum xz file; do
     command -v "$tool" >/dev/null 2>&1 || {
@@ -82,10 +82,9 @@ BCM_KERNEL_PROFILE="$PD_SRC/src/Kernel/xnu/config/MASTER.arm64.bcm2837"
 grep -Fq '#ifdef ARM64_BOARD_CONFIG_BCM2837' "$BCM_BOARD_CONFIG"
 grep -Fq 'MACHINE_FLAGS_ARM64_BCM2837 = -DARM64_BOARD_CONFIG_BCM2837 -DCURRENT_MACHINE_CONFIG_LC=$(CURRENT_MACHINE_CONFIG_LC) -mcpu=cortex-a53' "$BCM_MACHINE_FLAGS"
 grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]' "$BCM_KERNEL_PROFILE"
-! grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf kpc ]' "$BCM_KERNEL_PROFILE" || {
-    echo "error: BCM2837 kernel profile must not enable the Apple CPMU/KPC backend" >&2
-    exit 1
-}
+grep -Fq 'SOC_HAS_NO_APPLE_CPMU' "$PD_SRC/src/Kernel/xnu/SETUP/config/doconf"
+grep -Fq '#elif SOC_HAS_NO_APPLE_CPMU' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
+grep -Fq '#  CPU_COUNTERS_BASE = [ ]' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
 grep -Fq '#elif defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
 
 cleanup_xnu_board_patch() {

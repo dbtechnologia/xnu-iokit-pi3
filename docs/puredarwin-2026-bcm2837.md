@@ -49,12 +49,24 @@ U-Boot device-tree selection and hardware validation. Pi 2 v1.0/v1.1 is
 platform port.
 
 The BCM2837 build uses its own `MASTER.arm64.bcm2837` XNU configuration,
-derived from the existing Allwinner ARM64 profile but excluding the generic
-CPU-counter/KPC backend. The XNU ARM64 KPC/CPC implementation in this source
+derived from the existing Allwinner ARM64 profile. The XNU `doconf` path
+marks BCM2837 as lacking Apple's CPMU, and `MASTER.arm64` consequently leaves
+`CPU_COUNTERS_BASE` empty; this is required because `kern_kpc.c`, `kern_cpc.c`
+and the ARM64 CPC sources are selected by `config_cpu_counters` in the generic
+master file, not merely by the commented performance-profile examples. The XNU ARM64 KPC/CPC implementation in this source
 revision assumes Apple's CPMU and is not a Cortex-A53 ARMv8 PMUv3 driver.
 The target compiler flags also identify the actual Cortex-A53 CPU and machine
 configuration, rather than relying on a generic AArch64 default. Native
 ARMv8 PMUv3 support remains future work.
+
+The Raspberry Pi firmware supplies the board's standard flattened device tree
+(FDT). The pinned U-Boot Raspberry Pi board code exports that pointer as
+`fdt_addr`; the EFI command must pass `${fdt_addr}` to `bootefi`. Passing
+`${fdtcontroladdr}` instead hands xnu-loader U-Boot's internal control tree,
+which may omit the firmware's board memory map and hardware nodes. The EFI
+loader imports the supplied FDT and constructs the Apple device tree for XNU;
+the legacy `devicetrees/rpi3-realhw.dtb` is an Apple-format tree for the older
+`bootxnu` path and must not be installed as the EFI loader's `board.dtb`.
 
 The image build is not proof of successful hardware operation. The
 BCM2837 SD storage driver and the U-Boot-to-xnu-loader handoff require
