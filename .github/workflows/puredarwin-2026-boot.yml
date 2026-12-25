@@ -36,7 +36,7 @@ jobs:
 
           path = pathlib.Path("patches/puredarwin-bcm2837-xnu-board.patch")
           lines = path.read_text().splitlines()
-          header = re.compile(r"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@")
+          header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
           i = 0
           hunks = 0
           while i < len(lines):
@@ -59,7 +59,7 @@ jobs:
                       old_seen += 1
                   elif line.startswith("+"):
                       new_seen += 1
-                  elif line.startswith("\\\\"):
+                  elif line.startswith("\\"):
                       pass
                   else:
                       raise SystemExit(f"invalid unified-diff line {i + 1}: {line!r}")
