@@ -26,9 +26,9 @@ The migration work is being isolated on `gpt/puredarwin-2026-migration`; keep `m
 3. That PureDarwin branch exposes Nix outputs for the XNU 12377.121.6 BCM2837 RELEASE kernel, matching Kernel Collection, and ARM64 `xnu-loader.Image`. The integration script `tools/build_puredarwin2026_rpi3_boot.sh` consumes those outputs and stages a separate boot bundle with a newc CPIO initrd and a dedicated ARM64 U-Boot binary.
 4. `tools/build_xnu_latest.sh` is a separate direct-XNU experiment; it is not the source of the PureDarwin Kernel Collection or the complete boot bundle. It publishes to `build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped`.
 5. The legacy driver synchronization and Apple-family vendoring helpers (`sync_iokit_drivers.sh`, `vendor_usb_into_xnu.sh`, `vendor_iographics_into_xnu.sh`, `vendor_iohid_into_xnu.sh`, `vendor_ioaudio_into_xnu.sh`, and `vendor_netbt_into_xnu.sh`) are explicitly hard-coded to `third_party/xnu-7195`; they do not port those drivers to XNU 12377.
-4. The standalone IOKit compile path, `tools/build_kexts.sh`, uses the Xcode 12 / iPhoneOS SDK vintage associated with XNU 7195. It is not evidence that those sources compile against XNU 12377.
-5. The userland build and image provisioning contain assumptions about the older kernel's syscall, IOKit, storage, and boot contracts. They require a compatibility audit against Darwin 25 before the newer kernel can be treated as the system kernel.
-6. The existing device-support document describes Pi 3B and 3B+ as supported and Pi 2 / Pi 4 as unsupported. That is the current repository status, not the desired final scope.
+6. The standalone IOKit compile path, `tools/build_kexts.sh`, uses the Xcode 12 / iPhoneOS SDK vintage associated with XNU 7195. It is not evidence that those sources compile against XNU 12377.
+7. The userland build and image provisioning contain assumptions about the older kernel's syscall, IOKit, storage, and boot contracts. They require a compatibility audit against Darwin 25 before the newer kernel can be treated as the system kernel.
+8. The existing device-support document describes Pi 3B and 3B+ as supported in the legacy XNU-7195 path. That is the current legacy status, not the final PureDarwin 2026 board-support matrix.
 
 ## Migration gates
 
