@@ -24,7 +24,7 @@ The migration work is being isolated on `gpt/puredarwin-2026-migration`; keep `m
 4. The single supported image entry point is `tools/build_puredarwin2026_rpi3_boot.sh`. The image build, not an isolated XNU build or standalone IOKit compile, is the acceptance path.
 5. Historical XNU 7195 driver sources may inform ports, but old vendor/synchronization scripts and their Xcode 12 build path were retired because they targeted the wrong kernel ABI.
 6. The remaining IOKit, compatibility, generated-header and userland sources are not presumed to be Darwin 25 compatible. Each component must be reconciled with XNU 12377, included in the actual kernel collection or root image, and checked at its consumer boundary.
-7. The image build has not yet passed end-to-end CI. Physical Pi 3B+ boot and peripheral operation remain unverified.
+7. The current build script does not copy, port or compile the repository's local `iokit/` drivers into the pinned PureDarwin source. Its output is therefore a boot-chain/bootstrap image, not the completed project system. The image build has not yet passed end-to-end CI. Physical Pi 3B+ boot and peripheral operation remain unverified.
 
 ## Migration gates
 

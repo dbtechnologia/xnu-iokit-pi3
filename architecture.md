@@ -14,7 +14,7 @@ This repository builds one system: **PureDarwin 2026.12.1 / Darwin 25.5.0 / XNU 
 - Handoff: U-Boot's firmware-provided `fdt_addr` to `bootefi`
 - Output: `build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img`
 
-The workflow in `.github/workflows/puredarwin-2026-boot.yml` is the authoritative CI path. A successful image build proves reproducibility and packaging, not physical-board boot.
+The workflow in `.github/workflows/puredarwin-2026-boot.yml` is the authoritative CI path. At present it produces a boot-chain/bootstrap image from upstream PureDarwin; it does **not** compile or inject this repository's local IOKit drivers into XNU 12377. A successful image build proves reproducibility and packaging, not driver integration or physical-board boot.
 
 ## Hardware integration layers
 

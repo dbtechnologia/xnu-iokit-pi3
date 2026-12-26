@@ -194,22 +194,3 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-      - name: Publish GitHub prerelease with the disk image
-        if: github.event_name == 'push' && github.ref == 'refs/heads/gpt/puredarwin-2026-migration'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          OUT_DIR: build/puredarwin-2026-rpi3-boot
-        run: |
-          set -euo pipefail
-          TAG="puredarwin-2026-rpi3bplus-${GITHUB_SHA::12}"
-          gh release create "$TAG" \
-            "$OUT_DIR/puredarwin-rpi3.img" \
-            "$OUT_DIR/puredarwin-rpi3.img.xz" \
-            "$OUT_DIR/u-boot.bin" \
-            "$OUT_DIR/README.txt" \
-            "$OUT_DIR/SHA256SUMS" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "PureDarwin 2026.12.1 — Raspberry Pi 3B+ (experimental)" \
-            --notes-file "$OUT_DIR/RELEASE_NOTES.md" \
-            --prerelease
