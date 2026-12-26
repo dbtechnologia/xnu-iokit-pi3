@@ -17,5 +17,5 @@ Somente pendências que afetam o PureDarwin 2026 nos modelos Pi 2 Model B v1.2, 
 - [ ] Construir imagem limpa e verificar artefatos/checksums.
 - [ ] Testar fisicamente Pi 2 v1.2, Pi 3B e Pi 3B+ separadamente.
 - [ ] Validar ABI Darwin 25, dyld e launchd na imagem final.
-- [ ] Confirmar disponibilidade e ABI de Foundation, Objective-C runtime e Apple AppKit oficiais no userland PureDarwin ARM64; não substituir frameworks Apple por implementações de terceiros.
+- [ ] Fechar a integração AppKit no alvo BCM2837: o upstream PureDarwin pinado contém `src/Frameworks/AppKit`, `nix/pkgs/apple/appkit.nix` e stubs de ABI ARM64, mas a imagem Pi atual não instala o framework. A única derivação AppKit ARM64 encontrada em `nix/arm64.nix` é `appkitMsmArm64Build`, acoplada ao QuartzCore/Mesa MSM; não reutilizar sem separar dependências específicas de SoC. Criar uma derivação ARM64 adequada ao BCM2837, integrar as dependências reais (CoreGraphics, CoreText, QuartzCore, WindowServer, ApplicationServices, CoreServices/Carbon e OpenGL conforme o backend), instalar AppKit no rootfs e validar ABI/launch e desenho sobre o framebuffer GOP.
 
