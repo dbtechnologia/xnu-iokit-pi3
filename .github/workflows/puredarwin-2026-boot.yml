@@ -6,6 +6,7 @@ on:
     branches: [master]
     paths:
       - "tools/build_puredarwin2026_rpi3_boot.sh"
+      - "tools/apply_puredarwin_cpuic_patch.py"
       - "patches/puredarwin-bcm2837-xnu-board.patch"
       - "patches/puredarwin-bcm2837-xnu-cpuic.patch"
       - "patches/puredarwin-bcm2837-xnu-loader.patch"
@@ -51,10 +52,8 @@ jobs:
               'git -C "$PD_SRC" ls-files --error-unmatch',
               'apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"',
               'apply --ignore-space-change "$XNU_BOARD_PATCH"',
-              'CPUIC_ANCHOR_LINE="$(grep -n -F',
-              'sed -E "s/^@@ -[0-9]+,6 \\+[0-9]+,([0-9]+) @@/@@ -${CPUIC_ANCHOR_LINE},6 +${CPUIC_ANCHOR_LINE},\\1 @@/"',
-              'apply --ignore-space-change --verbose --check "$XNU_CPUIC_PATCH_RUNTIME"',
-              'apply --ignore-space-change "$XNU_CPUIC_PATCH_RUNTIME"',
+              'python3 "$ROOT/tools/apply_puredarwin_cpuic_patch.py" "$PD_SRC" "$XNU_CPUIC_PATCH"',
+              'python3 "$ROOT/tools/apply_puredarwin_cpuic_patch.py" --reverse "$PD_SRC" "$XNU_CPUIC_PATCH"',
               'apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"',
               'apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"',
               '"src/Kernel/xnu/config/MASTER.arm64.bcm2837"',
@@ -363,6 +362,7 @@ jobs:
       - name: Shell syntax
         run: |
           bash -n tools/build_puredarwin2026_rpi3_boot.sh
+          python3 -m py_compile tools/apply_puredarwin_cpuic_patch.py
           test -x tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq 'OUT_DIR="$(cd "$OUT_DIR" && pwd)"' tools/build_puredarwin2026_rpi3_boot.sh
 

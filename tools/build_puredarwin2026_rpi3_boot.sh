@@ -124,7 +124,6 @@ XNU_LOADER_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-loader.patch"
 
 XNU_BOARD_PATCH_APPLIED=0
 XNU_CPUIC_PATCH_APPLIED=0
-XNU_CPUIC_PATCH_RUNTIME="$TMPDIR/puredarwin-bcm2837-xnu-cpuic.runtime.patch"
 XNU_LOADER_PATCH_APPLIED=0
 BCM2837_IokitCopied=0
 cleanup_temporary_patches() {
@@ -142,9 +141,8 @@ cleanup_temporary_patches() {
         git -C "$XNU_LOADER_SRC" apply --reverse "$XNU_LOADER_PATCH" >/dev/null 2>&1 || true
     fi
     if [ "$XNU_CPUIC_PATCH_APPLIED" -eq 1 ]; then
-        git -C "$PD_SRC" apply --reverse "$XNU_CPUIC_PATCH_RUNTIME" >/dev/null 2>&1 || true
+        python3 "$ROOT/tools/apply_puredarwin_cpuic_patch.py" --reverse "$PD_SRC" "$XNU_CPUIC_PATCH" >/dev/null 2>&1 || true
     fi
-    rm -f "$XNU_CPUIC_PATCH_RUNTIME"
     if [ "$XNU_BOARD_PATCH_APPLIED" -eq 1 ]; then
         git -C "$PD_SRC" apply --reverse "$XNU_BOARD_PATCH" >/dev/null 2>&1 || true
     fi
@@ -165,15 +163,7 @@ expect_pinned_blob "src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.
 git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply --ignore-space-change "$XNU_BOARD_PATCH"
 XNU_BOARD_PATCH_APPLIED=1
-CPUIC_ANCHOR_LINE="$(grep -n -F 'OSDefineMetaClassAndStructors(PDArmCPUInterruptController, IOCPUInterruptController);' "$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp" | cut -d: -f1)"
-if [ -z "$CPUIC_ANCHOR_LINE" ]; then
-    echo "error: CPUIC class anchor missing after applying BCM2837 board patch" >&2
-    exit 1
-fi
-echo "CPUIC patch anchor after board patch: line $CPUIC_ANCHOR_LINE"
-sed -E "s/^@@ -[0-9]+,6 \+[0-9]+,([0-9]+) @@/@@ -${CPUIC_ANCHOR_LINE},6 +${CPUIC_ANCHOR_LINE},\1 @@/" "$XNU_CPUIC_PATCH" > "$XNU_CPUIC_PATCH_RUNTIME"
-git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_CPUIC_PATCH_RUNTIME"
-git -C "$PD_SRC" apply --ignore-space-change "$XNU_CPUIC_PATCH_RUNTIME"
+python3 "$ROOT/tools/apply_puredarwin_cpuic_patch.py" "$PD_SRC" "$XNU_CPUIC_PATCH"
 XNU_CPUIC_PATCH_APPLIED=1
 git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"
 git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"
