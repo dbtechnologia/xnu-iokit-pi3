@@ -581,7 +581,12 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 +	vector->interruptRegistered = 0;
 +	OSMemoryBarrier();
 +	IOUnlock(vector->interruptLock);
-+	while (vector->interruptActive) OSMemoryBarrier();
++	for (;;) {
++		IOTakeLock(vector->interruptLock);
++		bool active = vector->interruptActive;
++		IOUnlock(vector->interruptLock);
++		if (!active) break;
++	}
 +	IOTakeLock(vector->interruptLock);
 +	vector->handler = NULL;
 +	vector->nub = NULL;
