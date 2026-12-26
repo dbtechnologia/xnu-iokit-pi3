@@ -1112,7 +1112,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm64/start.s b/src/Kernel/xnu/osfmk/arm64/sta
 +++ b/src/Kernel/xnu/osfmk/arm64/start.s
 @@ -105,4 +105,15 @@
  .macro PD_EARLY_PUTC
- .endm
+ .endmacro
  #endif
 +.macro PD_BCM2837_ENABLE_TIMER_FIQ
 +#if defined(BCM2837)
@@ -1124,7 +1124,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm64/start.s b/src/Kernel/xnu/osfmk/arm64/sta
 +	str		w11, [x10]
 +	dsb		sy
 +#endif
-+.endm
++.endmacro
  .macro MSR_SCTLR_EL1_X0
 @@ -263,3 +274,4 @@
  LEXT(_start)
