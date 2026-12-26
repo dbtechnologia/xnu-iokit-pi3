@@ -157,23 +157,16 @@ BCM2837DWC2::waitForAnyBits(uint32_t offset, uint32_t mask, uint32_t timeoutMS)
 }
 
 /*
- * Primary interrupt handler (DAR-136), same role/shape as
- * BCM2837SDHCI::interruptOccurred() - runs at hardware interrupt context,
- * so it may only touch fStatusLock (a real IOSimpleLock/spinlock) and call
- * IOLockWakeup(), which xnu's IOLocks.cpp implements as a bare
- * thread_wakeup_prim() that never itself touches fInterruptLock. No IOLog,
- * no IOLockLock/IOLockSleep - both documented in IOKit/IOLocks.h as unsafe
- * at interrupt level.
+ * Primary interrupt handler for the BCM2837 DWC2 controller. It runs at
+ * hardware interrupt level, so it may only touch fStatusLock (an
+ * IOSimpleLock) and call IOLockWakeup(); it must not log or take a
+ * sleepable IOLock.
  *
- * Scans HAINT for every channel (DAR-370). Channel 0 is the synchronous
- * path, and channels 1..fAsyncChannelCount carry parked async IN
- * transfers. For those, the handler also pokes the UIM's
- * IOInterruptEventSource. With no provider, interruptOccurred() goes
- * straight to normalInterruptOccurred() (third_party/xnu-7195/iokit/Kernel/
- * IOInterruptEventSource.cpp:520-528). That only bumps producerCount,
- * records statistics and calls signalWorkAvailable() (:460-486), the same
- * work it does when a provider's interrupt controller calls it at primary
- * interrupt level, so it is safe to call here.
+ * Scan HAINT for every channel. Channel 0 is the synchronous path, while
+ * channels 1..fAsyncChannelCount carry parked asynchronous IN transfers.
+ * For those channels, notify the UIM's IOInterruptEventSource. The pinned
+ * XNU 12377 normalInterruptOccurred() path only updates producer/statistics
+ * state and signals the work loop; the consumer action runs later there.
  */
 void
 BCM2837DWC2::interruptOccurred(OSObject *target, void * /*refCon*/, IOService * /*nub*/, int /*source*/)
