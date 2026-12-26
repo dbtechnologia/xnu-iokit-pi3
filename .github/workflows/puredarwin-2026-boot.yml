@@ -72,8 +72,6 @@ jobs:
               "-mcpu=cortex-a53",
               "#elif defined (BCM2837)",
               "ARM_EXTRAS_BASE = [ nos_arm_pmap nos_arm_asm ]",
-              "osfmk/arm/pmap/pmap.c",
-              "APPLY_TUNABLES midr, tmp1, tmp2",
           )
           for fragment in required_fragments:
               if fragment not in patch_text:
