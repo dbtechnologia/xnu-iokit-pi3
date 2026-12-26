@@ -65,7 +65,7 @@ diff --git a/nix/arm64.nix b/nix/arm64.nix
 -      "IO80211Family.kext" "PDQwx.kext"
 -    ];
 +    buildTargets = [
-+      "IOStorageFamily" "IONetworkingFamily" "IOHIDFamily"
++      "IOStorageFamily" "IONetworkingFamily.kext" "IOHIDFamily"
 +      "ext4.kext" "Ext4FileSystemDriver.kext"
 +      "corecrypto.kext" "pthread.kext" "amfi.kext" "Sandbox.kext"
 +      "PDWatchdog.kext" "PDIOSurface.kext" "PDSerialHID.kext" "PDKeyStore.kext"
