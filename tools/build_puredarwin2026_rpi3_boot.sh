@@ -137,10 +137,10 @@ profile = pathlib.Path(sys.argv[1]).read_text()
 master = pathlib.Path(sys.argv[2]).read_text()
 files = pathlib.Path(sys.argv[3]).read_text()
 
-if not re.search(r"^#\\s*ARM_EXTRAS_BASE\\s*=\\s*\\[\\s*nos_arm_asm\\s+nos_arm_pmap\\s*\\]\\s*$", profile, re.M):
+if not re.search(r"^#\s*ARM_EXTRAS_BASE\s*=\s*\\[\s*nos_arm_asm\s+nos_arm_pmap\s*\\]\s*$", profile, re.M):
     raise SystemExit("BCM2837 profile must define ARM_EXTRAS_BASE as nos_arm_asm + nos_arm_pmap")
 for selector, option in (("nos_arm_asm", "NOS_ARM_ASM"), ("nos_arm_pmap", "NOS_ARM_PMAP")):
-    if not re.search(rf"^options\\s+{option}\\s+#\\s*<{selector}>", master, re.M):
+    if not re.search(rf"^options\s+{option}\s+#\s*<{selector}>", master, re.M):
         raise SystemExit(f"global XNU MASTER does not map {selector} to {option}")
 for source, selector in (("osfmk/arm/pmap/pmap.c", "nos_arm_pmap"), ("osfmk/arm64/locore.s", "nos_arm_asm"), ("osfmk/arm64/cswitch.s", "nos_arm_asm"), ("osfmk/arm64/caches_asm.s", "nos_arm_asm")):
     matching = [line for line in files.splitlines() if source in line and "optional" in line and selector in line]
