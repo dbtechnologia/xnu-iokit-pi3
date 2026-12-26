@@ -436,6 +436,9 @@ IMAGE_SOURCE="$IMAGE_OUT/puredarwin-rpi3.img"
 }
 IMAGE="$OUT_DIR/puredarwin-rpi3.img"
 cp --reflink=auto --sparse=always "$IMAGE_SOURCE" "$IMAGE"
+# Nix store outputs are immutable (typically mode 0444); the hybrid-MBR and
+# FAT population steps below must modify this private working copy.
+chmod u+w "$IMAGE"
 
 echo "+ building ARM64 U-Boot for the BCM2837 Raspberry Pi family (current profile: Pi 3B+)"
 UBOOT_BUILD="$OUT_DIR/u-boot-build"
