@@ -1,21 +1,16 @@
 /*
- * Minimal bus-publisher for the "arm-io" node in the project's Apple-style
- * tree and the "soc" node imported from the Raspberry Pi firmware FDT.
- * Both containers hold BCM2837 peripheral nodes; this service publishes
- * their children as IOPlatformDevice nubs.
+ * Minimal bus-publisher for the synthetic "arm-io" node in the project's
+ * Apple-style tree. The firmware's "soc" node is a standard simple-bus and
+ * its children are already published by PureDarwin's PDArmPlatformExpert.
  *
  * Root-cause context: IODTPlatformExpert::processTopLevel() only ever
  * walks the DT root's own immediate children (plus "cpus"' immediate
  * children as a special case) - it does not recurse into other container
  * nodes. In real IOKit, a bus/container node's own children are published
- * by whatever driver matches and starts *that* container node, not by the
- * platform expert - that's a normal driver's job, cascading down one
- * level at a time. Without a driver for "arm-io" itself, nothing ever
- * calls createNubs() for its children, so "intc"/"sdhci" (and "gpio"/
- * "aux"/"mbox") never get nubs at all, regardless of their own
- * personalities - confirmed empirically (createNubs() diagnostic logging
- * showed "arm-io" itself getting a nub/registerService(), but never its
- * children).
+ * by whatever driver matches and starts that container node. The
+ * synthetic "arm-io" node is not a simple-bus, so it needs this publisher;
+ * the firmware's "soc" simple-bus must not be handled here or its children
+ * would be published twice.
  *
  * This driver does the minimum needed: reuses the platform expert's own
  * createNubs()/IODTFindMatchingEntries() (both public on IODTPlatformExpert
@@ -34,7 +29,7 @@ class BCM2837ArmIO : public IOService
 	OSDeclareDefaultStructors(BCM2837ArmIO);
 
 public:
-	// Defensive re-check that provider is actually named "arm-io" or "soc",
+	// Defensive re-check that provider is actually named "arm-io",
 	// mirroring IODTPlatformExpert::probe()'s own compareNames()
 	// re-validation (iokit/Kernel/IOPlatformExpert.cpp) - empirically
 	// necessary: IOService::matchInternal()'s generic IONameMatch
