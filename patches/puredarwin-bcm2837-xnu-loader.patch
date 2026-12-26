@@ -1,9 +1,7 @@
 diff --git a/src/devtree.c b/src/devtree.c
 --- a/src/devtree.c
 +++ b/src/devtree.c
-@@ -12,3 +12,4 @@
- // /defaults serial-device points at /arm-io/uart0, kept far above dtc's phandles
- // an imported board tree brings its own and the kernel takes the first match
+@@ -14,1 +14,2 @@
  #define XNU_LOADER_UART0_PHANDLE 0x7ff00001
 +#define XNU_LOADER_UART1_PHANDLE 0x7ff00002
 @@ -1743,12 +1744,22 @@
