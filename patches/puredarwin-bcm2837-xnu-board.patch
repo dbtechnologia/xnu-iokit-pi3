@@ -389,9 +389,29 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
-@@ -21,29 +21,3 @@
- 	<key>IOKitPersonalities</key>
- 	<dict>
+@@ -1,92 +1,133 @@
+-<?xml version="1.0" encoding="UTF-8"?>
+-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+-<plist version="1.0">
+-<dict>
+-	<key>CFBundleDevelopmentRegion</key>
+-	<string>en</string>
+-	<key>CFBundleExecutable</key>
+-	<string>PDArmPlatformExpert</string>
+-	<key>CFBundleIdentifier</key>
+-	<string>org.puredarwin.kext.PDArmPlatformExpert</string>
+-	<key>CFBundleInfoDictionaryVersion</key>
+-	<string>6.0</string>
+-	<key>CFBundleName</key>
+-	<string>PDArmPlatformExpert</string>
+-	<key>CFBundlePackageType</key>
+-	<string>KEXT</string>
+-	<key>CFBundleShortVersionString</key>
+-	<string>1.0</string>
+-	<key>CFBundleVersion</key>
+-	<string>1</string>
+-	<key>IOKitPersonalities</key>
+-	<dict>
 -		<key>PureDarwin Apple ARM platform</key>
 -		<dict>
 -			<key>CFBundleIdentifier</key>
@@ -418,9 +438,19 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src
 -			<key>IOProviderClass</key>
 -			<string>IOPlatformExpertDevice</string>
 -		</dict>
- 		<key>PureDarwin Raspberry Pi 3 platform</key>
-@@ -61,15 +35,2 @@
- 		</dict>
+-		<key>PureDarwin Raspberry Pi 3 platform</key>
+-		<dict>
+-			<key>CFBundleIdentifier</key>
+-			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
+-			<key>IOClass</key>
+-			<string>PDArmPlatformExpert</string>
+-			<key>IONameMatch</key>
+-			<string>raspberrypi,3-model-b</string>
+-			<key>IOProbeScore</key>
+-			<string>10000</string>
+-			<key>IOProviderClass</key>
+-			<string>IOPlatformExpertDevice</string>
+-		</dict>
 -		<key>PureDarwin Raspberry Pi Zero platform</key>
 -		<dict>
 -			<key>CFBundleIdentifier</key>
@@ -434,36 +464,58 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src
 -			<key>IOProviderClass</key>
 -			<string>IOPlatformExpertDevice</string>
 -		</dict>
- 	</dict>
-@@ -111,6 +72,86 @@
- 			<key>IOProviderClass</key>
- 			<string>IOPlatformExpertDevice</string>
- 		</dict>
-+		<key>PureDarwin BCM2837 QA7 local interrupt controller</key>
+-	</dict>
+-	<key>OSBundleLibraries</key>
+-	<dict>
+-		<key>com.apple.kpi.mach</key>
+-		<string>8.0.0</string>
+-		<key>com.apple.kpi.iokit</key>
+-		<string>7.0</string>
+-		<key>com.apple.kpi.libkern</key>
+-		<string>8.0.0d0</string>
+-		<key>com.apple.kpi.private</key>
+-		<string>8.0.0b1</string>
+-		<key>com.apple.kpi.unsupported</key>
+-		<string>8.0.0b1</string>
+-	</dict>
+-	<key>OSBundleRequired</key>
+-	<string>Root</string>
+-</dict>
+-</plist>
++<?xml version="1.0" encoding="UTF-8"?>
++<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
++<plist version="1.0">
++<dict>
++	<key>CFBundleDevelopmentRegion</key>
++	<string>en</string>
++	<key>CFBundleExecutable</key>
++	<string>PDArmPlatformExpert</string>
++	<key>CFBundleIdentifier</key>
++	<string>org.puredarwin.kext.PDArmPlatformExpert</string>
++	<key>CFBundleInfoDictionaryVersion</key>
++	<string>6.0</string>
++	<key>CFBundleName</key>
++	<string>PDArmPlatformExpert</string>
++	<key>CFBundlePackageType</key>
++	<string>KEXT</string>
++	<key>CFBundleShortVersionString</key>
++	<string>1.0</string>
++	<key>CFBundleVersion</key>
++	<string>1</string>
++	<key>IOKitPersonalities</key>
++	<dict>
++		<key>PureDarwin Raspberry Pi 3 platform</key>
 +		<dict>
 +			<key>CFBundleIdentifier</key>
 +			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
 +			<key>IOClass</key>
-+			<string>BCM2837LocalIntc</string>
++			<string>PDArmPlatformExpert</string>
 +			<key>IONameMatch</key>
-+			<string>local-intc</string>
++			<string>raspberrypi,3-model-b</string>
 +			<key>IOProbeScore</key>
 +			<string>10000</string>
 +			<key>IOProviderClass</key>
-+			<string>IOPlatformDevice</string>
-+		</dict>
-+		<key>PureDarwin BCM2837 ARMCTRL peripheral interrupt controller</key>
-+		<dict>
-+			<key>CFBundleIdentifier</key>
-+			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
-+			<key>IOClass</key>
-+			<string>BCM2837InterruptController</string>
-+			<key>IONameMatch</key>
-+			<string>intc</string>
-+			<key>IOProbeScore</key>
-+			<string>10000</string>
-+			<key>IOProviderClass</key>
-+			<string>IOPlatformDevice</string>
++			<string>IOPlatformExpertDevice</string>
 +		</dict>
 +		<key>PureDarwin Raspberry Pi 2 Model B v1.2 platform</key>
 +		<dict>
@@ -491,6 +543,32 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src
 +			<key>IOProviderClass</key>
 +			<string>IOPlatformExpertDevice</string>
 +		</dict>
++		<key>PureDarwin BCM2837 QA7 local interrupt controller</key>
++		<dict>
++			<key>CFBundleIdentifier</key>
++			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
++			<key>IOClass</key>
++			<string>BCM2837LocalIntc</string>
++			<key>IONameMatch</key>
++			<string>local-intc</string>
++			<key>IOProbeScore</key>
++			<string>10000</string>
++			<key>IOProviderClass</key>
++			<string>IOPlatformDevice</string>
++		</dict>
++		<key>PureDarwin BCM2837 ARMCTRL peripheral interrupt controller</key>
++		<dict>
++			<key>CFBundleIdentifier</key>
++			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
++			<key>IOClass</key>
++			<string>BCM2837InterruptController</string>
++			<key>IONameMatch</key>
++			<string>intc</string>
++			<key>IOProbeScore</key>
++			<string>10000</string>
++			<key>IOProviderClass</key>
++			<string>IOPlatformDevice</string>
++		</dict>
 +		<key>PureDarwin BCM2837 arm-io bus</key>
 +		<dict>
 +			<key>CFBundleIdentifier</key>
@@ -517,11 +595,27 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src
 +			<key>IOProviderClass</key>
 +			<string>IOPlatformDevice</string>
 +		</dict>
- 	</dict>
- 	<key>OSBundleLibraries</key>
- 	<dict>
++	</dict>
++	<key>OSBundleLibraries</key>
++	<dict>
 +		<key>com.apple.iokit.IOStorageFamily</key>
 +		<string>2.1</string>
++		<key>com.apple.kpi.mach</key>
++		<string>8.0.0</string>
++		<key>com.apple.kpi.iokit</key>
++		<string>7.0</string>
++		<key>com.apple.kpi.libkern</key>
++		<string>8.0.0d0</string>
++		<key>com.apple.kpi.private</key>
++		<string>8.0.0b1</string>
++		<key>com.apple.kpi.unsupported</key>
++		<string>8.0.0b1</string>
++	</dict>
++	<key>OSBundleRequired</key>
++	<string>Root</string>
++</dict>
++</plist>
+
 diff --git a/src/Kernel/xnu/osfmk/arm64/start.s b/src/Kernel/xnu/osfmk/arm64/start.s
 --- a/src/Kernel/xnu/osfmk/arm64/start.s
 +++ b/src/Kernel/xnu/osfmk/arm64/start.s
