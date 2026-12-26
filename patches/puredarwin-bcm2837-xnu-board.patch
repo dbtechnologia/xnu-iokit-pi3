@@ -941,7 +941,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 +	bool vhe_supported = ((mmfr1 >> 8) & 0xf) != 0;
 +	lit[4] = ((__builtin_arm_rsr64("CurrentEL") >> 2) == 2 && vhe_supported)
 +	    ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
-+@@ -470,14 +502,26 @@
+@@ -470,14 +502,26 @@
  	flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_diag[0]),
  	    sizeof(pd_smp_diag), 1);
  
