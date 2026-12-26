@@ -1144,7 +1144,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src
 diff --git a/src/Kernel/xnu/osfmk/arm64/start.s b/src/Kernel/xnu/osfmk/arm64/start.s
 --- a/src/Kernel/xnu/osfmk/arm64/start.s
 +++ b/src/Kernel/xnu/osfmk/arm64/start.s
-@@ -104,5 +104,15 @@
+@@ -105,4 +105,15 @@
  .macro PD_EARLY_PUTC
  .endm
  #endif
@@ -1160,12 +1160,12 @@ diff --git a/src/Kernel/xnu/osfmk/arm64/start.s b/src/Kernel/xnu/osfmk/arm64/sta
 +#endif
 +.endm
  .macro MSR_SCTLR_EL1_X0
-@@ -265,4 +275,5 @@
+@@ -263,3 +274,4 @@
  LEXT(_start)
  	ARM64_PROLOG
 +	PD_BCM2837_ENABLE_TIMER_FIQ
  #if defined(ARM64_BOARD_CONFIG_T8103)
-@@ -353,2 +364,3 @@
+@@ -353,2 +365,3 @@
  start_cpu:
 +	PD_BCM2837_ENABLE_TIMER_FIQ
  #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR) || defined(KERNEL_INTEGRITY_PV_CTRR)
