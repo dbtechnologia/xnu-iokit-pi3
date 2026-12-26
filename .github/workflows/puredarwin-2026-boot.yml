@@ -171,6 +171,8 @@ jobs:
               raise SystemExit("no unified-diff hunks found")
           print(f"validated {hunks} unified-diff hunks")
           PY
+          git apply --stat patches/puredarwin-bcm2837-xnu-board.patch >/dev/null
+          git apply --stat patches/puredarwin-bcm2837-xnu-loader.patch >/dev/null
 
       - name: Validate BCM2837 xnu-loader patch
         run: |
