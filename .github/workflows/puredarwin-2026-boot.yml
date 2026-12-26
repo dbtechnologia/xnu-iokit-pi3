@@ -354,7 +354,21 @@ jobs:
 
       - name: Enforce Raspberry Pi-only project scope
         run: |
-          if find tools -type f | grep -Ei '(^|/)([^/]*gnustep[^/]*|[^/]*x11[^/]*)
+          if find tools -type f | grep -Ei 'gnustep|x11|libx11'; then
+            echo "unrelated GNUstep/X11 tooling must not remain in the Raspberry Pi product tree" >&2
+            exit 1
+          fi
+          if grep -R -n -E 'raspberrypi,(3-model-a-plus|4-model|5-model)|brcm,bcm2837' patches iokit devicetrees; then
+            echo "unsupported Raspberry Pi models or generic BCM2837 matching found" >&2
+            exit 1
+          fi
+          grep -Fq 'raspberrypi,2-model-b-rev2' patches/puredarwin-bcm2837-xnu-board.patch
+          grep -Fq 'raspberrypi,3-model-b' patches/puredarwin-bcm2837-xnu-board.patch
+          grep -Fq 'raspberrypi,3-model-b-plus' patches/puredarwin-bcm2837-xnu-board.patch
+
+      - name: Shell syntax
+        run: |
+          bash -n tools/build_puredarwin2026_rpi3_boot.sh
           python3 -m py_compile tools/apply_puredarwin_cpuic_patch.py
           test -x tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq 'OUT_DIR="$(cd "$OUT_DIR" && pwd)"' tools/build_puredarwin2026_rpi3_boot.sh
