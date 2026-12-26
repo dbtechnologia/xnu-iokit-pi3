@@ -1,37 +1,41 @@
-# Project instructions
+# Instruções do projeto
 
-## Product
+## Produto e escopo
 
-This repository is exclusively **PureDarwin 2026.12.1 / Darwin 25.5.0 / XNU 12377.121.6 for Raspberry Pi 3B+ (BCM2837B0, ARM64)**. Do not implement Giannini Lab, generic ARM64 targets, or other Raspberry Pi generations as part of this target.
+Este repositório contém exclusivamente **PureDarwin 2026.12.1 / Darwin 25.5.0 / XNU 12377.121.6 para Raspberry Pi 2 Model B v1.2, Raspberry Pi 3 Model B e Raspberry Pi 3 Model B+**. Os três usam a família BCM2837/BCM2837B0 e ARM64.
 
-## Source of truth
+Não implementar Giannini Lab, plataformas genéricas, ACPI, QEMU virt, Raspberry Pi 4/5, Compute Modules, Zero ou outras placas. Pi 2 Model B v1.0/v1.1 (BCM2836/ARMv7 de 32 bits) está fora do alvo ARM64.
 
-- Integration repository: `dbtechnologia/xnu-iokit-pi3`
-- Authorized working branch: `gpt/puredarwin-2026-migration`
-- Preserve `master` and `main`; do not merge without explicit authorization.
-- PureDarwin source, Raspberry Pi firmware, U-Boot and xnu-loader are pinned build inputs, not alternate integration repositories.
-- Active image entry point: `tools/build_puredarwin2026_rpi3_boot.sh`
-- Active CI: `.github/workflows/puredarwin-2026-boot.yml`
-- Architecture and layer contracts: `architecture.md` and `docs/puredarwin-2026-migration.md`
+## Repositório e segurança
 
-## Required integration standard
+- Repositório de integração: `dbtechnologia/xnu-iokit-pi3`.
+- Branch autorizada: `gpt/puredarwin-2026-migration`.
+- Preservar `master` e `main`; não fazer merge sem autorização explícita.
+- O repositório PureDarwin de origem é somente uma entrada de build versionada; não é um segundo alvo de produto nem local para alterações de integração Raspberry Pi.
+- Entrada de imagem atual: `tools/build_puredarwin2026_rpi3_boot.sh`.
+- CI: `.github/workflows/puredarwin-2026-boot.yml`.
+- Contratos e matriz de placas: `architecture.md`, `docs/device-support.md` e `docs/puredarwin-2026-migration.md`.
 
-Follow the standard demonstrated by XNU and IOKit: source/API/ABI compatibility; explicit build inclusion; correct symbols and dependencies; device-tree provider matching and personality registration; initialization order; interrupt, DMA and MMIO correctness; storage/filesystem/root-mount agreement; boot arguments and FDT continuity; Darwin 25 userland ABI and launchd handoff.
+## Padrão de integração Kernel/IOKit
 
-A source file existing or compiling alone is not proof of integration. Trace every dependency across the layers and verify the artifact actually consumed by the next stage.
+Rastrear cada dependência de ponta a ponta: API/ABI XNU 12377; inclusão no build e no Kernel Collection; símbolos; provider matching e personalities; ordem de inicialização; FDT; interrupções e sincronização; DMA/MMIO; armazenamento e montagem da raiz; boot arguments; ABI Mach/syscall; dyld e launchd.
 
-## Legacy material
+Para diferenças entre as três placas, preferir propriedades FDT e dados de board revision a condicionais duplicadas. Não introduzir um novo caminho genérico ou uma nova camada se o XNU/IOKit já oferece o contrato correto.
 
-The XNU 7195/Darwin 20 build and boot path is retired. Historical driver sources under `iokit/`, `compat/` and related directories may be used only as porting references when the Darwin 25 API/ABI has been checked. Never vendor old objects or assume old drivers are binary/source-compatible with XNU 12377. Remove obsolete legacy build entry points rather than reviving them.
+Um arquivo presente ou compilado isoladamente não comprova integração. Verificar o artefato realmente consumido pela etapa seguinte.
 
-## Verification discipline
+## Fontes legadas
 
-1. Confirm repository, branch and clean source pins.
-2. Audit related source, build manifests, generated configuration, symbols and consumer interfaces together.
-3. Make one coherent integration change.
-4. Run static contract checks, then the full image build.
-5. Inspect the first failing command and logs; do not classify queued/cancelled jobs as compile failures.
-6. Distinguish CI/image success from QEMU and physical Raspberry Pi 3B+ boot/peripheral validation.
-7. Do not claim complete support without evidence.
+Fontes antigas podem servir como referência de portabilidade, nunca como implementação automaticamente compatível. Não reutilizar objetos, binários, scripts de boot ou configurações de kernels antigos sem conferir o contrato Darwin 25/XNU 12377. Remover entry points obsoletos em vez de reativá-los.
 
-Never change `master` or merge the pull request unless explicitly authorized.
+## Disciplina de verificação
+
+1. Confirmar repositório, branch, HEAD e pins.
+2. Auditar conjuntamente fontes, headers, manifests, configuração gerada e interfaces consumidoras.
+3. Implementar um conjunto coerente de correções.
+4. Executar primeiro contratos estáticos e depois o build completo.
+5. Diagnosticar o primeiro comando que falha; não repetir testes sem corrigir a causa.
+6. Distinguir validação estática, compilação, imagem, emulador e boot físico em cada um dos três modelos.
+7. Não declarar suporte de placa ou periférico sem evidência específica.
+
+Nunca alterar `master` nem fazer merge do PR sem autorização explícita.

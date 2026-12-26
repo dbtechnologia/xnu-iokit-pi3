@@ -1,21 +1,29 @@
-# PureDarwin 2026 for Raspberry Pi 3B+
+# PureDarwin 2026 para Raspberry Pi 2, 3 e 3B+
 
-This repository's sole product target is PureDarwin 2026.12.1 / Darwin 25.5.0 / XNU 12377.121.6 on the Raspberry Pi 3B+ (BCM2837B0, ARM64).
+Este repositório tem um único produto: **PureDarwin 2026.12.1 / Darwin 25.5.0 / XNU 12377.121.6 para a família Raspberry Pi BCM2837**, limitado a estes modelos:
 
-## Build
+- Raspberry Pi 2 Model B **v1.2** (BCM2837, ARM64).
+- Raspberry Pi 3 Model B (BCM2837, ARM64).
+- Raspberry Pi 3 Model B+ (BCM2837B0, ARM64).
 
-The only supported full-image entry point is:
+O Raspberry Pi 2 Model B v1.0/v1.1 usa BCM2836/ARMv7 de 32 bits e não pertence a este alvo ARM64. Nenhum outro modelo de Raspberry Pi ou plataforma genérica faz parte do produto.
+
+## Build atual
+
+O ponto de entrada de imagem atualmente existente é:
 
 ```sh
 tools/build_puredarwin2026_rpi3_boot.sh
 ```
 
-The output is written to `build/puredarwin-2026-rpi3-boot/`. The script builds the pinned upstream PureDarwin Nix image and adds the pinned Raspberry Pi firmware and ARM64 U-Boot. It does **not** yet compile or inject this repository's `iokit/` drivers into XNU 12377; the result is a boot-chain/bootstrap image, not the completed Raspberry Pi system.
+Ele produz um artefato experimental usando o perfil BCM2837 e o U-Boot configurado para Pi 3B+. A compatibilidade desse artefato com Pi 2 v1.2 e Pi 3 Model B ainda precisa de seleção/validação de device tree e testes próprios; não deve ser presumida.
 
-## Status
+O build atual prepara o boot-chain e a imagem-base do PureDarwin. Ainda não integra todos os drivers locais de `iokit/` ao Kernel Collection XNU 12377. Portanto, não é ainda o sistema completo solicitado.
 
-The image build and static integration checks are still under validation. A successful CI image build does not establish physical-board boot or peripheral support, and does not prove that the local IOKit drivers are integrated. Consult [the migration gates](docs/puredarwin-2026-migration.md) and [the architecture](architecture.md).
+## Regra de integração
 
-## Scope
+Um kernel BCM2837 comum pode atender aos três modelos, mas diferenças de placa precisam ser resolvidas pelo FDT e pelos drivers: rádio ausente no Pi 2 v1.2, LAN9514 versus LAN7515/LAN7800, rádios diferentes no Pi 3B+, e roteamento PWM/GPIO de áudio. Não duplicar código por placa quando o SoC e o contrato do dispositivo forem iguais; usar dados de FDT para as diferenças reais.
 
-Only Raspberry Pi 3B+ / BCM2837B0 is the active hardware target. Historical XNU 7195 driver sources may be retained as porting references; its old build, boot and HFS+ image scripts are retired.
+## Estado
+
+Consulte [compatibilidade dos modelos](docs/device-support.md), [arquitetura](architecture.md) e [gates de migração](docs/puredarwin-2026-migration.md). CI estático, compilação, geração da imagem e boot físico são resultados distintos. Nenhum deles deve ser declarado concluído sem evidência específica.
