@@ -1,7 +1,26 @@
 # Experimental Darwin userland staging
 
-This directory is not part of the Raspberry Pi production image unless a component is explicitly wired into the pinned PureDarwin build.
+This directory contains optional userland porting experiments, compatibility shims and smoke tests. It is **not** part of the production PureDarwin 2026 image build.
 
-Production target is limited to Raspberry Pi 2 Model B v1.2, Raspberry Pi 3 Model B and Raspberry Pi 3 Model B+. The production framework stack must use the official PureDarwin ARM64 Foundation, Objective-C runtime and Apple AppKit ABI. GNUstep GUI and X11 are not Apple AppKit and are not supported production substitutes; their unrelated build scripts, probes and configuration have been removed.
+## Production boundary
 
-Do not copy files from this staging directory into the production image implicitly. Promote only components with a documented dependency on one of the three supported boards or the official Darwin userland, an explicit integration path, and build plus runtime validation.
+- The production system source is the pinned official `PureDarwin/PureDarwin` input declared in `tools/build_puredarwin2026_rpi3_boot.sh`.
+- The only hardware targets are Raspberry Pi 2 Model B v1.2, Raspberry Pi 3 Model B and Raspberry Pi 3 Model B+.
+- No script in this directory is invoked by the production image builder or Raspberry Pi CI workflow.
+- Nothing here is copied into the production root filesystem or Kernel Collection implicitly.
+
+## Framework policy
+
+- Foundation, Objective-C runtime and Apple AppKit must come from the official PureDarwin ARM64 stack and preserve the Darwin ABI.
+- The production GUI framework is Apple AppKit from the pinned PureDarwin source.
+- The former alternate GUI build and test path has been removed. Remaining low-level graphics and hardware experiments are not a desktop environment and are not included in the base image by default.
+
+## Promotion requirements
+
+An experiment may become a production component only after it has:
+1. A documented dependency on one of the three supported Raspberry Pi models or on the official Darwin userland.
+2. An explicit integration path into the pinned PureDarwin build and resulting root filesystem or Kernel Collection.
+3. Correct Darwin/XNU, IOKit, launchd and AppKit contracts, as applicable.
+4. Build and smoke-test evidence, followed by real-board validation when hardware behavior is involved.
+
+Do not treat a standalone binary, compatibility shim, emulation-only test or successful local compile as proof of production integration.
