@@ -132,6 +132,9 @@ jobs:
               "config_darkboot",
               "config_embedded",
               "config_requires_u32_munging",
+              "config_csr",
+              "config_csr_from_dt",
+              "quota",
               "#elif SOC_CONFIG_bcm2837",
           ):
               if required not in bcm_master_diff:
