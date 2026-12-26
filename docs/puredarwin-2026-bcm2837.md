@@ -1,79 +1,35 @@
-# PureDarwin 2026 Raspberry Pi 3B+ image
+# Build BCM2837 — Raspberry Pi 2 v1.2, 3B e 3B+
 
-This repository owns the Raspberry Pi integration and release pipeline. The
-PureDarwin source/build input is
-`dbtechnologia/PureDarwinXmas2026:gpt/raspberrypi-bcm2837`; the build pins
-its source commit and does not modify that repository.
+Este repositório mantém a integração PureDarwin 2026 para três placas ARM64 da família BCM2837: Pi 2 Model B v1.2, Pi 3 Model B e Pi 3 Model B+.
 
-## Build and release
-
-Run on an x86_64 Linux host with Nix, the AArch64 cross compiler, gdisk,
-mtools, curl and xz installed:
+## Entrada de build atual
 
 ```sh
 CROSS_COMPILE=aarch64-linux-gnu- tools/build_puredarwin2026_rpi3_boot.sh
 ```
 
-The script pins three inputs: PureDarwin 2026.12.1 source, the XNU-aware
-ARM64 U-Boot fork, and Raspberry Pi firmware. It builds the existing Nix
-flake output `packages.x86_64-linux.image-arm64-bcm2837`, which contains
-the XNU 12377.121.6 BCM2837 RELEASE kernel, its Kernel Collection, the
-`BOOTAA64.EFI` xnu-loader, boot arguments and the ext4 Darwin root
-filesystem.
+O script atual constrói a imagem-base PureDarwin `image-arm64-bcm2837`, adiciona firmware Raspberry Pi e U-Boot ARM64. O perfil de U-Boot ainda é o da Pi 3B+; a seleção/validação para Pi 2 v1.2 e Pi 3B é uma etapa pendente, não uma compatibilidade já comprovada.
 
-It then builds U-Boot for the Pi 3B+, adds the official `bootcode.bin`,
-`start.elf` and `fixup.dat` firmware, installs `config.txt`, and
-prepares the first FAT partition for the Pi 3 boot ROM. The GPT remains
-available to U-Boot and xnu-loader. The first MBR entry is explicitly set
-to FAT32-LBA type `0x0C`, with the protective GPT entry placed last.
+A origem PureDarwin e os repositórios de firmware/bootloader são dependências fixadas por commit. Não são alvos de produto alternativos. Alterações de integração Raspberry Pi pertencem a este repositório.
 
-Outputs are written under
-`build/puredarwin-2026-rpi3-boot/`:
+## Perfil de hardware
 
-- `puredarwin-rpi3.img` — raw full disk image.
-- `puredarwin-rpi3.img.xz` — compressed image.
-- `u-boot.bin` — dedicated Pi 3B+ ARM64 U-Boot.
-- `README.txt`, `RELEASE_NOTES.md`, and `SHA256SUMS`.
+| Placa | SoC | Bootloader/DT | Periféricos específicos |
+|---|---|---|---|
+| Pi 2 Model B v1.2 | BCM2837 | A validar | Sem rádio onboard; LAN9514; áudio PWM1/GPIO45 |
+| Pi 3 Model B | BCM2837 | A validar | CYW43438/BCM43430; LAN9514; áudio PWM1/GPIO41 |
+| Pi 3 Model B+ | BCM2837B0 | Configuração atual | CYW43455/BCM4345C0; LAN7515/LAN7800 |
 
-The GitHub Actions workflow runs static checks and the full image build for
-pull requests targeting `master`, pushes to
-`gpt/puredarwin-2026-migration`, and manual dispatches. Only a successful
-push-triggered build on the migration branch publishes the experimental
-prerelease; pull-request and manual runs upload artifacts without publishing.
+Pi 2 v1.0/v1.1 é BCM2836/ARMv7 e não é suportado por este kernel ARM64.
 
-## Board scope and limitations
+## Regras do boot
 
-The image targets Raspberry Pi 3 Model B+ (BCM2837B0, ARM64). Pi 3B and
-Pi 2 Model B v1.2 share the BCM2837 kernel family but require separate
-U-Boot device-tree selection and hardware validation. Pi 2 v1.0/v1.1 is
-32-bit BCM2836/ARMv7 and is excluded. Pi 4/BCM2711 requires a separate
-platform port.
+- Usar o FDT fornecido pelo firmware da própria placa.
+- Passar o FDT de firmware ao `bootefi`; não usar o control FDT do U-Boot como substituto.
+- Preservar reservas de memória, mapa de memória, endereços de release SMP e propriedades de clock.
+- Não instalar árvores de device tree antigas de `bootxnu` no caminho EFI atual.
+- Não declarar o boot funcional até testar cada uma das três placas fisicamente.
 
-The BCM2837 build uses its own `MASTER.arm64.bcm2837` XNU configuration,
-derived from the existing Allwinner ARM64 profile. The XNU `doconf` generator passes the selected SoC as
-`SOC_CONFIG_bcm2837` to `unifdef`; `MASTER.arm64` tests that exact selector
-and leaves `CPU_COUNTERS_BASE` empty for BCM2837. this is required because `kern_kpc.c`, `kern_cpc.c`
-and the ARM64 CPC sources are selected by `config_cpu_counters` in the generic
-master file, not merely by the commented performance-profile examples. The XNU ARM64 KPC/CPC implementation in this source
-revision assumes Apple's CPMU and is not a Cortex-A53 ARMv8 PMUv3 driver.
-The target compiler flags also identify the actual Cortex-A53 CPU and machine
-configuration, rather than relying on a generic AArch64 default. Native
-ARMv8 PMUv3 support remains future work.
+## Limitações atuais
 
-The Raspberry Pi firmware supplies the board's standard flattened device tree
-(FDT). The pinned U-Boot Raspberry Pi board code exports that pointer as
-`fdt_addr`; the EFI command must pass `${fdt_addr}` to `bootefi`. Passing
-`${fdtcontroladdr}` instead hands xnu-loader U-Boot's internal control tree,
-which may omit the firmware's board memory map and hardware nodes. The EFI
-loader imports the supplied FDT and constructs the Apple device tree for XNU;
-the legacy `devicetrees/rpi3-realhw.dtb` is an Apple-format tree for the older
-`bootxnu` path and must not be installed as the EFI loader's `board.dtb`.
-
-The image build is not proof of successful hardware operation. The
-BCM2837 SD storage driver and the U-Boot-to-xnu-loader handoff require
-physical-board validation. USB, Ethernet, Wi-Fi, Bluetooth, V3D/VCHIQ
-and audio support remain incomplete or unvalidated. Do not describe this
-prerelease as production-ready or as supporting every Raspberry Pi model.
-
-The legacy XNU-7195 recovery image and `sdcard/u-boot.bin` remain
-untouched.
+A imagem de bootstrap não é ainda o sistema completo. O build ainda precisa integrar os drivers locais ao XNU 12377/KC, fechar a auditoria de interrupções/IOKit, validar o controlador SD e testar a montagem da raiz e os periféricos em cada placa. Consulte `docs/device-support.md` e `docs/puredarwin-2026-migration.md`.
