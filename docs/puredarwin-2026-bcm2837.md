@@ -50,9 +50,9 @@ U-Boot device-tree selection and hardware validation. Pi 2 v1.0/v1.1 is
 platform port.
 
 The BCM2837 build uses its own `MASTER.arm64.bcm2837` XNU configuration,
-derived from the existing Allwinner ARM64 profile. The XNU `doconf` path
-marks BCM2837 as lacking Apple's CPMU, and `MASTER.arm64` consequently leaves
-`CPU_COUNTERS_BASE` empty; this is required because `kern_kpc.c`, `kern_cpc.c`
+derived from the existing Allwinner ARM64 profile. The XNU `doconf` generator passes the selected SoC as
+`SOC_CONFIG_bcm2837` to `unifdef`; `MASTER.arm64` tests that exact selector
+and leaves `CPU_COUNTERS_BASE` empty for BCM2837. this is required because `kern_kpc.c`, `kern_cpc.c`
 and the ARM64 CPC sources are selected by `config_cpu_counters` in the generic
 master file, not merely by the commented performance-profile examples. The XNU ARM64 KPC/CPC implementation in this source
 revision assumes Apple's CPMU and is not a Cortex-A53 ARMv8 PMUv3 driver.
