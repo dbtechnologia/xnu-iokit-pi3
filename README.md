@@ -16,7 +16,7 @@ A origem do sistema é o upstream oficial `PureDarwin/PureDarwin`, fixado por co
 tools/build_puredarwin2026_rpi3_boot.sh
 ```
 
-Ele produz um artefato experimental usando o perfil BCM2837 e o U-Boot configurado para Pi 3B+. O U-Boot usa um perfil de controle BCM2837 compartilhado e entrega ao EFI loader o FDT fornecido pelo firmware. A validação física em Pi 2 v1.2, Pi 3B e Pi 3B+ continua obrigatória; não deve ser presumida.
+Ele produz um artefato experimental usando `rpi_arm64_defconfig` e o control-DTB `bcm2837-rpi-3-b` compartilhado. O U-Boot entrega ao EFI loader o FDT real fornecido pelo firmware; esse FDT, e não o control-DTB, identifica a placa. Isso não substitui a validação física de cada modelo. A validação física em Pi 2 v1.2, Pi 3B e Pi 3B+ continua obrigatória; não deve ser presumida.
 
 O build atual prepara o boot-chain e a imagem-base do PureDarwin. Ainda não integra todos os drivers locais de `iokit/` ao Kernel Collection XNU 12377. Portanto, não é ainda o sistema completo solicitado.
 
