@@ -744,7 +744,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src
 diff --git a/src/Kernel/xnu/osfmk/vm/vm_compressor.c b/src/Kernel/xnu/osfmk/vm/vm_compressor.c
 --- a/src/Kernel/xnu/osfmk/vm/vm_compressor.c
 +++ b/src/Kernel/xnu/osfmk/vm/vm_compressor.c
-@@ -2858,12 +2858,13 @@
+@@ -2858,11 +2858,12 @@
  	}
  
 +	bool compressor_is_thrashing = false;
