@@ -289,15 +289,32 @@ import pathlib
 import sys
 
 lines = pathlib.Path(sys.argv[1]).read_text().splitlines()
-try:
-    start = lines.index("#if !SOC_CONFIG_bcm2837")
-    end = lines.index("#endif /* !SOC_CONFIG_bcm2837 */", start + 1)
-except ValueError as exc:
-    raise SystemExit(f"missing BCM2837 CPU-counter guard in global XNU MASTER: {exc}")
-block = "\n".join(lines[start + 1:end])
-for option in ("CONFIG_CPU_COUNTERS", "CONFIG_PERVASIVE_CPI", "CONFIG_PERVASIVE_ENERGY"):
-    if not any(line.lstrip().startswith("options") and option in line for line in block.splitlines()):
-        raise SystemExit(f"global XNU MASTER does not gate {option} for BCM2837")
+guard_blocks = []
+for start, line in enumerate(lines):
+    if line != "#if !SOC_CONFIG_bcm2837":
+        continue
+    try:
+        end = lines.index("#endif /* !SOC_CONFIG_bcm2837 */", start + 1)
+    except ValueError:
+        continue
+    guard_blocks.append("\\n".join(lines[start + 1:end]))
+
+def has_option(block, option):
+    return any(
+        line.lstrip().startswith("options") and option in line
+        for line in block.splitlines()
+    )
+
+cpu_counter_options = (
+    "CONFIG_CPU_COUNTERS",
+    "CONFIG_PERVASIVE_CPI",
+    "CONFIG_PERVASIVE_ENERGY",
+)
+if not any(all(has_option(block, option) for option in cpu_counter_options)
+           for block in guard_blocks):
+    raise SystemExit("global XNU MASTER does not gate all CPU counter options for BCM2837")
+if not any(has_option(block, "CONFIG_JETSAM") for block in guard_blocks):
+    raise SystemExit("global XNU MASTER does not gate embedded CONFIG_JETSAM for BCM2837")
 PYMASTER
 grep -Fq '#elif defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
 
