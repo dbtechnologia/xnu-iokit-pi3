@@ -56,6 +56,15 @@ jobs:
 
           path = pathlib.Path("patches/puredarwin-bcm2837-xnu-board.patch")
           patch_text = path.read_text()
+          build_script = pathlib.Path("tools/build_puredarwin2026_rpi3_boot.sh").read_text()
+          for fragment in (
+              'git -C "$PD_SRC" add -f',
+              'git -C "$PD_SRC" ls-files --error-unmatch',
+              '"src/Kernel/xnu/config/MASTER.arm64.bcm2837"',
+              'reset --quiet --',
+          ):
+              if fragment not in build_script:
+                  raise SystemExit(f"build script must stage and clean Nix-visible BCM2837 source: {fragment}")
           required_fragments = (
               "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
               "src/Kernel/xnu/config/MASTER.arm64",
