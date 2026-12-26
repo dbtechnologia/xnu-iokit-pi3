@@ -938,7 +938,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 -	lit[4] = (__builtin_arm_rsr64("CurrentEL") >> 2) == 2 ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
 +	lit[4] = (!bcm2837 && vhe_supported && (__builtin_arm_rsr64("CurrentEL") >> 2) == 2) ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
  	*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) = 0;
-@@ -470,14 +497,26 @@
+@@ -470,14 +497,27 @@
  	flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_diag[0]),
  	    sizeof(pd_smp_diag), 1);
  
@@ -969,7 +969,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	    (unsigned long long)start_paddr, (unsigned long long)lit[0],
  	    (unsigned long long)arg_paddr, (long long)ret);
  
-@@ -492,9 +531,12 @@
+@@ -492,9 +532,12 @@
  			}
  			IOSleep(10);
  		}
@@ -984,7 +984,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  
  		for (i = 0; i < 100; i++) {
  			flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_marker),
-@@ -531,7 +573,11 @@
+@@ -531,7 +574,11 @@
  	PDArmCPU *t = OSDynamicCast(PDArmCPU, target);
  
  	if (t != NULL) {
@@ -997,7 +997,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	}
  }
  
-@@ -552,7 +598,7 @@
+@@ -552,7 +599,7 @@
  
  	// Map this CPU's redistributor frame here, on the boot CPU:
  	// the secondary reaches initCPU() with interrupts masked, where mapping is not safe
@@ -1006,7 +1006,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		PD_LOG("PD-CPU: no redistributor frame for cpu %u\n", cpu);
  		return false;
  	}
-@@ -577,11 +623,16 @@
+@@ -577,11 +624,16 @@
  		PD_LOG("PD-CPU: ml_processor_register failed for cpu %u\n", cpu);
  		return false;
  	}
@@ -1024,7 +1024,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	registerService();
  	return true;
  }
-@@ -604,2 +655,40 @@
+@@ -604,2 +656,40 @@
  OSDefineMetaClassAndStructors(PDArmCPUInterruptController, IOCPUInterruptController);
  
 +IOReturn
@@ -1065,7 +1065,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 +	return kIOReturnSuccess;
 +}
 +
-@@ -606,7 +695,10 @@
+@@ -606,7 +696,10 @@
  IOReturn
  PDArmCPUInterruptController::handleInterrupt(void *refCon, IOService *nub, int source)
  {
