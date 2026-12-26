@@ -264,7 +264,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
 -
 +#endif
  			page_index++;
-@@ -12270,3 +12270,5 @@
+@@ -12270,3 +12282,5 @@
  pmap_cs_lockdown_pages(vm_address_t kva, vm_size_t size, bool ppl_writable)
  {
  #if XNU_MONITOR
@@ -287,7 +287,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
 diff --git a/src/Kernel/xnu/osfmk/arm64/start.s b/src/Kernel/xnu/osfmk/arm64/start.s
 --- a/src/Kernel/xnu/osfmk/arm64/start.s
 +++ b/src/Kernel/xnu/osfmk/arm64/start.s
-@@ -33,7 +33,12 @@
+@@ -33,5 +33,10 @@
  #include <pexpert/arm64/board_config.h>
  #include <mach_assert.h>
  #include <machine/asm.h>
