@@ -60,6 +60,8 @@ jobs:
           for fragment in (
               'git -C "$PD_SRC" add -f',
               'git -C "$PD_SRC" ls-files --error-unmatch',
+              'apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"',
+              'apply --ignore-space-change "$XNU_BOARD_PATCH"',
               '"src/Kernel/xnu/config/MASTER.arm64.bcm2837"',
               'reset --quiet --',
           ):
