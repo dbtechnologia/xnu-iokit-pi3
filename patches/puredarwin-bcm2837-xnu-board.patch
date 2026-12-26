@@ -1026,17 +1026,6 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	if (!vector->interruptRegistered) {
  		return kIOReturnInvalid;
  	}
-diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
---- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
-+++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
-@@ -13,6 +13,7 @@
- 	unsigned int pdCpuNumber;	// Logical cpu number from xnu's topology
- 	uint32_t pdPhysId;		// MPIDR affinity, the PSCI target
- 	bool pdIsBoot;
-+	volatile bool pdSecondaryArrived;
- 
- public:
- 	virtual IOService *probe(IOService *provider, SInt32 *score) APPLE_KEXT_OVERRIDE;
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
