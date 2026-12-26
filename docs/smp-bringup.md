@@ -7,7 +7,7 @@ Pi 2 Model B v1.2, Pi 3 Model B and Pi 3 Model B+ expose four Cortex-A53 cores. 
 ## Required startup path
 
 1. Read each CPU node and its `enable-method` / release address from the firmware FDT.
-2. The firmware FDT reserves physical page 0 (0x0–0x1000) for secondary-CPU startup stubs. U-Boot must set `RPI_EFI_NR_SPIN_PAGES=1` and mark that page `EFI_RESERVED_MEMORY_TYPE`; the EFI loader must carry the descriptor into XNU boot_args.
+2. The firmware FDT reserves physical page 0 (0x0–0x1000) for secondary-CPU startup stubs. U-Boot must set `RPI_EFI_NR_SPIN_PAGES=1` and mark that page `EFI_RESERVED_MEMORY_TYPE`. The EFI loader's `FindXnuWindow/is_window_memory` logic must exclude that descriptor and bound XNU's `physBase/memSize` to the remaining contiguous RAM.
 3. Validate alignment, width and physical address of every spin-table slot.
 4. Publish the secondary trampoline with the required cache clean and memory barriers before releasing the core from WFE.
 5. Confirm secondary entry reaches the XNU CPU-start path with the expected MPIDR and per-CPU data.

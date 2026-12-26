@@ -92,11 +92,23 @@ grep -Fq 'release = "2026.12.1";' "$PD_SRC/nix/version.nix" || {
 # skipped the firmware FDT, and marked this physical board as a VM.
 clone_or_verify "$XNU_LOADER_REPO_URL" "$XNU_LOADER_REF" "$XNU_LOADER_COMMIT" "$XNU_LOADER_SRC"
 XNU_LOADER_DEVTREE_BLOB="$(git -C "$XNU_LOADER_SRC" rev-parse "$XNU_LOADER_COMMIT:src/devtree.c")"
-if ! grep -Fq 'ctx->bs->GetMemoryMap' "$XNU_LOADER_SRC/src/boot.c" ||
-   ! grep -Fq 'state->args->MemoryMap = (UINT32)state->memory_map_buf.phys;' "$XNU_LOADER_SRC/src/boot.c"; then
-    echo "error: EFI memory descriptors must be passed unchanged to XNU boot_args" >&2
-    exit 1
-fi
+python3 - "$XNU_LOADER_SRC/src/main.c" <<'PYMEM'
+import pathlib
+import sys
+
+source = pathlib.Path(sys.argv[1]).read_text()
+start = source.find("static BOOLEAN is_window_memory")
+end = source.find("\n}", start)
+if start < 0 or end < 0:
+    raise SystemExit("xnu-loader must expose the ARM64 EFI memory-window policy")
+window_policy = source[start:end]
+if "ctx->bs->GetMemoryMap" not in source or "EfiConventionalMemory" not in window_policy:
+    raise SystemExit("xnu-loader must derive the XNU RAM window from the EFI memory map")
+if "EfiReservedMemoryType" in window_policy:
+    raise SystemExit("XNU managed RAM window must exclude EFI reserved memory")
+if "g_xnu_window_hi = hi;" not in source or "arm64_physical_mem_size = g_xnu_window_hi - arm64_phys_base;" not in source:
+    raise SystemExit("xnu-loader must bound ARM64 physBase/memSize to the contiguous EFI RAM window")
+PYMEM
 echo "xnu-loader pinned src/devtree.c blob: $XNU_LOADER_DEVTREE_BLOB"
 git -C "$XNU_LOADER_SRC" show "$XNU_LOADER_COMMIT:src/devtree.c" | sed -n '10,18p'
 if [ "$XNU_LOADER_DEVTREE_BLOB" != "5e6f1107a0629f6604490e161ac004df235a470e" ]; then

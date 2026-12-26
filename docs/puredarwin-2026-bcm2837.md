@@ -26,7 +26,7 @@ Pi 2 v1.0/v1.1 é BCM2836/ARMv7 e não é suportado por este kernel ARM64.
 
 - Usar o FDT fornecido pelo firmware da própria placa.
 - Passar o FDT de firmware ao `bootefi`; não usar o control FDT do U-Boot como substituto.
-- U-Boot v2026.10 passa o FDT de firmware e reserva a primeira página física no mapa EFI com `RPI_EFI_NR_SPIN_PAGES=1`. O FDT BCM2837 marca `0x0–0x1000` como reservado para os stubs de startup; o xnu-loader transporta o mapa EFI em `boot_args`. Não depender de o parser FDT interpretar `/memreserve/`.
+- U-Boot v2026.10 passa o FDT de firmware e reserva a primeira página física no mapa EFI com `RPI_EFI_NR_SPIN_PAGES=1`. O FDT BCM2837 marca `0x0–0x1000` como reservado para os stubs de startup; o xnu-loader calcula `g_xnu_window_lo/hi` a partir dos tipos EFI permitidos, exclui `EfiReservedMemoryType` e define `physBase/memSize` dentro desse intervalo. Não depender de o parser FDT interpretar `/memreserve/`.
 - Preservar endereços de release SMP e propriedades de clock.
 - Não substituir o FDT de firmware por uma árvore estática; os drivers devem consumir os dados reais da placa.
 - Não declarar o boot funcional até testar cada uma das três placas fisicamente.
