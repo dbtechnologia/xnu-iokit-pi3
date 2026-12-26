@@ -136,8 +136,8 @@ expect_pinned_blob "src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.
 git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply --ignore-space-change "$XNU_BOARD_PATCH"
 XNU_BOARD_PATCH_APPLIED=1
-git -C "$XNU_LOADER_SRC" apply --ignore-space-change --check "$XNU_LOADER_PATCH"
-git -C "$XNU_LOADER_SRC" apply --ignore-space-change "$XNU_LOADER_PATCH"
+git -C "$XNU_LOADER_SRC" apply --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"
+git -C "$XNU_LOADER_SRC" apply --ignore-whitespace "$XNU_LOADER_PATCH"
 XNU_LOADER_PATCH_APPLIED=1
 
 # Reuse the audited BCM2837 QA7 and ARMCTRL IOKit providers from this repository.
