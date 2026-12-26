@@ -933,7 +933,15 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		PD_LOG("PD-CPU: cpu %u not started, PSCI_VERSION failed\n", pdCpuNumber);
  		return KERN_FAILURE;
  	}
-@@ -470,14 +500,26 @@
+@@ -459,2 +489,4 @@
+-	// a VHE host kernel (EL2) keeps its secondaries at EL2 too: HCR_EL2 E2H | TGE | RW
+-	lit[4] = (__builtin_arm_rsr64("CurrentEL") >> 2) == 2 ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
++	// Cortex-A53 reports VH=0; only VHE-capable CPUs remain at EL2.
++	uint64_t mmfr1 = __builtin_arm_rsr64("ID_AA64MMFR1_EL1");
++	bool vhe_supported = ((mmfr1 >> 8) & 0xf) != 0;
++	lit[4] = ((__builtin_arm_rsr64("CurrentEL") >> 2) == 2 && vhe_supported)
++	    ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
++@@ -470,14 +502,26 @@
  	flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_diag[0]),
  	    sizeof(pd_smp_diag), 1);
  
@@ -963,7 +971,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	    (unsigned long long)start_paddr, (unsigned long long)lit[0],
  	    (unsigned long long)arg_paddr, (long long)ret);
  
-@@ -492,9 +534,12 @@
+@@ -492,9 +536,12 @@
  			}
  			IOSleep(10);
  		}
@@ -978,7 +986,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  
  		for (i = 0; i < 100; i++) {
  			flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_marker),
-@@ -531,7 +576,11 @@
+@@ -531,7 +578,11 @@
  	PDArmCPU *t = OSDynamicCast(PDArmCPU, target);
  
  	if (t != NULL) {
@@ -991,7 +999,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	}
  }
  
-@@ -549,10 +598,11 @@
+@@ -549,10 +600,11 @@
  	pdPhysId = phys_id;
  	pdIsBoot = boot;
  	setCPUNumber(cpu);
@@ -1004,7 +1012,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		PD_LOG("PD-CPU: no redistributor frame for cpu %u\n", cpu);
  		return false;
  	}
-@@ -577,10 +627,31 @@
+@@ -577,10 +629,31 @@
  		PD_LOG("PD-CPU: ml_processor_register failed for cpu %u\n", cpu);
  		return false;
  	}
@@ -1036,7 +1044,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	setCPUState(kIOCPUStateUninitalized);
  	registerService();
  	return true;
-@@ -606,7 +677,10 @@
+@@ -606,7 +679,10 @@
  IOReturn
  PDArmCPUInterruptController::handleInterrupt(void *refCon, IOService *nub, int source)
  {

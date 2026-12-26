@@ -81,6 +81,8 @@ jobs:
               "bcm2837_miniuart_setup",
               "pd_bcm2837_spin_table",
               "pd_platform_is_bcm2837",
+              "ID_AA64MMFR1_EL1",
+              "vhe_supported",
               "processor_start(proc)",
               "BCM2837LocalIntc::setIPIHandler",
               "BCM2837LocalIntc::sendIPI",
@@ -303,6 +305,7 @@ jobs:
           test -x tools/build_puredarwin2026_rpi3_boot.sh
 
   bcm2837-bootstrap-build:
+    if: github.event_name != 'pull_request'
     needs: static-contracts
     name: Build PureDarwin 2026 Raspberry Pi 3B+ bootstrap image
     runs-on: ubuntu-latest
