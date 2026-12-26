@@ -741,11 +741,10 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src
 +	virtual IOReturn registerInterrupt(IOService *nub, int source, void *target, IOInterruptHandler handler, void *refCon) APPLE_KEXT_OVERRIDE;
  	virtual IOReturn handleInterrupt(void *refCon, IOService *nub, int source) APPLE_KEXT_OVERRIDE;
  };
-
 diff --git a/src/Kernel/xnu/osfmk/vm/vm_compressor.c b/src/Kernel/xnu/osfmk/vm/vm_compressor.c
 --- a/src/Kernel/xnu/osfmk/vm/vm_compressor.c
 +++ b/src/Kernel/xnu/osfmk/vm/vm_compressor.c
-@@ -2858,11 +2858,12 @@
+@@ -2858,12 +2858,13 @@
  	}
  
 +	bool compressor_is_thrashing = false;
