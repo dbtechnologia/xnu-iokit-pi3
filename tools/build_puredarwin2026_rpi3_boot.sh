@@ -226,11 +226,26 @@ for forbidden in (
 ):
     if forbidden in kexts:
         raise SystemExit(f"non-BCM2837 KEXT remains in the Pi image set: {forbidden}")
-for required in ("PDArmPlatformExpert", "IOStorageFamily", "ext4.kext",
-                 "Ext4FileSystemDriver.kext", "IOGraphicsFamily.kext",
-                 "IOGOPFramebuffer.kext", "IOUSBFamily", "IONetworkingFamily"):
-    if required not in kexts:
-        raise SystemExit(f"required Darwin/Pi KEXT missing from image set: {required}")
+required_targets = (
+    "PDArmPlatformExpert", "IOStorageFamily", "IONetworkingFamily.kext",
+    "IOHIDFamily.kext", "ext4.kext", "Ext4FileSystemDriver.kext",
+    "IOGraphicsFamily.kext", "IOGOPFramebuffer.kext", "IOUSBFamily",
+)
+for required in required_targets:
+    if f'"{required}"' not in kexts:
+        raise SystemExit(f"required Darwin/Pi CMake target missing from image set: {required}")
+
+install_start = arm64.index("    installKextNames = [", start)
+install_end = arm64.index("    ];", install_start)
+install_names = arm64[install_start:install_end]
+for required in (
+    "PDArmPlatformExpert.kext", "IOStorageFamily.kext",
+    "IONetworkingFamily.kext", "IOHIDFamily.kext",
+    "ext4.kext", "Ext4FileSystemDriver.kext",
+    "IOGraphicsFamily.kext", "IOGOPFramebuffer.kext",
+):
+    if f'"{required}"' not in install_names:
+        raise SystemExit(f"required Pi KEXT install name missing from image composition: {required}")
 if "kernel = kernelArm64Bcm2837Build;" not in arm64:
     raise SystemExit("Pi base system does not carry the BCM2837 RELEASE kernel")
 export_start = arm64.rfind("in" + chr(10) + "{")
