@@ -22,4 +22,4 @@ Os fontes locais de `iokit/BCM2837VCHIQ/` são material de portabilidade. O cami
 4. Garantir teardown, sincronização e controle de acesso aos serviços de firmware.
 5. Validar em cada placa com um cliente MMAL mínimo, sem depender de um player ou compositor específico.
 
-Não reutilizar imagens HFS/bootxnu, aplicações de terceiros ou medições de outro sistema como prova de suporte. Um teste de software ou de emulador não comprova decodificação VideoCore em hardware.
+A validação precisa usar a imagem desta branch e hardware alvo. Um teste de software ou de emulador não comprova decodificação VideoCore em hardware.

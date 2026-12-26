@@ -1,6 +1,6 @@
 # Plano de trabalho — Raspberry Pi BCM2837
 
-O trabalho ativo é exclusivamente a migração PureDarwin 2026 para Pi 2 Model B v1.2, Pi 3 Model B e Pi 3 Model B+. Não usar listas de tarefas herdadas de outros projetos ou de plataformas que não fazem parte deste alvo.
+O trabalho ativo é a migração PureDarwin 2026 para Pi 2 Model B v1.2, Pi 3 Model B e Pi 3 Model B+.
 
 Ordem de execução:
 

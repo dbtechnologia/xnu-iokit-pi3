@@ -27,7 +27,7 @@ Pi 2 v1.0/v1.1 é BCM2836/ARMv7 e não é suportado por este kernel ARM64.
 - Usar o FDT fornecido pelo firmware da própria placa.
 - Passar o FDT de firmware ao `bootefi`; não usar o control FDT do U-Boot como substituto.
 - Preservar reservas de memória, mapa de memória, endereços de release SMP e propriedades de clock.
-- Não instalar árvores de device tree antigas de `bootxnu` no caminho EFI atual.
+- Não substituir o FDT de firmware por uma árvore estática; os drivers devem consumir os dados reais da placa.
 - Não declarar o boot funcional até testar cada uma das três placas fisicamente.
 
 ## Limitações atuais

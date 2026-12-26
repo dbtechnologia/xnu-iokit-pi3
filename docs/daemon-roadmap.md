@@ -1,6 +1,6 @@
 # Userland necessário ao PureDarwin Raspberry Pi
 
-Este documento substitui o antigo inventário genérico de daemons. O userland deve ser compatível com Darwin 25/XNU 12377 e funcionar nos três modelos BCM2837 suportados. Não manter uma matriz de plataformas não relacionadas.
+O userland deve ser compatível com Darwin 25/XNU 12377 e funcionar nos três modelos BCM2837 suportados.
 
 A ordem é determinada pelo boot e pelas dependências:
 1. launchd como PID 1 e montagem da raiz.

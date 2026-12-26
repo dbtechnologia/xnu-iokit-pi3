@@ -24,9 +24,9 @@ Para diferenças entre as três placas, preferir propriedades FDT e dados de boa
 
 Um arquivo presente ou compilado isoladamente não comprova integração. Verificar o artefato realmente consumido pela etapa seguinte.
 
-## Fontes legadas
+## Fontes e ABI
 
-Fontes antigas podem servir como referência de portabilidade, nunca como implementação automaticamente compatível. Não reutilizar objetos, binários, scripts de boot ou configurações de kernels antigos sem conferir o contrato Darwin 25/XNU 12377. Remover entry points obsoletos em vez de reativá-los.
+Toda fonte, header, objeto e binário precisa ser verificado contra Darwin 25/XNU 12377. Não reutilizar artefatos de builds anteriores.
 
 ## Disciplina de verificação
 

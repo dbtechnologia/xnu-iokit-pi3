@@ -8,4 +8,4 @@ As fontes externas do caminho de imagem são:
 - Firmware oficial Raspberry Pi: commit imutável registrado no script.
 - xnu-loader EFI: commit imutável registrado no script e no `flake.lock`.
 
-Cada dependência é somente uma entrada de build. O produto e todas as adaptações de integração Raspberry Pi permanecem em `dbtechnologia/xnu-iokit-pi3`. Não usar forks de bootloader que carreguem comandos de boot antigos ou específicos de outro fluxo.
+Cada dependência deve ser declarada no script/manifest com URL, ref e commit imutável. Nenhuma fonte pode ser atualizada implicitamente durante o build.
