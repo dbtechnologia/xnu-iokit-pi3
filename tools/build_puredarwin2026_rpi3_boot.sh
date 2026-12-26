@@ -123,16 +123,37 @@ XNU_LOADER_PATCH_APPLIED=1
 BCM_BOARD_CONFIG="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h"
 BCM_MACHINE_FLAGS="$PD_SRC/src/Kernel/xnu/cmake/MakeInc.def.in"
 BCM_KERNEL_PROFILE="$PD_SRC/src/Kernel/xnu/config/MASTER.arm64.bcm2837"
-BCM_BOARD_HEADER="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h"
-grep -Fq '#ifdef ARM64_BOARD_CONFIG_BCM2837' "$BCM_BOARD_CONFIG"
-grep -Fq '#include <pexpert/arm64/BCM2837.h>' "$BCM_BOARD_CONFIG"
-grep -Fq '#define __ARM_COHERENT_CACHE__        1' "$BCM_BOARD_HEADER"
-grep -Fq '#define ARM_ARCH_TIMER' "$BCM_BOARD_HEADER"
-grep -Fq '#define __ARM_ARCH__                  8' "$BCM_BOARD_HEADER"
-if grep -Eq 'apple_arm64_common|APPLE_ARM64_ARCH_FAMILY|__ARM_COHERENT_IO__|__ARM_V8_CRYPTO_EXTENSIONS__|AIC\.h' "$BCM_BOARD_HEADER"; then
-    echo "error: BCM2837 generic Cortex-A53 profile advertises unsupported Apple or coherent-I/O features" >&2
-    exit 1
-fi
+python3 - "$BCM_BOARD_CONFIG" <<'PYBCM'
+import pathlib
+import sys
+
+source = pathlib.Path(sys.argv[1]).read_text()
+start = source.index("#ifdef ARM64_BOARD_CONFIG_BCM2837")
+end_marker = "#endif  /* ARM64_BOARD_CONFIG_BCM2837 */"
+end = source.index(end_marker, start) + len(end_marker)
+profile = source[start:end]
+required = (
+    "#define BCM2837                       1",
+    "#define ARM_ARCH_TIMER",
+    "#define __ARM_ARCH__                  8",
+    "#define __ARM_COHERENT_CACHE__        1",
+    "#define __ARM_DEBUG__                 7",
+    "#define MAX_CPUS                      4",
+    "#define MAX_CPU_CLUSTERS              1",
+)
+for item in required:
+    if item not in profile:
+        raise SystemExit(f"BCM2837 board_config profile is missing {item}")
+for item in (
+    "apple_arm64_common",
+    "APPLE_ARM64_ARCH_FAMILY",
+    "__ARM_COHERENT_IO__",
+    "__ARM_V8_CRYPTO_EXTENSIONS__",
+    "AIC.h",
+):
+    if item in profile:
+        raise SystemExit(f"BCM2837 Cortex-A53 profile must not advertise {item}")
+PYBCM
 grep -Fq 'MACHINE_FLAGS_ARM64_BCM2837 = -DARM64_BOARD_CONFIG_BCM2837 -DCURRENT_MACHINE_CONFIG_LC=$(CURRENT_MACHINE_CONFIG_LC) -mcpu=cortex-a53' "$BCM_MACHINE_FLAGS"
 grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]' "$BCM_KERNEL_PROFILE"
 grep -Fq '#elif SOC_CONFIG_bcm2837' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
