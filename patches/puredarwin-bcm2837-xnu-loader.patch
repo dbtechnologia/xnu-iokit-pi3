@@ -301,7 +301,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
        lv->parent_addr_cells = up ? up->addr_cells : 2;
        lv->parent_size_cells = up ? up->size_cells : 1;
        if (!lv->own_irq_parent && up)
-@@ -452,8 +554,18 @@
+@@ -452,8 +554,17 @@
          lv->node = dt_create_node(ctx);
          if (!lv->node)
            return EFI_OUT_OF_RESOURCES;
@@ -321,7 +321,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          nodes++;
        }
        // iokit's address resolution assumes 1 size cell where a bus says nothing
-@@ -502,8 +614,13 @@
+@@ -502,8 +613,13 @@
        // the root keeps the loader's compatible and model, the platform expert matches on them,
        // the board's own identity goes under pd,board-* names
        if (depth == 1 && (str_eq(pname, "compatible") || str_eq(pname, "model"))) {
@@ -335,7 +335,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          continue;
        }
  #endif
-@@ -514,6 +631,18 @@
+@@ -514,6 +625,18 @@
          continue;
        if (split && (str_eq(pname, "interrupts") || str_eq(pname, "interrupt-parent")))
          continue;
