@@ -243,6 +243,11 @@ grep -Fq 'IOStorageFamily/include' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo 
 grep -Fq 'BCM2837LocalIntc' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837LocalIntc personality" >&2; exit 1; }
 grep -Fq 'BCM2837InterruptController' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837InterruptController personality" >&2; exit 1; }
 grep -Fq 'BCM2837ArmIO' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837ArmIO personalities" >&2; exit 1; }
+grep -Fq '<string>arm-io</string>' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing the synthetic arm-io bus personality" >&2; exit 1; }
+if grep -Fq '<string>soc</string>' "$BCM_PLATFORM_DIR/Info.plist"; then
+    echo "error: firmware simple-bus soc must be enumerated by PDArmPlatformExpert, not BCM2837ArmIO" >&2
+    exit 1
+fi
 grep -Fq 'BCM2837SDHCI' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837SDHCI personality" >&2; exit 1; }
 grep -Fq 'com.apple.iokit.IOStorageFamily' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing IOStorageFamily dependency" >&2; exit 1; }
 grep -Fq '<string>raspberrypi,2-model-b-rev2</string>' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist does not match Raspberry Pi 2 Model B v1.2" >&2; exit 1; }
