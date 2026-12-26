@@ -73,6 +73,9 @@ jobs:
               "EfiReservedMemoryType",
               "arm64_physical_mem_size = g_xnu_window_hi - arm64_phys_base",
               "*fdtp = (void *)fw_dtb_pointer;",
+              'env_set_hex("fdt_addr", (ulong)gd->fdt_blob)',
+              'fdt_addr = hextoul(argv[fdt_arg], NULL);',
+              "bootefi ${kernel_addr_r} ${fdt_addr}",
               'clone_or_verify "$UBOOT_REPO_URL" "$UBOOT_REF" "$UBOOT_COMMIT" "$UBOOT_SRC"',
           ):
               if fragment not in build_script:

@@ -380,14 +380,18 @@ fi
 }
 # The Raspberry Pi board code exports the firmware-provided FDT as fdt_addr.
 # bootefi must receive that FDT; fdtcontroladdr is only U-Boot's internal tree.
-grep -Fq 'env_set_hex("fdt_addr", fw_dtb_pointer)' "$UBOOT_SRC/board/raspberrypi/rpi/rpi.c" || {
-    echo "error: pinned U-Boot does not export the firmware FDT as fdt_addr" >&2
+grep -Fq 'env_set_hex("fdt_addr", (ulong)gd->fdt_blob)' "$UBOOT_SRC/board/raspberrypi/rpi/rpi.c" || {
+    echo "error: pinned U-Boot does not export its firmware-backed FDT as fdt_addr" >&2
     exit 1
 }
-grep -Fq 'fdt_opt = env_get("fdt_addr")' "$UBOOT_SRC/cmd/bootefi.c" || {
-    echo "error: pinned U-Boot bootefi cannot consume the firmware FDT" >&2
+grep -Fq 'fdt_addr = hextoul(argv[fdt_arg], NULL);' "$UBOOT_SRC/cmd/bootefi.c" || {
+    echo "error: pinned U-Boot bootefi does not accept the explicit FDT address argument" >&2
     exit 1
 }
+case "$BOOT_COMMAND" in
+    *'bootefi ${kernel_addr_r} ${fdt_addr}'*) ;;
+    *) echo "error: bootefi must receive the firmware-backed fdt_addr explicitly" >&2; exit 1 ;;
+esac
 
 SYSTEM="${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
 [ "$SYSTEM" = "x86_64-linux" ] || {
