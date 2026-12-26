@@ -2,6 +2,17 @@
 name: PureDarwin 2026 Raspberry Pi 2/3/3B+ BCM2837 bootstrap image
 
 on:
+  push:
+    branches: [gpt/puredarwin-2026-migration]
+    paths:
+      - "tools/build_puredarwin2026_rpi3_boot.sh"
+      - "patches/**"
+      - "iokit/**"
+      - "devicetrees/**"
+      - "docs/**"
+      - "README.md"
+      - "architecture.md"
+      - ".github/workflows/puredarwin-2026-boot.yml"
   pull_request:
     branches: [master]
     paths:
