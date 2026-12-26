@@ -239,7 +239,12 @@ jobs:
               hunks += 1
           if hunks < 5:
               raise SystemExit(f"expected multiple xnu-loader integration hunks, found {hunks}")
-          print(f"validated {hunks} xnu-loader hunks")
+          local_irq = patch.split("static BOOLEAN bcm2837_flatten_irq", 1)[1].split("#endif", 1)[0]
+          if "cells != 1 || len % 4" not in local_irq or "be32(v + 4 * i)" not in local_irq:
+              raise SystemExit("BCM2836 local-intc must preserve its one-cell interrupt specifiers")
+          if "cells != 2" not in local_irq or "bank == 0 && bit < 8" not in local_irq:
+              raise SystemExit("BCM2835 ARMCTRL must flatten its two-cell {bank, bit} specifiers")
+          print(f"validated {hunks} xnu-loader hunks and both BCM2837 interrupt-cell formats")
           PY
 
       - name: Verify pinned loader override
