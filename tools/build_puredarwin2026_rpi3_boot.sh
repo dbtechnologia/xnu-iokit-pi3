@@ -127,12 +127,12 @@ BCM_GLOBAL_MASTER="$PD_SRC/src/Kernel/xnu/config/MASTER"
 BCM_ARM64_FILES="$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64"
 # Use the same ARM64 source groups as the existing XNU sun50i platform.
 # These groups provide the generic ARM pmap and ARM64 assembly required by XNU.
-python3 - "$BCM_KERNEL_PROFILE" "$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64" "$PD_SRC/src/Kernel/xnu/config/MASTER" <<'PYARM'
+python3 - "$BCM_KERNEL_PROFILE" "$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64" "$PD_SRC/src/Kernel/xnu/config/MASTER" "$PD_SRC/src/Kernel/xnu/pexpert/arm/pe_serial.c" "$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm/protos.h" <<'PYARM'
 import pathlib
 import re
 import sys
 
-profile, files, master = (pathlib.Path(p).read_text() for p in sys.argv[1:])
+profile, files, master, serial, arm_protos = (pathlib.Path(p).read_text() for p in sys.argv[1:])
 if not re.search(r"^#\s*ARM_EXTRAS_BASE\s*=\s*\[\s*nos_arm_pmap\s+nos_arm_asm\s*\]\s*$", profile, re.M):
     raise SystemExit("BCM2837 must use the established XNU nos_arm_pmap/nos_arm_asm source groups")
 required = {
@@ -158,6 +158,12 @@ for source, group in required.items():
     if not any(source in line and "optional" in line and group in line
                for line in files.splitlines()):
         raise SystemExit(f"XNU files.arm64 does not map {source} to {group}")
+if "brcm,bcm2835-aux-uart" not in serial or "bcm2837_miniuart_setup" not in serial:
+    raise SystemExit("BCM2837 pe_serial.c must initialize the AUX mini-UART console")
+if "AUX_MU_BAUD" not in serial or "clock-frequency" not in serial or "current-speed" not in serial:
+    raise SystemExit("BCM2837 mini-UART clock/baud programming is incomplete")
+if "SERIAL_BCM2837_MINIUART" not in serial or "SERIAL_BCM2837_MINIUART" not in arm_protos:
+    raise SystemExit("BCM2837 mini-UART serial device ID is missing from ARM pexpert headers")
 if "BCM2837_ARM" in master or "optional bcm2837_arm" in files:
     raise SystemExit("remove the non-upstream BCM2837_ARM source group; use XNU's existing ARM groups")
 PYARM
@@ -361,6 +367,7 @@ cat > "$OUT_DIR/config.txt" <<'CONFIG'
 arm_64bit=1
 kernel=u-boot.bin
 enable_uart=1
+core_freq=250
 hdmi_force_hotplug=1
 disable_overscan=1
 gpu_mem=128
