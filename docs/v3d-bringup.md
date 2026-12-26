@@ -10,7 +10,7 @@ Este roteiro cobre o bloco VideoCore IV/V3D compartilhado por Pi 2 Model B v1.2,
 4. Instalar e tratar a interrupção sem bloquear no contexto primário.
 5. Validar alocação, alinhamento, cache maintenance e vida útil dos buffers.
 6. Confirmar que a interface user client rejeita comandos inválidos e não permite DMA fora das regiões autorizadas.
-7. Validar o caminho Mesa/DRM e renderização acelerada.
+7. Validar a integração V3D somente pelas APIs Darwin/IOKit e pelo caminho gráfico oficial AppKit/WindowServer disponível no PureDarwin ARM64; registrar APIs ausentes como pendência, sem substituir a pilha por Mesa/DRM.
 
 ## Critério de aceitação
 
