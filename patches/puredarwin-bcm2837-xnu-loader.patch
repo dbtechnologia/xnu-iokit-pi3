@@ -226,26 +226,31 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
 +#if defined(XNU_LOADER_PLATFORM_BCM2837)
 +static BOOLEAN bcm2837_flatten_irq(UINT32 kind, UINT32 cells, const UINT8 *v,
 +                                   UINT32 len, UINT32 *flat, UINT32 *flat_count) {
-+  if (cells != 2 || len % 8 != 0 || len / 8 > 64)
++  if (kind == BCM2837_IRQ_KIND_LOCAL) {
++    // BCM2836 L1/local-intc uses a single-cell interrupt specifier.
++    if (cells != 1 || len % 4 != 0 || len / 4 > 64)
++      return FALSE;
++    *flat_count = len / 4;
++    for (UINT32 i = 0; i < *flat_count; i++)
++      flat[i] = be32(v + 4 * i);
++    return TRUE;
++  }
++  if (kind != BCM2837_IRQ_KIND_ARMCTRL || cells != 2 ||
++      len % 8 != 0 || len / 8 > 64)
 +    return FALSE;
++  // ARMCTRL's two-cell {bank, bit} specifier becomes XNU's flat vector.
 +  *flat_count = len / 8;
 +  for (UINT32 i = 0; i < *flat_count; i++) {
 +    UINT32 bank = be32(v + 8 * i);
 +    UINT32 bit = be32(v + 8 * i + 4);
-+    if (kind == BCM2837_IRQ_KIND_LOCAL) {
-+      flat[i] = bank;
-+    } else if (kind == BCM2837_IRQ_KIND_ARMCTRL) {
-+      if (bank == 0 && bit < 8)
-+        flat[i] = 64 + bit;
-+      else if (bank == 1 && bit < 32)
-+        flat[i] = bit;
-+      else if (bank == 2 && bit < 32)
-+        flat[i] = 32 + bit;
-+      else
-+        return FALSE;
-+    } else {
++    if (bank == 0 && bit < 8)
++      flat[i] = 64 + bit;
++    else if (bank == 1 && bit < 32)
++      flat[i] = bit;
++    else if (bank == 2 && bit < 32)
++      flat[i] = 32 + bit;
++    else
 +      return FALSE;
-+    }
 +  }
 +  return TRUE;
 +}
