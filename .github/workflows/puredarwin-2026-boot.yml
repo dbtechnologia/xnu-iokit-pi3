@@ -98,6 +98,9 @@ jobs:
               "sendIPI(t->pdPhysId & 0x3)",
               "pd_platform_is_bcm2837",
               "PDArmCPUInterruptController::registerInterrupt",
+              "PDArmCPUInterruptController::unregisterInterrupt",
+              "interruptActive",
+              "cpuIC->unregisterInterrupt",
               "IOCPUInterruptController::registerInterrupt",
               "IOUnlock(vector->interruptLock)",
               "#undef USE_APPLEARMSMP",
@@ -352,6 +355,7 @@ jobs:
         run: |
           bash -n tools/build_puredarwin2026_rpi3_boot.sh
           test -x tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'OUT_DIR="$(cd "$OUT_DIR" && pwd)"' tools/build_puredarwin2026_rpi3_boot.sh
 
   bcm2837-bootstrap-build:
     needs: static-contracts
