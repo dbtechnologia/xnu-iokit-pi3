@@ -102,7 +102,13 @@ XNU_LOADER_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-loader.patch"
 
 XNU_BOARD_PATCH_APPLIED=0
 XNU_LOADER_PATCH_APPLIED=0
+BCM2837_IokitCopied=0
 cleanup_temporary_patches() {
+    if [ "$BCM2837_IokitCopied" -eq 1 ]; then
+        BCM_PLATFORM_DIR="$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert"
+        rm -f "$BCM_PLATFORM_DIR/BCM2837LocalIntc.cpp" "$BCM_PLATFORM_DIR/BCM2837LocalIntc.h" \
+            "$BCM_PLATFORM_DIR/BCM2837InterruptController.cpp" "$BCM_PLATFORM_DIR/BCM2837InterruptController.h"
+    fi
     if [ "$XNU_LOADER_PATCH_APPLIED" -eq 1 ]; then
         git -C "$XNU_LOADER_SRC" apply --reverse "$XNU_LOADER_PATCH" >/dev/null 2>&1 || true
     fi
@@ -118,6 +124,32 @@ XNU_BOARD_PATCH_APPLIED=1
 git -C "$XNU_LOADER_SRC" apply --check "$XNU_LOADER_PATCH"
 git -C "$XNU_LOADER_SRC" apply "$XNU_LOADER_PATCH"
 XNU_LOADER_PATCH_APPLIED=1
+
+# Reuse the audited BCM2837 QA7 and ARMCTRL IOKit providers from this repository.
+# They are compiled into the existing PDArmPlatformExpert bundle; no duplicate
+# platform expert or CPU class is installed.
+BCM_PLATFORM_DIR="$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert"
+for source in \
+    iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp \
+    iokit/BCM2837LocalIntc/BCM2837LocalIntc.h \
+    iokit/BCM2837InterruptController/BCM2837InterruptController.cpp \
+    iokit/BCM2837InterruptController/BCM2837InterruptController.h; do
+    [ -s "$ROOT/$source" ] || {
+        echo "error: missing BCM2837 IOKit source: $source" >&2
+        exit 1
+    }
+done
+BCM2837_IokitCopied=1
+cp iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp "$BCM_PLATFORM_DIR/"
+cp iokit/BCM2837LocalIntc/BCM2837LocalIntc.h "$BCM_PLATFORM_DIR/"
+cp iokit/BCM2837InterruptController/BCM2837InterruptController.cpp "$BCM_PLATFORM_DIR/"
+cp iokit/BCM2837InterruptController/BCM2837InterruptController.h "$BCM_PLATFORM_DIR/"
+grep -Fq 'BCM2837LocalIntc.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt"
+grep -Fq 'BCM2837InterruptController.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt"
+grep -Fq 'BCM2837LocalIntc' "$BCM_PLATFORM_DIR/Info.plist"
+grep -Fq 'BCM2837InterruptController' "$BCM_PLATFORM_DIR/Info.plist"
+grep -Fq 'BCM2837LocalIntc::sendIPI' "$BCM_PLATFORM_DIR/PDArmCPU.cpp"
+grep -Fq 'pd_bcm2837_spin_table' "$BCM_PLATFORM_DIR/PDArmCPU.cpp"
 
 # Verify the board, compiler, and kernel-config profiles agree on BCM2837.
 BCM_BOARD_CONFIG="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h"
