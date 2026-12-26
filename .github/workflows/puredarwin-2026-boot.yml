@@ -7,10 +7,10 @@ on:
     paths:
       - "tools/build_puredarwin2026_rpi3_boot.sh"
       - "patches/puredarwin-bcm2837-xnu-board.patch"
-      - "iokit/BCM2837ArmIO/BCM2837Personalities.cpp"
-      - "iokit/BCM2837ArmIO/BCM2837ArmIO.h"
-      - "iokit/BCM2837ArmIO/BCM2837ArmIO.cpp"
       - "patches/puredarwin-bcm2837-xnu-loader.patch"
+      - "iokit/BCM2837ArmIO/BCM2837ArmIO.cpp"
+      - "iokit/BCM2837ArmIO/BCM2837ArmIO.h"
+      - "iokit/BCM2837ArmIO/BCM2837Personalities.cpp"
       - ".github/workflows/puredarwin-2026-boot.yml"
       - "docs/puredarwin-2026-migration.md"
       - "docs/puredarwin-2026-bcm2837.md"
@@ -19,6 +19,10 @@ on:
     paths:
       - "tools/build_puredarwin2026_rpi3_boot.sh"
       - "patches/puredarwin-bcm2837-xnu-board.patch"
+      - "patches/puredarwin-bcm2837-xnu-loader.patch"
+      - "iokit/BCM2837ArmIO/BCM2837ArmIO.cpp"
+      - "iokit/BCM2837ArmIO/BCM2837ArmIO.h"
+      - "iokit/BCM2837ArmIO/BCM2837Personalities.cpp"
       - ".github/workflows/puredarwin-2026-boot.yml"
       - "docs/puredarwin-2026-migration.md"
       - "docs/puredarwin-2026-bcm2837.md"
@@ -197,8 +201,11 @@ jobs:
           print(f"validated {hunks} xnu-loader hunks")
           PY
 
-grep -Fq 'XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"' tools/build_puredarwin2026_rpi3_boot.sh
-grep -Fq -- '--override-input xnu-loader' tools/build_puredarwin2026_rpi3_boot.sh
+      - name: Verify pinned loader override
+        run: |
+          grep -Fq 'XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq -- '--override-input xnu-loader' tools/build_puredarwin2026_rpi3_boot.sh
+
       - name: Verify Raspberry Pi firmware FDT handoff
         run: |
           python3 - <<'PY'
