@@ -206,7 +206,7 @@ diff --git a/src/Kernel/xnu/pexpert/pexpert/arm/protos.h b/src/Kernel/xnu/pexper
 diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm/pe_serial.c
 --- a/src/Kernel/xnu/pexpert/arm/pe_serial.c
 +++ b/src/Kernel/xnu/pexpert/arm/pe_serial.c
-@@ -732,7 +732,144 @@
+@@ -732,3 +732,140 @@
  #endif /* PL011_UART */
  
 +#if defined(BCM2837)
@@ -347,10 +347,6 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +
 +
  #ifdef DW_APB_UART
- 
- // Synopsys DesignWare APB UART (Allwinner H6/H616/H618), 16550-compatible plus USR busy-detect.
- // Indices are 16550 register numbers, shifted left by the devicetree's "reg-shift"
- 
 @@ -1244,6 +1381,9 @@
  #ifdef PL011_UART
  	{ .compatible = "arm,pl011", .setup = pl011_uart_setup },
