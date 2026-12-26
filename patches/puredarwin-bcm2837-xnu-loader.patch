@@ -301,31 +301,27 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
        lv->parent_addr_cells = up ? up->addr_cells : 2;
        lv->parent_size_cells = up ? up->size_cells : 1;
        if (!lv->own_irq_parent && up)
-@@ -452,8 +554,21 @@
+@@ -452,8 +554,18 @@
          lv->node = dt_create_node(ctx);
          if (!lv->node)
            return EFI_OUT_OF_RESOURCES;
 -        add_str(ctx, lv->node, "name", name);
 -        dt_add_child(ctx, up->node, lv->node);
 +        const CHAR8 *node_name = name;
-+        DeviceTreeNode *parent_node = up->node;
 +#if defined(XNU_LOADER_PLATFORM_BCM2837)
-+        if (depth == 2 && up->bcm_soc) {
++        if (depth == 2 && up->bcm_soc)
 +          node_name = bcm2837_node_name(name);
-+          if (str_prefix(name, "local_intc@"))
-+            parent_node = root; /* L1 controller is a root sibling, outside the VC bus */
-+        }
 +#endif
 +        add_str(ctx, lv->node, "name", node_name);
 +#if defined(XNU_LOADER_PLATFORM_BCM2837)
 +        if (node_name != name)
 +          add_str(ctx, lv->node, "pd,linux-node-name", name);
 +#endif
-+        dt_add_child(ctx, parent_node, lv->node);
++        dt_add_child(ctx, up->node, lv->node);
          nodes++;
        }
        // iokit's address resolution assumes 1 size cell where a bus says nothing
-@@ -502,8 +617,13 @@
+@@ -502,8 +614,13 @@
        // the root keeps the loader's compatible and model, the platform expert matches on them,
        // the board's own identity goes under pd,board-* names
        if (depth == 1 && (str_eq(pname, "compatible") || str_eq(pname, "model"))) {
@@ -339,7 +335,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          continue;
        }
  #endif
-@@ -514,6 +634,18 @@
+@@ -514,6 +631,18 @@
          continue;
        if (split && (str_eq(pname, "interrupts") || str_eq(pname, "interrupt-parent")))
          continue;
