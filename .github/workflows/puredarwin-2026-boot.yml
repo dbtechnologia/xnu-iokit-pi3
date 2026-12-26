@@ -11,6 +11,10 @@ on:
       - "iokit/BCM2837ArmIO/BCM2837ArmIO.cpp"
       - "iokit/BCM2837ArmIO/BCM2837ArmIO.h"
       - "iokit/BCM2837ArmIO/BCM2837Personalities.cpp"
+      - "iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp"
+      - "iokit/BCM2837LocalIntc/BCM2837LocalIntc.h"
+      - "iokit/BCM2837InterruptController/BCM2837InterruptController.cpp"
+      - "iokit/BCM2837InterruptController/BCM2837InterruptController.h"
       - ".github/workflows/puredarwin-2026-boot.yml"
       - "docs/puredarwin-2026-migration.md"
       - "docs/puredarwin-2026-bcm2837.md"
@@ -75,6 +79,14 @@ jobs:
               "SERIAL_BCM2837_MINIUART",
               "AUX_MU_BAUD",
               "bcm2837_miniuart_setup",
+              "pd_bcm2837_spin_table",
+              "processor_start(proc)",
+              "BCM2837LocalIntc::setIPIHandler",
+              "BCM2837LocalIntc::sendIPI",
+              "BCM2837LocalIntc.cpp",
+              "BCM2837InterruptController.cpp",
+              "local-intc",
+              "BCM2837InterruptController",
           )
           for fragment in required_fragments:
               if fragment not in patch_text:
