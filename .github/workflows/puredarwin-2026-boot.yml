@@ -38,10 +38,10 @@ on:
       - ".github/workflows/puredarwin-2026-boot.yml"
   workflow_dispatch:
 
-# Keep only the newest full image build for this PR branch.
+# Do not cancel an active full image build when a newer commit is pushed.
 concurrency:
   group: puredarwin-bcm2837-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -327,6 +327,12 @@ jobs:
           grep -Fq 'XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq '5e6f1107a0629f6604490e161ac004df235a470e' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq -- '--override-input xnu-loader' tools/build_puredarwin2026_rpi3_boot.sh
+
+      - name: Verify pinned firmware download retry policy
+        run: |
+          grep -Fq -- '--retry 6 --retry-all-errors --retry-delay 5 --retry-max-time 240' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'firmware_tmp="$FIRMWARE_DIR/.$asset.download"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'mv "$firmware_tmp" "$FIRMWARE_DIR/$asset"' tools/build_puredarwin2026_rpi3_boot.sh
 
       - name: Verify Raspberry Pi firmware FDT handoff
         run: |
