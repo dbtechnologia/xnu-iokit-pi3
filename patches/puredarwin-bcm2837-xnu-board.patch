@@ -370,6 +370,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  #include <IOKit/IOBufferMemoryDescriptor.h>
 @@ -10,6 +11,8 @@
  #include <arm/cpu_topology.h>
++#include <arm/machine_routines.h>
  #include <pexpert/pexpert.h>
  
 +bool pd_platform_is_bcm2837(void);
