@@ -17,7 +17,7 @@ Pi 2 Model B v1.0/v1.1 (BCM2836/ARMv7) e qualquer modelo fora dos três acima n�
 - Branch autorizada: `gpt/puredarwin-2026-migration`.
 - Preservar `master`; não fazer merge antes de fechar os gates.
 
-A origem PureDarwin é apenas uma dependência de build fixada por commit. Toda adaptação para Raspberry Pi deve permanecer neste repositório. As referências ativas de arquitetura e hardware são `architecture.md` e `docs/device-support.md`.
+A única origem do sistema é o repositório oficial `PureDarwin/PureDarwin`, fixado no commit `bc192982c6630fb340769a385f0df447b0c4cb60`. Ele é uma dependência upstream para a base Darwin 25/XNU 12377; toda adaptação de hardware, boot, FDT e IOKit para Raspberry Pi permanece neste repositório. Não usar forks de produto ou projetos paralelos como origem do sistema. As referências ativas de arquitetura e hardware são `architecture.md` e `docs/device-support.md`.
 
 O código BCM2837 compartilhado deve atender aos três modelos por dados FDT. Evitar três forks de driver ou caminhos separados quando o hardware é o mesmo. Manter diferenças explícitas apenas para rádio, Ethernet, áudio/GPIO, memória e bootloader.
 
@@ -67,4 +67,4 @@ O código BCM2837 compartilhado deve atender aos três modelos por dados FDT. Ev
 
 ## Estado atual
 
-A automação atual gera uma imagem experimental BCM2837 com configuração U-Boot da Pi 3B+. O teste estático pode passar sem que o build de imagem tenha terminado. O caminho ainda não comprova suporte aos três modelos e ainda não integra todos os drivers locais ao Kernel Collection. O sistema completo e o boot físico permanecem pendentes.
+A automação atual gera uma imagem experimental BCM2837 a partir da origem oficial PureDarwin e usa o perfil de controle U-Boot BCM2837 Pi 3B, passando ao EFI loader o FDT real fornecido pelo firmware de cada placa. O teste estático pode passar sem que o build de imagem tenha terminado. O caminho ainda não comprova boot físico nos três modelos e ainda não integra todos os drivers locais ao Kernel Collection. O sistema completo e o boot físico permanecem pendentes.
