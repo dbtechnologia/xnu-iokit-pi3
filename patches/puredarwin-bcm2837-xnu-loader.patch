@@ -259,7 +259,33 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
  // interrupts-extended on a device becomes interrupts plus one interrupt-parent per interrupt,
  // the form IODTFindInterruptParent indexes, since iokit never reads interrupts-extended
  static BOOLEAN split_interrupts_extended(AppContext *ctx, DeviceTreeNode *node, const UINT8 *v,
-@@ -428,6 +508,9 @@
+@@ -346,8 +426,18 @@
+   specs = parents + ncells;
+   for (UINT32 at = 0; at < ncells;) {
+-    UINT32 phandle = be32(v + 4 * at), cells;
+-    if (!irq_controller_cells(phandle, &cells) || cells == 0 || at + 1 + cells > ncells)
++    UINT32 phandle = be32(v + 4 * at), cells, kind = BCM2837_IRQ_KIND_NONE;
++    if (!irq_controller_cells(phandle, &cells) ||
++        !irq_controller_info(phandle, NULL, &kind) ||
++        cells == 0 || at + 1 + cells > ncells)
+       goto out;
+     parents[nirq++] = phandle;
++#if defined(XNU_LOADER_PLATFORM_BCM2837)
++    if (kind != BCM2837_IRQ_KIND_NONE) {
++      UINT32 flat[64], flat_count = 0;
++      if (!bcm2837_flatten_irq(kind, cells, v + 4 * (at + 1),
++                               cells * 4, flat, &flat_count))
++        goto out;
++      for (UINT32 c = 0; c < flat_count; c++)
++        specs[nspec++] = flat[c];
++    } else
++#endif
+     for (UINT32 c = 0; c < cells; c++)
+       specs[nspec++] = be32(v + 4 * (at + 1 + c));
+     at += 1 + cells;
+   }
+
+@@ -428,6 +518,9 @@
        lv->size_cells = 1;
        UINT32 phandle = 0, icells = 0;
        scan_node(st, strings, lv, &phandle, &icells);
@@ -269,7 +295,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
        lv->parent_addr_cells = up ? up->addr_cells : 2;
        lv->parent_size_cells = up ? up->size_cells : 1;
        if (!lv->own_irq_parent && up)
-@@ -452,8 +535,21 @@
+@@ -452,8 +545,21 @@
          lv->node = dt_create_node(ctx);
          if (!lv->node)
            return EFI_OUT_OF_RESOURCES;
@@ -293,7 +319,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          nodes++;
        }
        // iokit's address resolution assumes 1 size cell where a bus says nothing
-@@ -502,8 +598,13 @@
+@@ -502,8 +608,13 @@
        // the root keeps the loader's compatible and model, the platform expert matches on them,
        // the board's own identity goes under pd,board-* names
        if (depth == 1 && (str_eq(pname, "compatible") || str_eq(pname, "model"))) {
@@ -307,7 +333,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          continue;
        }
  #endif
-@@ -514,6 +615,18 @@
+@@ -514,6 +625,18 @@
          continue;
        if (split && (str_eq(pname, "interrupts") || str_eq(pname, "interrupt-parent")))
          continue;
