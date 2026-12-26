@@ -1141,3 +1141,31 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src
  	</dict>
  	<key>OSBundleLibraries</key>
  	<dict>
+diff --git a/src/Kernel/xnu/osfmk/arm64/start.s b/src/Kernel/xnu/osfmk/arm64/start.s
+--- a/src/Kernel/xnu/osfmk/arm64/start.s
++++ b/src/Kernel/xnu/osfmk/arm64/start.s
+@@ -104,5 +104,15 @@
+ .macro PD_EARLY_PUTC
+ .endm
+ #endif
++.macro PD_BCM2837_ENABLE_TIMER_FIQ
++#if defined(BCM2837)
++	mrs		x9, MPIDR_EL1
++	and		x9, x9, #0x3
++	MOV64	x10, 0x40000040
++	add		x10, x10, x9, lsl #2
++	mov		w11, #0xF0
++	str		w11, [x10]
++	dsb		sy
++#endif
++.endm
+ .macro MSR_SCTLR_EL1_X0
+@@ -265,4 +275,5 @@
+ LEXT(_start)
+ 	ARM64_PROLOG
++	PD_BCM2837_ENABLE_TIMER_FIQ
+ #if defined(ARM64_BOARD_CONFIG_T8103)
+@@ -353,2 +364,3 @@
+ start_cpu:
++	PD_BCM2837_ENABLE_TIMER_FIQ
+ #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR) || defined(KERNEL_INTEGRITY_PV_CTRR)
