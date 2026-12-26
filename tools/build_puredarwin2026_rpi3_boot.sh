@@ -104,6 +104,24 @@ grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]' "$BCM_KERNEL_PR
 grep -Fq '#elif SOC_CONFIG_bcm2837' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
 grep -Fq -- '-DSOC_CONFIG_${SOC_CONFIG}' "$PD_SRC/src/Kernel/xnu/SETUP/config/doconf"
 grep -Fq '#  CPU_COUNTERS_BASE = [ ]' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
+# The generic MASTER enables CPU counters globally unless these SoC-specific
+# options are filtered out. BCM2837 has no Apple CPMU register definition.
+BCM_GLOBAL_MASTER="$PD_SRC/src/Kernel/xnu/config/MASTER"
+python3 - "$BCM_GLOBAL_MASTER" <<'PYMASTER'
+import pathlib
+import sys
+
+lines = pathlib.Path(sys.argv[1]).read_text().splitlines()
+try:
+    start = lines.index("#if !SOC_CONFIG_bcm2837")
+    end = lines.index("#endif /* !SOC_CONFIG_bcm2837 */", start + 1)
+except ValueError as exc:
+    raise SystemExit(f"missing BCM2837 CPU-counter guard in global XNU MASTER: {exc}")
+block = "\n".join(lines[start + 1:end])
+for option in ("CONFIG_CPU_COUNTERS", "CONFIG_PERVASIVE_CPI", "CONFIG_PERVASIVE_ENERGY"):
+    if not any(line.lstrip().startswith("options") and option in line for line in block.splitlines()):
+        raise SystemExit(f"global XNU MASTER does not gate {option} for BCM2837")
+PYMASTER
 grep -Fq '#elif defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
 
 echo "+ checking out pinned U-Boot source"

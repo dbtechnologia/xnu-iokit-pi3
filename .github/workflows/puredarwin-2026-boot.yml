@@ -47,7 +47,12 @@ jobs:
           required_fragments = (
               "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
               "src/Kernel/xnu/config/MASTER.arm64",
+              "src/Kernel/xnu/config/MASTER",
               "SOC_CONFIG_bcm2837",
+              "#if !SOC_CONFIG_bcm2837",
+              "CONFIG_CPU_COUNTERS",
+              "CONFIG_PERVASIVE_CPI",
+              "CONFIG_PERVASIVE_ENERGY",
               "#  CPU_COUNTERS_BASE = [ ]",
               "PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]",
               "MACHINE_FLAGS_ARM64_BCM2837",
