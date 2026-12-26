@@ -4,7 +4,7 @@
 
 Este repositório contém exclusivamente **PureDarwin 2026.12.1 / Darwin 25.5.0 / XNU 12377.121.6 para Raspberry Pi 2 Model B v1.2, Raspberry Pi 3 Model B e Raspberry Pi 3 Model B+**. Os três usam a família BCM2837/BCM2837B0 e ARM64.
 
-Não implementar Giannini Lab, plataformas genéricas, ACPI, QEMU virt, Raspberry Pi 4/5, Compute Modules, Zero ou outras placas. Pi 2 Model B v1.0/v1.1 (BCM2836/ARMv7 de 32 bits) está fora do alvo ARM64.
+O Pi 2 Model B v1.0/v1.1 (BCM2836/ARMv7 de 32 bits) está fora do alvo ARM64; a revisão v1.2 é a versão compatível.
 
 ## Repositório e segurança
 

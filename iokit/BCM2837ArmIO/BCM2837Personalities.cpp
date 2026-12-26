@@ -545,7 +545,7 @@ BCM2837RegisterBuiltinPersonalities(void)
 	OSDictionary *bt = makePersonality("IOPlatformDevice", "BCM43430Bluetooth", "bt-uart", -1);
 	// "dma" - the DMA controller (DARW-313), used by the audio engine.
 	OSDictionary *dma = makePersonality("IOPlatformDevice", "BCM2837DMA", "dma", -1);
-	// "pwm" - the PWM block, the 3.5mm audio jack (DARW-314). The DT node is
+	// "pwm" - the PWM block, the 3.5mm audio jack. The driver selects GPIO40/45\n\t// on Pi 2 v1.2 and GPIO40/41 on Pi 3B/3B+ from root FDT compatible. The DT node is
 	// only present in builds that define RPI3_HAVE_PWM.
 	OSDictionary *pwm = makePersonality("IOPlatformDevice", "BCM2837PWM", "pwm", -1);
 	// The audio device matches on the PWM service itself (DARW-315).

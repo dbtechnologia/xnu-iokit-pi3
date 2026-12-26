@@ -10,7 +10,7 @@ Um único sistema ARM64 para três placas:
 | Raspberry Pi 3 Model B | BCM2837 | Cortex-A53 | LAN9514; CYW43438/BCM43430 para Wi-Fi/Bluetooth; PWM de áudio no GPIO41 |
 | Raspberry Pi 3 Model B+ | BCM2837B0 | Cortex-A53 | LAN7515/LAN7800; CYW43455/BCM4345C0; diferenças de clock e GPIO |
 
-Pi 2 Model B v1.0/v1.1 é BCM2836/ARMv7 de 32 bits e não integra este alvo ARM64. Não há alvo para Pi 4/5, Zero, Compute Module, ACPI ou plataformas ARM genéricas.
+Pi 2 Model B v1.0/v1.1 é BCM2836/ARMv7 de 32 bits e não integra este alvo ARM64.
 
 ## Caminho de build existente
 
@@ -37,7 +37,7 @@ O artefato atual é experimental e usa a configuração de U-Boot da Pi 3B+. A c
 
 - Reutilizar os contratos genéricos já existentes em XNU/IOKit; adicionar somente o suporte BCM2837 necessário.
 - Uma implementação compartilhada para o SoC, com diferenças de placa fornecidas pelo FDT.
-- Não criar plataformas genéricas, caminhos ACPI ou suporte a SoCs fora da família alvo.
+- Manter o código de plataforma limitado à família BCM2837/BCM2837B0.
 - Fixar fontes externas por commit imutável e verificar origem.
 - Conferir API/ABI, inclusão no build, símbolos, matching, ordem de inicialização, interrupções, DMA e interface consumidora.
 - Não confundir sucesso de CI com boot físico. Validar separadamente Pi 2 v1.2, Pi 3B e Pi 3B+.

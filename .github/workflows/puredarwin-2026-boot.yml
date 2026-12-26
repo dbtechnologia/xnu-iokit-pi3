@@ -17,6 +17,9 @@ on:
       - "iokit/BCM2837LocalIntc/BCM2837LocalIntc.h"
       - "iokit/BCM2837InterruptController/BCM2837InterruptController.cpp"
       - "iokit/BCM2837InterruptController/BCM2837InterruptController.h"
+      - "iokit/BCM2837PWM/BCM2837PWM.cpp"
+      - "iokit/BCM2837PWM/BCM2837PWM.h"
+      - "docs/audio-bringup.md"
       - ".github/workflows/puredarwin-2026-boot.yml"
       - "docs/puredarwin-2026-migration.md"
       - "docs/puredarwin-2026-bcm2837.md"
@@ -135,6 +138,16 @@ jobs:
           local_intc = pathlib.Path("iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp").read_text()
           if "cpuIC->unregisterInterrupt" not in local_intc:
               raise SystemExit("BCM2837LocalIntc must unregister every per-core CPUIC vector during rollback and stop")
+          pwm = pathlib.Path("iokit/BCM2837PWM/BCM2837PWM.cpp").read_text()
+          for fragment in (
+              "getModelName",
+              "raspberrypi,2-model-b-rev2",
+              "raspberrypi,3-model-b",
+              "raspberrypi,3-model-b-plus",
+              "setFunction(45, 1",
+          ):
+              if fragment not in pwm:
+                  raise SystemExit(f"BCM2837 PWM must select the board-specific GPIO pair from FDT: {fragment}")
           local_armctrl = pathlib.Path("iokit/BCM2837InterruptController/BCM2837InterruptController.cpp").read_text()
           if "fRegBase[kRegFIQControl] = 0;" not in local_armctrl:
               raise SystemExit("BCM2837 ARMCTRL controller must clear the legacy system-timer FIQ locally")

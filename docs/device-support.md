@@ -19,12 +19,6 @@ O produto é um PureDarwin ARM64 para somente estas placas BCM2837:
 - **Pi 3 Model B+:** LAN7515/LAN7800 e rádio CYW43455/BCM4345C0; requer seleção correta de firmware e tratamento das diferenças de clock/GPIO.
 - **Todas:** BCM2837/BCM2837B0, quatro Cortex-A53, controladores locais QA7 e ARMCTRL; validar FDT, interrupções, timer, SMP, DMA, SD e USB por placa.
 
-## Fora do escopo
-
-- Raspberry Pi 2 Model B v1.0/v1.1: BCM2836/ARMv7 de 32 bits, incompatível com o kernel ARM64 deste produto.
-- Pi 3 Model A/A+, Zero/Zero 2, Compute Modules, Pi 4, Pi 5 e demais placas: não são alvos deste produto.
-- Não manter tarefas de suporte a x86, ACPI, QEMU virt, Allwinner ou outras plataformas.
-
 ## Critérios de aceitação por placa
 
 1. Firmware inicia o U-Boot correto e entrega o FDT da própria placa.

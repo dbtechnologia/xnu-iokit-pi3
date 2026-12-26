@@ -14,4 +14,3 @@ Somente pendências que afetam o PureDarwin 2026 nos modelos Pi 2 Model B v1.2, 
 - [ ] Testar fisicamente Pi 2 v1.2, Pi 3B e Pi 3B+ separadamente.
 - [ ] Validar ABI Darwin 25, dyld e launchd na imagem final.
 
-Não adicionar tarefas para Pi 4/5, Zero, Compute Module, x86, ACPI, QEMU virt ou sistemas não Raspberry Pi.
