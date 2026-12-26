@@ -142,7 +142,7 @@ jobs:
               "diff --git a/src/Kernel/xnu/config/MASTER ", 1
           )[1].split("diff --git ", 1)[0]
           jetsam_start = master_diff.find("+#if !SOC_CONFIG_bcm2837")
-          jetsam_option = master_diff.find(" CONFIG_JETSAM", jetsam_start)
+          jetsam_option = master_diff.find("CONFIG_JETSAM", jetsam_start)
           jetsam_end = master_diff.find("+#endif /* !SOC_CONFIG_bcm2837 */", jetsam_option)
           if not (0 <= jetsam_start < jetsam_option < jetsam_end):
               raise SystemExit("BCM2837 macOS profile must exclude embedded CONFIG_JETSAM")
