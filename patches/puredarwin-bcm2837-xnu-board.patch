@@ -353,7 +353,6 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +#if defined(BCM2837)
 +	{ .compatible = "brcm,bcm2835-aux-uart", .setup = bcm2837_miniuart_setup },
 +#endif
-
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
@@ -541,7 +540,6 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	if (!vector->interruptRegistered) {
  		return kIOReturnInvalid;
  	}
-
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
@@ -553,7 +551,6 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src
  
  public:
  	virtual IOService *probe(IOService *provider, SInt32 *score) APPLE_KEXT_OVERRIDE;
-
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
@@ -588,7 +585,6 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExp
  		return;
  	}
  	PDArmGICController_init();
-
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
@@ -601,7 +597,6 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b
      PDSun50iUSB.cpp
      PDSun50iWatchdog.cpp
      PDTegraWatchdog.cpp
-
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
