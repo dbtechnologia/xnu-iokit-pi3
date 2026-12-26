@@ -138,6 +138,16 @@ jobs:
                   raise SystemExit(f"BCM2837 master is missing current ARM64 configuration: {required}")
           if "ARM_EXTRAS_BASE = [ nos_arm_pmap nos_arm_asm ]" not in bcm_master_diff:
               raise SystemExit("BCM2837 must reuse the established XNU ARM64 source groups")
+          master_diff = patch_text.split(
+              "diff --git a/src/Kernel/xnu/config/MASTER ", 1
+          )[1].split("diff --git ", 1)[0]
+          jetsam_guard = (
+              "+#if !SOC_CONFIG_bcm2837\\n"
+              " options\\t\\tCONFIG_JETSAM\\t\\t\\t# <jetsam>\\n"
+              "+#endif /* !SOC_CONFIG_bcm2837 */"
+          )
+          if jetsam_guard not in master_diff:
+              raise SystemExit("BCM2837 macOS profile must exclude embedded CONFIG_JETSAM")
           if "bcm2837_arm" in bcm_master_diff or "BCM2837_ARM" in patch_text:
               raise SystemExit("non-upstream BCM2837_ARM source group must not be introduced")
           board_config_diff = patch_text.split(
