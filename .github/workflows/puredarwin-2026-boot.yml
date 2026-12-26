@@ -7,6 +7,10 @@ on:
     paths:
       - "tools/build_puredarwin2026_rpi3_boot.sh"
       - "patches/puredarwin-bcm2837-xnu-board.patch"
+      - "iokit/BCM2837ArmIO/BCM2837Personalities.cpp"
+      - "iokit/BCM2837ArmIO/BCM2837ArmIO.h"
+      - "iokit/BCM2837ArmIO/BCM2837ArmIO.cpp"
+      - "patches/puredarwin-bcm2837-xnu-loader.patch"
       - ".github/workflows/puredarwin-2026-boot.yml"
       - "docs/puredarwin-2026-migration.md"
       - "docs/puredarwin-2026-bcm2837.md"
@@ -134,6 +138,67 @@ jobs:
           print(f"validated {hunks} unified-diff hunks")
           PY
 
+      - name: Validate BCM2837 xnu-loader patch
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          path = pathlib.Path("patches/puredarwin-bcm2837-xnu-loader.patch")
+          patch = path.read_text()
+          for fragment in (
+              "src/devtree.c",
+              "src/devtree-fdt.c",
+              "XNU_LOADER_PLATFORM_BCM2837",
+              "dt_import_fdt",
+              "BCM2837_IRQ_KIND_ARMCTRL",
+              "BCM2837_IRQ_KIND_LOCAL",
+              "local-intc",
+              "bt-uart",
+              "vmm-present",
+          ):
+              if fragment not in patch:
+                  raise SystemExit(f"xnu-loader patch missing BCM2837 integration: {fragment}")
+          lines = patch.splitlines()
+          header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+          i = 0
+          hunks = 0
+          while i < len(lines):
+              if not lines[i].startswith("@@ "):
+                  i += 1
+                  continue
+              match = header.match(lines[i])
+              if not match:
+                  raise SystemExit(f"invalid xnu-loader hunk header at line {i + 1}")
+              old_expected = int(match.group(2) or 1)
+              new_expected = int(match.group(4) or 1)
+              old_seen = new_seen = context = 0
+              i += 1
+              while i < len(lines) and not lines[i].startswith(("@@ ", "diff --git ")):
+                  line = lines[i]
+                  if line.startswith(" "):
+                      old_seen += 1
+                      new_seen += 1
+                      context += 1
+                  elif line.startswith("-"):
+                      old_seen += 1
+                  elif line.startswith("+"):
+                      new_seen += 1
+                  elif not line.startswith("\\"):
+                      raise SystemExit(f"invalid xnu-loader diff line {i + 1}")
+                  i += 1
+              if (old_seen, new_seen) != (old_expected, new_expected):
+                  raise SystemExit(f"xnu-loader hunk count mismatch near line {i}")
+              if not context:
+                  raise SystemExit(f"zero-context xnu-loader hunk near line {i}")
+              hunks += 1
+          if hunks < 5:
+              raise SystemExit(f"expected multiple xnu-loader integration hunks, found {hunks}")
+          print(f"validated {hunks} xnu-loader hunks")
+          PY
+
+grep -Fq 'XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"' tools/build_puredarwin2026_rpi3_boot.sh
+grep -Fq -- '--override-input xnu-loader' tools/build_puredarwin2026_rpi3_boot.sh
       - name: Verify Raspberry Pi firmware FDT handoff
         run: |
           python3 - <<'PY'

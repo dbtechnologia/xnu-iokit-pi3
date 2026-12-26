@@ -11,10 +11,14 @@ PD_REF="${PD_REF:-gpt/raspberrypi-bcm2837}"
 PD_COMMIT="${PD_COMMIT:-f9381a5a1258be237b2136ab8c2f010ec8d79b4d}"
 UBOOT_REPO_URL="${UBOOT_REPO_URL:-https://github.com/anurodhp/u-boot.git}"
 UBOOT_COMMIT="${UBOOT_COMMIT:-e275b176b5681c6f9df65bc70d7919c7e89876e5}"
+XNU_LOADER_REPO_URL="${XNU_LOADER_REPO_URL:-https://github.com/PureDarwin/xnu-loader.git}"
+XNU_LOADER_REF="${XNU_LOADER_REF:-xnu-12377}"
+XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"
 FIRMWARE_COMMIT="${FIRMWARE_COMMIT:-9e4cd2592a1012a79b70e1abe6ed71953c4a0c37}"
 UBOOT_DTB="${UBOOT_DTB:-bcm2837-rpi-3-b-plus}"
 PD_SRC="${PD_SRC:-$ROOT/third_party/PureDarwinXmas2026}"
 UBOOT_SRC="${UBOOT_SRC:-$ROOT/third_party/u-boot}"
+XNU_LOADER_SRC="${XNU_LOADER_SRC:-$ROOT/third_party/xnu-loader}"
 OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
 FIRMWARE_DIR="${FIRMWARE_DIR:-$ROOT/build/raspberrypi-firmware}"
 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
@@ -31,7 +35,7 @@ done
     exit 1
 }
 
-mkdir -p "$(dirname "$PD_SRC")" "$(dirname "$UBOOT_SRC")" "$OUT_DIR" "$FIRMWARE_DIR"
+mkdir -p "$(dirname "$PD_SRC")" "$(dirname "$UBOOT_SRC")" "$(dirname "$XNU_LOADER_SRC")" "$OUT_DIR" "$FIRMWARE_DIR"
 rm -f "$OUT_DIR/puredarwin-rpi3.img" "$OUT_DIR/puredarwin-rpi3.img.xz" \
     "$OUT_DIR/u-boot.bin" "$OUT_DIR/config.txt" "$OUT_DIR/README.txt" \
     "$OUT_DIR/RELEASE_NOTES.md" "$OUT_DIR/SHA256SUMS" \
@@ -76,23 +80,44 @@ grep -Fq 'release = "2026.12.1";' "$PD_SRC/nix/version.nix" || {
     exit 1
 }
 
-# The pinned upstream tree advertises BCM2837 as a machine target, but its
-# ARM64 board_config.h has no BCM2837 branch. Apply the narrowly scoped
-# Cortex-A53 board definition maintained with this integration.
+# Pin the loader to the exact revision recorded in PureDarwin's flake.lock.
+# Its BCM2837 target previously emitted only an empty synthetic /arm-io node,
+# skipped the firmware FDT, and marked this physical board as a VM.
+clone_or_verify "$XNU_LOADER_REPO_URL" "$XNU_LOADER_REF" "$XNU_LOADER_COMMIT" "$XNU_LOADER_SRC"
+grep -Fq '"rev": "19a56ca33705887a1eadf74b2a63bbb2d5c83d4e"' "$PD_SRC/flake.lock" || {
+    echo "error: xnu-loader pin differs from PureDarwin's locked input" >&2
+    exit 1
+}
+
 XNU_BOARD_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-board.patch"
+XNU_LOADER_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-loader.patch"
 [ -s "$XNU_BOARD_PATCH" ] || {
     echo "error: missing BCM2837 XNU board patch: $XNU_BOARD_PATCH" >&2
     exit 1
 }
+[ -s "$XNU_LOADER_PATCH" ] || {
+    echo "error: missing BCM2837 xnu-loader patch: $XNU_LOADER_PATCH" >&2
+    exit 1
+}
+
+XNU_BOARD_PATCH_APPLIED=0
+XNU_LOADER_PATCH_APPLIED=0
+cleanup_temporary_patches() {
+    if [ "$XNU_LOADER_PATCH_APPLIED" -eq 1 ]; then
+        git -C "$XNU_LOADER_SRC" apply --reverse "$XNU_LOADER_PATCH" >/dev/null 2>&1 || true
+    fi
+    if [ "$XNU_BOARD_PATCH_APPLIED" -eq 1 ]; then
+        git -C "$PD_SRC" apply --reverse "$XNU_BOARD_PATCH" >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup_temporary_patches EXIT
+
 git -C "$PD_SRC" apply --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply "$XNU_BOARD_PATCH"
-
-# Restore the pinned source checkout even if any subsequent assertion/build
-# fails. The patch is temporary and remains maintained in this repository.
-cleanup_xnu_board_patch() {
-    git -C "$PD_SRC" apply --reverse "$XNU_BOARD_PATCH" >/dev/null 2>&1 || true
-}
-trap cleanup_xnu_board_patch EXIT
+XNU_BOARD_PATCH_APPLIED=1
+git -C "$XNU_LOADER_SRC" apply --check "$XNU_LOADER_PATCH"
+git -C "$XNU_LOADER_SRC" apply "$XNU_LOADER_PATCH"
+XNU_LOADER_PATCH_APPLIED=1
 
 # Verify the board, compiler, and kernel-config profiles agree on BCM2837.
 BCM_BOARD_CONFIG="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h"
@@ -164,7 +189,7 @@ echo "+ building the PureDarwin BCM2837 bootstrap disk image with Nix"
 NIX_BUILD_LOG="$OUT_DIR/nix-build.log"
 NIX_FAILURE_LOG="$OUT_DIR/nix-build-failure.log"
 rm -f "$NIX_BUILD_LOG" "$NIX_FAILURE_LOG"
-if ! nix build -L --no-link --print-out-paths "$PD_SRC#packages.$SYSTEM.image-arm64-bcm2837" >"$NIX_BUILD_LOG" 2>&1; then
+if ! nix build -L --no-link --print-out-paths --override-input xnu-loader "path:$XNU_LOADER_SRC" "$PD_SRC#packages.$SYSTEM.image-arm64-bcm2837" >"$NIX_BUILD_LOG" 2>&1; then
     cat "$NIX_BUILD_LOG"
     FAILED_DERIVATION="$(awk -F"'" '/Cannot build/ {print $2; exit}' "$NIX_BUILD_LOG")"
     if [ -n "$FAILED_DERIVATION" ]; then

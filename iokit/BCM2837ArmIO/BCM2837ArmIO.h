@@ -1,8 +1,8 @@
 /*
- * Minimal driver for the "arm-io" device-tree node - the SoC peripheral
- * bus container that "gpio"/"aux"/"intc"/"sdhci"/"mbox" all live under
- * (devicetrees/rpi3.dts), matching real Apple ARM SoC device trees' own
- * "arm-io" convention.
+ * Minimal bus-publisher for the "arm-io" node in the project's Apple-style
+ * tree and the "soc" node imported from the Raspberry Pi firmware FDT.
+ * Both containers hold BCM2837 peripheral nodes; this service publishes
+ * their children as IOPlatformDevice nubs.
  *
  * Root-cause context: IODTPlatformExpert::processTopLevel() only ever
  * walks the DT root's own immediate children (plus "cpus"' immediate
@@ -34,7 +34,7 @@ class BCM2837ArmIO : public IOService
 	OSDeclareDefaultStructors(BCM2837ArmIO);
 
 public:
-	// Defensive re-check that provider is actually named "arm-io",
+	// Defensive re-check that provider is actually named "arm-io" or "soc",
 	// mirroring IODTPlatformExpert::probe()'s own compareNames()
 	// re-validation (iokit/Kernel/IOPlatformExpert.cpp) - empirically
 	// necessary: IOService::matchInternal()'s generic IONameMatch

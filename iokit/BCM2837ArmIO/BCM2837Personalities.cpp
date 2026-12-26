@@ -513,14 +513,11 @@ BCM2837RegisterBuiltinPersonalities(void)
 		return;
 	}
 
-	// Root's own synthesized DT "name" property is "/" (empirically
-	// confirmed via IOService::startMatching's own diagnostic log during
-	// development - the root DT node in devicetrees/rpi3.dts has no
-	// explicit compatible/model/name property, so the ADT compiler's
-	// automatic name-from-node-label synthesis, DT__AddChild() in
-	// third_party/dtc-AppleDeviceTree/AppleDeviceTree.c, gives it "/").
+	// The loader-created root is named "device-tree"; the Apple ADT root is
+	// named "/". Match the unique IOPlatformExpertDevice by class rather than
+	// tying platform startup to either tree's root naming convention.
 	// Score 1000 to beat IOPanicPlatform's IOProbeScore=0 outright.
-	OSDictionary *root = makePersonality("IOPlatformExpertDevice", "BCM2837PlatformExpert", "/", 1000);
+	OSDictionary *root = makePersonality("IOPlatformExpertDevice", "BCM2837PlatformExpert", NULL, 1000);
 	// "local-intc" - top of the interrupt tree, root-level sibling of
 	// "arm-io" (see devicetrees/rpi3.dts header comment on that node for
 	// why it isn't nested under arm-io). "intc"'s own upstream interrupt
@@ -530,6 +527,9 @@ BCM2837RegisterBuiltinPersonalities(void)
 	// live under (devicetrees/rpi3.dts) - see BCM2837ArmIO.h for why a
 	// driver for it is needed at all before its children can be published.
 	OSDictionary *armio = makePersonality("IOPlatformDevice", "BCM2837ArmIO", "arm-io", -1);
+	// U-Boot's BCM2837 FDT calls the peripheral bus "soc"; the loader
+	// imports it alongside the static /arm-io base node.
+	OSDictionary *soc = makePersonality("IOPlatformDevice", "BCM2837ArmIO", "soc", -1);
 	OSDictionary *intc = makePersonality("IOPlatformDevice", "BCM2837InterruptController", "intc", -1);
 	OSDictionary *sdhci = makePersonality("IOPlatformDevice", "BCM2837SDHCI", "sdhci", -1);
 	// "sdhost" - the second SD controller. BCM2837SDHost::probe() declines
@@ -717,6 +717,10 @@ BCM2837RegisterBuiltinPersonalities(void)
 	if (armio != NULL) {
 		personalities->setObject(armio);
 		armio->release();
+	}
+	if (soc != NULL) {
+		personalities->setObject(soc);
+		soc->release();
 	}
 	if (intc != NULL) {
 		personalities->setObject(intc);

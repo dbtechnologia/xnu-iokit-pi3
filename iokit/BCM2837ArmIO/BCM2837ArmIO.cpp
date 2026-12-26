@@ -18,7 +18,7 @@ BCM2837ArmIO::probe(IOService *provider, SInt32 *score)
 		return NULL;
 	}
 	const char *name = provider->getName();
-	if (name == NULL || strcmp(name, "arm-io") != 0) {
+	if (name == NULL || (strcmp(name, "arm-io") != 0 && strcmp(name, "soc") != 0)) {
 		return NULL;
 	}
 	return result;
