@@ -10,7 +10,7 @@ Ordem de execução:
 4. **Armazenamento:** SDHCI/SD host, filesystem e montagem da raiz.
 5. **Periféricos comuns:** USB/DWC2, hubs, Ethernet e áudio.
 6. **Periféricos opcionais/por placa:** CYW43438 no Pi 3B; CYW43455 e BCM4345C0 no Pi 3B+; ausência de rádio no Pi 2 v1.2; LAN9514 versus LAN7515/LAN7800; PWM/GPIO.
-7. **Userland:** ABI Darwin 25, dyld, libSystem, launchd e serviços necessários.
+7. **Userland e frameworks:** ABI Darwin 25, dyld, libSystem, launchd e serviços necessários; validar Foundation, Objective-C runtime e AppKit oficiais quando a interface gráfica for habilitada.
 8. **Aceitação:** build limpo e boot físico individual em cada um dos três modelos.
 
 Cada etapa deve fechar as correlações entre fonte, header, configuração, build manifest, símbolos, FDT, provider IOKit e consumidor antes de avançar. Não repetir builds integrais para falhas estáticas já conhecidas.
