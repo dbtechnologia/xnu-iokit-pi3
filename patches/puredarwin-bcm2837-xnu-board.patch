@@ -876,7 +876,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  #include <arm/cpu_topology.h>
  #include <pexpert/pexpert.h>
  
-+bool pd_platform_is_bcm283x(void);
++bool pd_platform_is_bcm2837(void);
 +extern "C" kern_return_t processor_start(processor_t processor);
 +
  #define PD_LOG(...) do { if (ml_get_interrupts_enabled()) { IOLog(__VA_ARGS__); } } while (0)
@@ -908,7 +908,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		return;
  	}
  
-+	if (pd_platform_is_bcm283x()) {
++	if (pd_platform_is_bcm2837()) {
 +		/* BCM2837 uses QA7 local interrupts, not an ARM GIC. */
 +		pd_enable_cpu_interrupt(cpuIC, this, pdCpuNumber);
 +		setCPUState(kIOCPUStateRunning);
@@ -926,7 +926,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		return KERN_FAILURE;
  	}
  	// at EL2 on an Apple SoC there is no EL3 monitor: start cores the way iBoot leaves them to be
-+	bool bcm283x = pd_platform_is_bcm283x();
++	bool bcm283x = pd_platform_is_bcm2837();
  	bool apple_direct = pd_is_apple_soc() && (__builtin_arm_rsr64("CurrentEL") >> 2) == 2;
 -	if (!apple_direct && !pd_psci_available()) {
 +	if (!bcm283x && !apple_direct && !pd_psci_available()) {
@@ -983,7 +983,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  
  	if (t != NULL) {
 -		PDArmGIC_send_ipi(t->pdPhysId);
-+		if (pd_platform_is_bcm283x()) {
++		if (pd_platform_is_bcm2837()) {
 +			(void)BCM2837LocalIntc::sendIPI(t->pdPhysId);
 +		} else {
 +			PDArmGIC_send_ipi(t->pdPhysId);
@@ -1000,7 +1000,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	// Map this CPU's redistributor frame here, on the boot CPU:
  	// the secondary reaches initCPU() with interrupts masked, where mapping is not safe
 -	if (PDArmGIC_present() && !PDArmGIC_map_cpu(cpu, phys_id)) {
-+	if (!pd_platform_is_bcm283x() && PDArmGIC_present() && !PDArmGIC_map_cpu(cpu, phys_id)) {
++	if (!pd_platform_is_bcm2837() && PDArmGIC_present() && !PDArmGIC_map_cpu(cpu, phys_id)) {
  		PD_LOG("PD-CPU: no redistributor frame for cpu %u\n", cpu);
  		return false;
  	}
@@ -1008,14 +1008,14 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		PD_LOG("PD-CPU: ml_processor_register failed for cpu %u\n", cpu);
  		return false;
  	}
-+	if (pd_platform_is_bcm283x()) {
++	if (pd_platform_is_bcm2837()) {
 +		BCM2837LocalIntc::setIPIHandler(ipi);
 +	}
  	if (boot) {
  		return startCommon();
  	}
  
-+	if (pd_platform_is_bcm283x()) {
++	if (pd_platform_is_bcm2837()) {
 +		setCPUState(kIOCPUStateStopped);
 +		registerService();
 +		kern_return_t kr = processor_start(proc);
@@ -1059,40 +1059,6 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src
  
  public:
  	virtual IOService *probe(IOService *provider, SInt32 *score) APPLE_KEXT_OVERRIDE;
-diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
---- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
-+++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
-@@ -56,7 +56,7 @@
- 	void publishBusNubs(IORegistryEntry *bus);
- };
- 
--static bool pd_platform_is_bcm283x(void);
-+bool pd_platform_is_bcm283x(void);
- 
- #if defined(__arm64__)
- // without a handler reboot(2) returned to a torn-down userland and the board sat there,
-@@ -599,7 +599,7 @@
-  * Do not classify every "raspberrypi,*" board as BCM283x: BCM2711 (Pi 4)
-  * is a different platform and routes interrupts through a GIC-400.
-  */
--static bool
-+bool
- pd_platform_is_bcm283x(void)
- {
- 	IORegistryEntry *root = IORegistryEntry::fromPath("/", gIODTPlane);
-@@ -690,10 +690,8 @@
- 	/* The CPU interrupt controller exists by now, so the ARMCTRL controller
- 	 * can attach to it and start dispatching. */
- 	if (pd_platform_is_bcm283x()) {
--		if (!PDBcm2835IC_init()) {
--			IOLog("PDArmPlatformExpert: BCM2835 interrupt controller unavailable; "
--			    "device interrupts will not be delivered\n");
--		}
-+		/* QA7 local-intc and ARMCTRL are matched from the BCM2837 device tree. */
-+		IOLog("PDArmPlatformExpert: BCM283x QA7/ARMCTRL controllers deferred to device-tree nubs\n");
- 		return;
- 	}
- 	PDArmGICController_init();
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
@@ -1169,3 +1135,74 @@ diff --git a/src/Kernel/xnu/osfmk/arm64/start.s b/src/Kernel/xnu/osfmk/arm64/sta
  start_cpu:
 +	PD_BCM2837_ENABLE_TIMER_FIQ
  #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR) || defined(KERNEL_INTEGRITY_PV_CTRR)
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
+@@ -57,6 +57,7 @@
+ };
+ 
+ static bool pd_platform_is_bcm283x(void);
++bool pd_platform_is_bcm2837(void);
+ 
+ #if defined(__arm64__)
+ // without a handler reboot(2) returned to a torn-down userland and the board sat there,
+@@ -658,7 +659,47 @@
+ 	return isBcm;
+ }
+ 
++/* Raspberry Pi 3 / BCM2837 has QA7 local mailboxes and ARMCTRL, not a GIC. */
+ bool
++pd_platform_is_bcm2837(void)
++{
++	IORegistryEntry *root = IORegistryEntry::fromPath("/", gIODTPlane);
++	bool isBcm2837 = false;
++
++	if (root == NULL) return false;
++	OSData *compat = OSDynamicCast(OSData, root->getProperty("compatible"));
++	if (compat != NULL) {
++		static const char *const socs[] = {
++			"brcm,bcm2837", "brcm,bcm2710", "bcm2837", "bcm2710"
++		};
++		static const char *const boards[] = {
++			"raspberrypi,3-model-b",
++			"raspberrypi,3-model-b-plus",
++			"raspberrypi,3-model-a-plus"
++		};
++		for (unsigned int i = 0; i < sizeof(socs) / sizeof(socs[0]); i++) {
++			if (pd_compat_has(compat, socs[i])) {
++				isBcm2837 = true;
++				break;
++			}
++		}
++		for (unsigned int i = 0; !isBcm2837 && i < sizeof(boards) / sizeof(boards[0]); i++) {
++			isBcm2837 = pd_compat_has(compat, boards[i]);
++		}
++	}
++	if (!isBcm2837) {
++		OSData *model = OSDynamicCast(OSData, root->getProperty("model"));
++		if (model != NULL) {
++			const char *name = (const char *)model->getBytesNoCopy();
++			isBcm2837 = (model->getLength() == sizeof("BCM2837") &&
++			    memcmp(name, "BCM2837", sizeof("BCM2837")) == 0);
++		}
++	}
++	root->release();
++	return isBcm2837;
++}
++
++bool
+ PDArmPlatformExpert::initPlatformInterrupts(void)
+ {
+ 	/* BCM2835 has the legacy ARMCTRL controller; the QEMU GIC mapping is
+@@ -689,6 +730,11 @@
+ {
+ 	/* The CPU interrupt controller exists by now, so the ARMCTRL controller
+ 	 * can attach to it and start dispatching. */
++	if (pd_platform_is_bcm2837()) {
++		/* QA7 local-intc and ARMCTRL are matched from the BCM2837 device tree. */
++		IOLog("PDArmPlatformExpert: BCM2837 QA7/ARMCTRL controllers deferred to device-tree nubs\n");
++		return;
++	}
+ 	if (pd_platform_is_bcm283x()) {
+ 		if (!PDBcm2835IC_init()) {
+ 			IOLog("PDArmPlatformExpert: BCM2835 interrupt controller unavailable; "
