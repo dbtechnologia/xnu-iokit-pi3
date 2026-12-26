@@ -9,8 +9,9 @@ cd "$ROOT"
 PD_REPO_URL="${PD_REPO_URL:-https://github.com/dbtechnologia/PureDarwinXmas2026.git}"
 PD_REF="${PD_REF:-gpt/raspberrypi-bcm2837}"
 PD_COMMIT="${PD_COMMIT:-f9381a5a1258be237b2136ab8c2f010ec8d79b4d}"
-UBOOT_REPO_URL="${UBOOT_REPO_URL:-https://github.com/anurodhp/u-boot.git}"
-UBOOT_COMMIT="${UBOOT_COMMIT:-e275b176b5681c6f9df65bc70d7919c7e89876e5}"
+UBOOT_REPO_URL="${UBOOT_REPO_URL:-https://github.com/u-boot/u-boot.git}"
+UBOOT_REF="${UBOOT_REF:-v2026.10}"
+UBOOT_COMMIT="${UBOOT_COMMIT:-5508406582f6f7120dce0c4b3059819a41788db2}"
 XNU_LOADER_REPO_URL="${XNU_LOADER_REPO_URL:-https://github.com/PureDarwin/xnu-loader.git}"
 XNU_LOADER_REF="${XNU_LOADER_REF:-xnu-12377}"
 XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"
@@ -338,7 +339,7 @@ PYMASTER
 grep -Fq '#elif defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
 
 echo "+ checking out pinned U-Boot source"
-clone_or_verify "$UBOOT_REPO_URL" master "$UBOOT_COMMIT" "$UBOOT_SRC"
+clone_or_verify "$UBOOT_REPO_URL" "$UBOOT_REF" "$UBOOT_COMMIT" "$UBOOT_SRC"
 [ -f "$UBOOT_SRC/configs/rpi_arm64_defconfig" ] || {
     echo "error: U-Boot is missing rpi_arm64_defconfig" >&2
     exit 1

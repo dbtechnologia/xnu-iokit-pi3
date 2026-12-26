@@ -80,6 +80,16 @@ jobs:
           ):
               if fragment not in build_script:
                   raise SystemExit(f"build script must stage and clean Nix-visible BCM2837 source: {fragment}")
+          for fragment in (
+              "https://github.com/u-boot/u-boot.git",
+              'UBOOT_REF="${UBOOT_REF:-v2026.10}"',
+              "5508406582f6f7120dce0c4b3059819a41788db2",
+              'clone_or_verify "$UBOOT_REPO_URL" "$UBOOT_REF" "$UBOOT_COMMIT" "$UBOOT_SRC"',
+          ):
+              if fragment not in build_script:
+                  raise SystemExit(f"build must use the pinned upstream Raspberry Pi U-Boot source: {fragment}")
+          if "anurodhp/u-boot" in build_script or "bootxnu.c" in build_script:
+              raise SystemExit("obsolete XNU bootxnu U-Boot fork must not be used by the EFI boot path")
           required_fragments = (
               "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
               "src/Kernel/xnu/config/MASTER.arm64",

@@ -18,7 +18,7 @@ Pi 2 Model B v1.0/v1.1 é BCM2836/ARMv7 de 32 bits e não integra este alvo ARM6
 - Kernel: XNU 12377.121.6, configuração BCM2837 ARM64.
 - Imagem Nix de origem: `image-arm64-bcm2837`.
 - Firmware: firmware oficial Raspberry Pi, fixado por commit.
-- Bootloader: U-Boot ARM64; o perfil atual é o da Pi 3B+.
+- Bootloader: U-Boot upstream v2026.10 ARM64; perfil atual usa a árvore Pi 3B+ como fallback interno, mas o boot exige e passa o FDT real do firmware.
 - EFI: xnu-loader ARM64, com FDT de firmware preservado.
 - Saída: `build/puredarwin-2026-rpi3-boot/`.
 
