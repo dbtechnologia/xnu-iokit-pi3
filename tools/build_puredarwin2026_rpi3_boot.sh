@@ -233,7 +233,7 @@ for required in ("PDArmPlatformExpert", "IOStorageFamily", "ext4.kext",
         raise SystemExit(f"required Darwin/Pi KEXT missing from image set: {required}")
 if "kernel = kernelArm64Bcm2837Build;" not in arm64:
     raise SystemExit("Pi base system does not carry the BCM2837 RELEASE kernel")
-export_start = arm64.rfind("\\nin\\n{")
+export_start = arm64.rfind("in" + chr(10) + "{")
 if export_start < 0 or "splitBaseSystemArm64Bcm2837Minimal" not in arm64[export_start:]:
     raise SystemExit("BCM2837 base system is defined but not exported by nix/arm64.nix")
 if "baseSystem = splitBaseSystemArm64Bcm2837Minimal;" not in image:
