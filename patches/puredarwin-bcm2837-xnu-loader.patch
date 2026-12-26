@@ -284,7 +284,6 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
        specs[nspec++] = be32(v + 4 * (at + 1 + c));
      at += 1 + cells;
    }
-
 @@ -428,6 +520,9 @@
        lv->size_cells = 1;
        UINT32 phandle = 0, icells = 0;
