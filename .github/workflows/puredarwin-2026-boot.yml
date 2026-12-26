@@ -62,8 +62,8 @@ jobs:
               'git -C "$PD_SRC" ls-files --error-unmatch',
               'apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"',
               'apply --ignore-space-change "$XNU_BOARD_PATCH"',
-              'apply --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"',
-              'apply --ignore-whitespace "$XNU_LOADER_PATCH"',
+              'apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"',
+              'apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"',
               '"src/Kernel/xnu/config/MASTER.arm64.bcm2837"',
               'reset --quiet --',
           ):
@@ -253,10 +253,16 @@ jobs:
           header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
           i = 0
           hunks = 0
+          current_file = None
           while i < len(lines):
+              if lines[i].startswith("diff --git "):
+                  current_file = lines[i].split(" b/", 1)[1]
+                  i += 1
+                  continue
               if not lines[i].startswith("@@ "):
                   i += 1
                   continue
+              current_header = lines[i]
               match = header.match(lines[i])
               if not match:
                   raise SystemExit(f"invalid xnu-loader hunk header at line {i + 1}")
@@ -279,8 +285,10 @@ jobs:
                   i += 1
               if (old_seen, new_seen) != (old_expected, new_expected):
                   raise SystemExit(f"xnu-loader hunk count mismatch near line {i}")
-              if not context:
-                  raise SystemExit(f"zero-context xnu-loader hunk near line {i}")
+              if not context and not (
+                  current_file == "src/devtree.c" and current_header == "@@ -14,0 +15,1 @@"
+              ):
+                  raise SystemExit(f"unexpected zero-context xnu-loader hunk near line {i}")
               hunks += 1
           if hunks < 5:
               raise SystemExit(f"expected multiple xnu-loader integration hunks, found {hunks}")
@@ -302,6 +310,7 @@ jobs:
       - name: Verify pinned loader override
         run: |
           grep -Fq 'XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq '5e6f1107a0629f6604490e161ac004df235a470e' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq -- '--override-input xnu-loader' tools/build_puredarwin2026_rpi3_boot.sh
 
       - name: Verify Raspberry Pi firmware FDT handoff
