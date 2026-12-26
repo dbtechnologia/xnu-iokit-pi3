@@ -713,7 +713,7 @@ EOF
 cat > "$OUT_DIR/RELEASE_NOTES.md" <<EOF
 ## PureDarwin 2026.12.1 — Raspberry Pi BCM2837 boot-chain image (experimental)
 
-This artifact packages the pinned PureDarwin `image-arm64-bcm2837`
+This artifact packages the pinned PureDarwin \`image-arm64-bcm2837\`
 Nix output with Raspberry Pi firmware and ARM64 U-Boot. U-Boot uses the shared BCM2837 Pi 3B control-DTB profile and passes the firmware-provided FDT for the actual board. Pi 2 v1.2, Pi 3B and Pi 3B+ each still require physical boot validation.
 
 ### Scope and limitations

@@ -385,6 +385,17 @@ jobs:
         run: |
           bash -n tools/build_puredarwin2026_rpi3_boot.sh
           python3 -m py_compile tools/apply_puredarwin_cpuic_patch.py
+          python3 - <<'PY'
+          import pathlib
+          import re
+          script = pathlib.Path("tools/build_puredarwin2026_rpi3_boot.sh").read_text()
+          blocks = re.findall(r"cat > .*?<<EOF\\n(.*?)\\nEOF", script, re.S)
+          if not blocks:
+              raise SystemExit("generated README/release-note heredocs were not found")
+          if any(re.search(r"(?<!\\\\)`", block) for block in blocks):
+              raise SystemExit("unescaped backtick in an expanding heredoc would execute as a shell command")
+          print("validated literal Markdown in generated release metadata")
+          PY
           test -x tools/build_puredarwin2026_rpi3_boot.sh
           test ! -e iokit/BCM2837CPU
           grep -Fq 'OUT_DIR="$(cd "$OUT_DIR" && pwd)"' tools/build_puredarwin2026_rpi3_boot.sh
