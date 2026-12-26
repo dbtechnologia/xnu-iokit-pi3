@@ -553,3 +553,88 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src
  
  public:
  	virtual IOService *probe(IOService *provider, SInt32 *score) APPLE_KEXT_OVERRIDE;
+
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
+@@ -56,7 +56,7 @@
+ 	void publishBusNubs(IORegistryEntry *bus);
+ };
+ 
+-static bool pd_platform_is_bcm283x(void);
++bool pd_platform_is_bcm283x(void);
+ 
+ #if defined(__arm64__)
+ // without a handler reboot(2) returned to a torn-down userland and the board sat there,
+@@ -599,7 +599,7 @@
+  * Do not classify every "raspberrypi,*" board as BCM283x: BCM2711 (Pi 4)
+  * is a different platform and routes interrupts through a GIC-400.
+  */
+-static bool
++bool
+ pd_platform_is_bcm283x(void)
+ {
+ 	IORegistryEntry *root = IORegistryEntry::fromPath("/", gIODTPlane);
+@@ -690,10 +690,8 @@
+ 	/* The CPU interrupt controller exists by now, so the ARMCTRL controller
+ 	 * can attach to it and start dispatching. */
+ 	if (pd_platform_is_bcm283x()) {
+-		if (!PDBcm2835IC_init()) {
+-			IOLog("PDArmPlatformExpert: BCM2835 interrupt controller unavailable; "
+-			    "device interrupts will not be delivered\n");
+-		}
++		/* QA7 local-intc and ARMCTRL are matched from the BCM2837 device tree. */
++		IOLog("PDArmPlatformExpert: BCM283x QA7/ARMCTRL controllers deferred to device-tree nubs\n");
+ 		return;
+ 	}
+ 	PDArmGICController_init();
+
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
+@@ -8,6 +8,8 @@
+     PDArmGICController.cpp
+     PDAppleAIC.cpp
+     PDBcm2835IC.cpp
++    BCM2837LocalIntc.cpp
++    BCM2837InterruptController.cpp
+     PDSun50iUSB.cpp
+     PDSun50iWatchdog.cpp
+     PDTegraWatchdog.cpp
+
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
+@@ -111,6 +111,32 @@
+ 			<key>IOProviderClass</key>
+ 			<string>IOPlatformExpertDevice</string>
+ 		</dict>
++		<key>PureDarwin BCM2837 QA7 local interrupt controller</key>
++		<dict>
++			<key>CFBundleIdentifier</key>
++			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
++			<key>IOClass</key>
++			<string>BCM2837LocalIntc</string>
++			<key>IONameMatch</key>
++			<string>local-intc</string>
++			<key>IOProbeScore</key>
++			<string>10000</string>
++			<key>IOProviderClass</key>
++			<string>IOPlatformDevice</string>
++		</dict>
++		<key>PureDarwin BCM2837 ARMCTRL peripheral interrupt controller</key>
++		<dict>
++			<key>CFBundleIdentifier</key>
++			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
++			<key>IOClass</key>
++			<string>BCM2837InterruptController</string>
++			<key>IONameMatch</key>
++			<string>intc</string>
++			<key>IOProbeScore</key>
++			<string>10000</string>
++			<key>IOProviderClass</key>
++			<string>IOPlatformDevice</string>
++		</dict>
+ 	</dict>
+ 	<key>OSBundleLibraries</key>
+ 	<dict>
