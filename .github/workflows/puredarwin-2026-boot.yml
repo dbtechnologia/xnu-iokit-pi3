@@ -71,6 +71,12 @@ jobs:
               "MACHINE_FLAGS_ARM64_BCM2837",
               "-mcpu=cortex-a53",
               "#elif defined (BCM2837)",
+              "ARM_EXTRAS_BASE = [ bcm2837_arm ]",
+              "BCM2837_ARM",
+              "optional bcm2837_arm",
+              "osfmk/arm64/machine_routines_bcm2837.c",
+              "osfmk/arm/pmap/pmap.c",
+              "APPLY_TUNABLES midr, tmp1, tmp2",
           )
           for fragment in required_fragments:
               if fragment not in patch_text:
@@ -89,6 +95,27 @@ jobs:
           ):
               if required not in bcm_master_diff:
                   raise SystemExit(f"BCM2837 master is missing current ARM64 configuration: {required}")
+          if "ARM_EXTRAS_BASE = [ bcm2837_arm ]" not in bcm_master_diff:
+              raise SystemExit("BCM2837 must use its dedicated ARM source group, not Apple's nos_arm_* groups")
+          if "nos_arm_asm nos_arm_pmap" in bcm_master_diff:
+              raise SystemExit("BCM2837 must not select Apple-private nos_arm_* source groups")
+          arm_files_diff = patch_text.split(
+              "diff --git a/src/Kernel/xnu/osfmk/conf/files.arm64", 1
+          )[1].split("diff --git ", 1)[0]
+          for source in (
+              "osfmk/arm/pmap/pmap.c",
+              "osfmk/arm/pmap/pmap_cs.c",
+              "osfmk/arm/pmap/pmap_data.c",
+              "osfmk/arm/pmap/pmap_iommu.c",
+              "osfmk/arm/pmap/pmap_misc.c",
+              "osfmk/arm/pmap/pmap_ppl_interface.c",
+              "osfmk/arm64/locore.s",
+              "osfmk/arm64/cswitch.s",
+              "osfmk/arm64/caches_asm.s",
+              "osfmk/arm64/machine_routines_bcm2837.c",
+          ):
+              if source not in arm_files_diff or "optional bcm2837_arm" not in arm_files_diff:
+                  raise SystemExit(f"BCM2837 ARM64 source manifest is missing {source}")
           board_config_diff = patch_text.split(
               "diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h", 1
           )[1].split("diff --git ", 1)[0]
