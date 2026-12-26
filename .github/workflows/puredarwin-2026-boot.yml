@@ -81,9 +81,9 @@ jobs:
               "bcm2837_miniuart_setup",
               "pd_bcm2837_spin_table",
               "pd_platform_is_bcm2837",
+              "#undef USE_APPLEARMSMP",
               "ID_AA64MMFR1_EL1",
               "vhe_supported",
-              "processor_start(proc)",
               "BCM2837LocalIntc::setIPIHandler",
               "BCM2837LocalIntc::sendIPI",
               "BCM2837LocalIntc.cpp",
@@ -97,6 +97,8 @@ jobs:
           for fragment in required_fragments:
               if fragment not in patch_text:
                   raise SystemExit(f"BCM2837 patch is missing required platform correlation: {fragment}")
+          if "processor_start(proc)" in patch_text or "pdSecondaryArrived" in patch_text:
+              raise SystemExit("BCM2837 must use XNU 12377 processor_boot, not obsolete processor_start-from-kext")
           if "diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp" in patch_text:
               raise SystemExit("Do not disable the legacy System Timer FIQ for BCM2835/6; BCM2837 uses its own QA7/ARMCTRL path")
           local_armctrl = pathlib.Path("iokit/BCM2837InterruptController/BCM2837InterruptController.cpp").read_text()
