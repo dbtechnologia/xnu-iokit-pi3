@@ -1,5 +1,5 @@
 # Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: NOASSERTION
-name: PureDarwin 2026 Raspberry Pi 3B+ image and release
+name: PureDarwin 2026 Raspberry Pi 3B+ bootstrap image
 
 on:
   push:
@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   static-contracts:
@@ -47,6 +47,11 @@ jobs:
           required_fragments = (
               "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
               "src/Kernel/xnu/config/MASTER.arm64",
+              "pexpert/arm64/BCM2837.h",
+              "__ARM_COHERENT_CACHE__",
+              "ARM_ARCH_TIMER",
+              "NO_MONITOR",
+              "NO_ECORE",
               "src/Kernel/xnu/config/MASTER",
               "SOC_CONFIG_bcm2837",
               "#if !SOC_CONFIG_bcm2837",
@@ -62,6 +67,21 @@ jobs:
           for fragment in required_fragments:
               if fragment not in patch_text:
                   raise SystemExit(f"BCM2837 patch is missing required platform correlation: {fragment}")
+          bcm_header = patch_text.split(
+              "diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h", 1
+          )[1]
+          for forbidden in (
+              "apple_arm64_common.h",
+              "APPLE_ARM64_ARCH_FAMILY",
+              "__ARM_COHERENT_IO__",
+              "__ARM_V8_CRYPTO_EXTENSIONS__",
+              "AIC.h",
+          ):
+              if forbidden in bcm_header:
+                  raise SystemExit(f"generic BCM2837 Cortex-A53 profile must not advertise {forbidden}")
+          for required in ("__ARM_COHERENT_CACHE__", "ARM_ARCH_TIMER", "__ARM_DEBUG__"):
+              if required not in bcm_header:
+                  raise SystemExit(f"generic BCM2837 Cortex-A53 profile is missing {required}")
           lines = patch_text.splitlines()
           header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
           i = 0
@@ -136,9 +156,9 @@ jobs:
           bash -n tools/build_puredarwin2026_rpi3_boot.sh
           test -x tools/build_puredarwin2026_rpi3_boot.sh
 
-  full-bcm2837-image-build:
+  bcm2837-bootstrap-build:
     needs: static-contracts
-    name: Build full PureDarwin 2026 Raspberry Pi 3B+ image
+    name: Build PureDarwin 2026 Raspberry Pi 3B+ bootstrap image
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -160,7 +180,7 @@ jobs:
             extra-substituters = https://hydra.lab004.dev
             extra-trusted-public-keys = hydra.lab004.dev-1:gPXVaEarmWgIFDuqmpf+9gXetBCC9jxzkZg+CZ8cC+M=
 
-      - name: Build full disk image and Raspberry Pi boot firmware
+      - name: Build bootstrap disk image and Raspberry Pi boot firmware
         env:
           CROSS_COMPILE: aarch64-linux-gnu-
           OUT_DIR: build/puredarwin-2026-rpi3-boot

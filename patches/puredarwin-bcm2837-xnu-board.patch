@@ -1,13 +1,12 @@
 diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 --- a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
 +++ b/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h
-@@ -303,6 +303,16 @@
+@@ -303,6 +303,15 @@
  #define CORE_NCTRS                     8 /* Placeholder; KPC is not enabled for this target */
  #endif  /* ARM64_BOARD_CONFIG_SUN50I */
  
 +#ifdef ARM64_BOARD_CONFIG_BCM2837
-+#include <pexpert/arm64/apple_arm64_common.h>
-+#define BCM2837                       1
++#include <pexpert/arm64/BCM2837.h>
 +#define NO_MONITOR                    1
 +#define NO_ECORE                      1
 +#define MAX_L2_CLINE                   6  /* Cortex-A53: 64-byte cache lines */
@@ -173,3 +172,32 @@ diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
 +#endif /* !SOC_CONFIG_bcm2837 */
  
  options     CONFIG_IOTRACE          # Physical IO tracing    # <config_iotrace>
+diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h b/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h
+new file mode 100644
+--- /dev/null
++++ b/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h
+@@ -0,0 +1,24 @@
++#ifndef _PEXPERT_ARM_BCM2837_H
++#define _PEXPERT_ARM_BCM2837_H
++
++/*
++ * Broadcom BCM2837/BCM2837B0: four coherent Cortex-A53 cores.
++ * This is a generic ARMv8-A platform, not an Apple SoC. In particular,
++ * do not advertise Apple AIC, Apple CPU registers, crypto extensions, or
++ * coherent peripheral I/O. DMA coherency is handled by the platform driver.
++ */
++#define BCM2837                       1
++#define NO_MONITOR                    1
++#define NO_ECORE                      1
++#define ARM_ARCH_TIMER
++#define __ARM_ARCH__                  8
++#define __ARM_VMSA__                  8
++#define __ARM_VFP__                   4
++#define __ARM_COHERENT_CACHE__        1
++#define __ARM_DEBUG__                 7
++
++#if !ARM_LARGE_MEMORY
++#define __ARM64_PMAP_SUBPAGE_L1__     1
++#endif
++
++#endif /* _PEXPERT_ARM_BCM2837_H */

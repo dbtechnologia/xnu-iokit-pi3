@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: NOASSERTION
-# Build a complete PureDarwin BCM2837 image, then install Pi firmware and U-Boot.
+# Build the PureDarwin BCM2837 bootstrap image, then install Pi firmware and U-Boot.
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -98,7 +98,16 @@ trap cleanup_xnu_board_patch EXIT
 BCM_BOARD_CONFIG="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h"
 BCM_MACHINE_FLAGS="$PD_SRC/src/Kernel/xnu/cmake/MakeInc.def.in"
 BCM_KERNEL_PROFILE="$PD_SRC/src/Kernel/xnu/config/MASTER.arm64.bcm2837"
+BCM_BOARD_HEADER="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h"
 grep -Fq '#ifdef ARM64_BOARD_CONFIG_BCM2837' "$BCM_BOARD_CONFIG"
+grep -Fq '#include <pexpert/arm64/BCM2837.h>' "$BCM_BOARD_CONFIG"
+grep -Fq '#define __ARM_COHERENT_CACHE__        1' "$BCM_BOARD_HEADER"
+grep -Fq '#define ARM_ARCH_TIMER' "$BCM_BOARD_HEADER"
+grep -Fq '#define __ARM_ARCH__                  8' "$BCM_BOARD_HEADER"
+if grep -Eq 'apple_arm64_common|APPLE_ARM64_ARCH_FAMILY|__ARM_COHERENT_IO__|__ARM_V8_CRYPTO_EXTENSIONS__|AIC\.h' "$BCM_BOARD_HEADER"; then
+    echo "error: BCM2837 generic Cortex-A53 profile advertises unsupported Apple or coherent-I/O features" >&2
+    exit 1
+fi
 grep -Fq 'MACHINE_FLAGS_ARM64_BCM2837 = -DARM64_BOARD_CONFIG_BCM2837 -DCURRENT_MACHINE_CONFIG_LC=$(CURRENT_MACHINE_CONFIG_LC) -mcpu=cortex-a53' "$BCM_MACHINE_FLAGS"
 grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]' "$BCM_KERNEL_PROFILE"
 grep -Fq '#elif SOC_CONFIG_bcm2837' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
@@ -151,7 +160,7 @@ SYSTEM="${NIX_SYSTEM:-$(nix eval --impure --raw --expr builtins.currentSystem)}"
     exit 1
 }
 
-echo "+ building the complete PureDarwin BCM2837 disk image with Nix"
+echo "+ building the PureDarwin BCM2837 bootstrap disk image with Nix"
 NIX_BUILD_LOG="$OUT_DIR/nix-build.log"
 NIX_FAILURE_LOG="$OUT_DIR/nix-build-failure.log"
 rm -f "$NIX_BUILD_LOG" "$NIX_FAILURE_LOG"
