@@ -168,12 +168,12 @@ BCM_GLOBAL_MASTER="$PD_SRC/src/Kernel/xnu/config/MASTER"
 BCM_ARM64_FILES="$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64"
 # Use the same ARM64 source groups as the existing XNU sun50i platform.
 # These groups provide the generic ARM pmap and ARM64 assembly required by XNU.
-python3 - "$BCM_KERNEL_PROFILE" "$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64" "$PD_SRC/src/Kernel/xnu/config/MASTER" "$PD_SRC/src/Kernel/xnu/pexpert/arm/pe_serial.c" "$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm/protos.h" <<'PYARM'
+python3 - "$BCM_KERNEL_PROFILE" "$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64" "$PD_SRC/src/Kernel/xnu/config/MASTER" "$PD_SRC/src/Kernel/xnu/pexpert/arm/pe_serial.c" "$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm/protos.h" "$PD_SRC/src/Kernel/xnu/osfmk/arm64/start.s" <<'PYARM'
 import pathlib
 import re
 import sys
 
-profile, files, master, serial, arm_protos = (pathlib.Path(p).read_text() for p in sys.argv[1:])
+profile, files, master, serial, arm_protos, start = (pathlib.Path(p).read_text() for p in sys.argv[1:])
 if not re.search(r"^#\s*ARM_EXTRAS_BASE\s*=\s*\[\s*nos_arm_pmap\s+nos_arm_asm\s*\]\s*$", profile, re.M):
     raise SystemExit("BCM2837 must use the established XNU nos_arm_pmap/nos_arm_asm source groups")
 required = {
@@ -205,6 +205,12 @@ if "AUX_MU_BAUD" not in serial or "clock-frequency" not in serial or "current-sp
     raise SystemExit("BCM2837 mini-UART clock/baud programming is incomplete")
 if "SERIAL_BCM2837_MINIUART" not in serial or "SERIAL_BCM2837_MINIUART" not in arm_protos:
     raise SystemExit("BCM2837 mini-UART serial device ID is missing from ARM pexpert headers")
+if "PD_BCM2837_ENABLE_TIMER_FIQ" not in start or "MOV64\tx10, 0x40000040" not in start:
+    raise SystemExit("BCM2837 QA7 generic-timer FIQ route is missing from XNU early startup")
+if not re.search(r"LEXT\(_start\)[\\s\\S]{0,100}PD_BCM2837_ENABLE_TIMER_FIQ", start):
+    raise SystemExit("BCM2837 timer FIQ must be routed before the primary CPU enters start_first_cpu")
+if not re.search(r"start_cpu:[\\s\\S]{0,100}PD_BCM2837_ENABLE_TIMER_FIQ", start):
+    raise SystemExit("BCM2837 timer FIQ must be routed for secondary CPUs before arm_init_cpu")
 if "BCM2837_ARM" in master or "optional bcm2837_arm" in files:
     raise SystemExit("remove the non-upstream BCM2837_ARM source group; use XNU's existing ARM groups")
 PYARM
