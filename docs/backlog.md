@@ -8,9 +8,10 @@ Somente pendências que afetam o PureDarwin 2026 nos modelos Pi 2 Model B v1.2, 
 - [ ] Confirmar que a página 0 reservada pelo U-Boot para o spin table é excluída pelo `FindXnuWindow` do xnu-loader e não entra em `physBase/memSize` do XNU.
 - [ ] Auditar FDT, demais reservas de memória, mapa EFI, spin table e endereços MMIO.
 - [ ] Corrigir tradução bus-to-physical e parsing de propriedades `reg`.
-- [ ] Integrar platform expert, personalities e drivers no Kernel Collection real.
-- [ ] Ligar `BCM2837RegisterBuiltinPersonalities` a um ponto de entrada executado uma única vez e condicionado ao FDT BCM2837; confirmar correspondência entre os nomes normalizados pelo loader e os `IONameMatch`.
-- [ ] Registrar cada driver necessário em CMake/Info.plist e incluí-lo no Kernel Collection consumido pela imagem; arquivo-fonte isolado ou personalidade não chamada não conta como integração.
+- [ ] Confirmar no build real que o único platform expert ativo é o upstream `PDArmPlatformExpert`, com match exclusivo para Pi 2 v1.2, Pi 3B e Pi 3B+.
+- [ ] Confirmar que `BCM2837ArmIO`, QA7 LocalIntc, ARMCTRL e SDHCI são compilados, registrados via CMake/Info.plist e incluídos no Kernel Collection consumido pela imagem.
+- [ ] Integrar individualmente os drivers BCM2837 restantes necessários (USB, DMA, Ethernet, Wi-Fi/Bluetooth, GPIO/PWM e V3D) com dependências e personalities verificadas; não usar registry runtime paralelo ao pipeline oficial de kexts.
+- [ ] Validar o caminho completo de armazenamento: FDT → arm-io → SDHCI → IOBlockStorageDevice → IOStorageFamily → partição → filesystem → montagem da raiz.
 - [ ] Validar SD, filesystem e montagem da raiz.
 - [ ] Tratar diferenças de LAN9514/LAN7515-LAN7800, rádios e GPIO/PWM por FDT.
 - [ ] Construir imagem limpa e verificar artefatos/checksums.
