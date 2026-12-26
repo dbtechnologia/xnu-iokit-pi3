@@ -1,7 +1,7 @@
 diff --git a/src/devtree.c b/src/devtree.c
 --- a/src/devtree.c
 +++ b/src/devtree.c
-@@ -10,3 +10,4 @@
+@@ -12,3 +12,4 @@
  // /defaults serial-device points at /arm-io/uart0, kept far above dtc's phandles
  // an imported board tree brings its own and the kernel takes the first match
  #define XNU_LOADER_UART0_PHANDLE 0x7ff00001
@@ -265,7 +265,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
  // interrupts-extended on a device becomes interrupts plus one interrupt-parent per interrupt,
  // the form IODTFindInterruptParent indexes, since iokit never reads interrupts-extended
  static BOOLEAN split_interrupts_extended(AppContext *ctx, DeviceTreeNode *node, const UINT8 *v,
-@@ -346,11 +432,23 @@
+@@ -345,11 +431,23 @@
    specs = parents + ncells;
    for (UINT32 at = 0; at < ncells;) {
 -    UINT32 phandle = be32(v + 4 * at), cells;
