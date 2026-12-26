@@ -84,6 +84,13 @@ grep -Fq 'release = "2026.12.1";' "$PD_SRC/nix/version.nix" || {
 # Its BCM2837 target previously emitted only an empty synthetic /arm-io node,
 # skipped the firmware FDT, and marked this physical board as a VM.
 clone_or_verify "$XNU_LOADER_REPO_URL" "$XNU_LOADER_REF" "$XNU_LOADER_COMMIT" "$XNU_LOADER_SRC"
+XNU_LOADER_DEVTREE_BLOB="$(git -C "$XNU_LOADER_SRC" rev-parse "$XNU_LOADER_COMMIT:src/devtree.c")"
+echo "xnu-loader pinned src/devtree.c blob: $XNU_LOADER_DEVTREE_BLOB"
+git -C "$XNU_LOADER_SRC" show "$XNU_LOADER_COMMIT:src/devtree.c" | sed -n '10,18p'
+if ! git -C "$XNU_LOADER_SRC" grep -Fq 'XNU_LOADER_UART0_PHANDLE 0x7ff00001' "$XNU_LOADER_COMMIT" -- src/devtree.c; then
+    echo "error: pinned xnu-loader source does not contain the expected UART0 phandle anchor" >&2
+    exit 1
+fi
 grep -Fq '"rev": "19a56ca33705887a1eadf74b2a63bbb2d5c83d4e"' "$PD_SRC/flake.lock" || {
     echo "error: xnu-loader pin differs from PureDarwin's locked input" >&2
     exit 1
