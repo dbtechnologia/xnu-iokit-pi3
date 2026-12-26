@@ -256,7 +256,12 @@ jobs:
               raise SystemExit("BCM2836 local-intc must preserve its one-cell interrupt specifiers")
           if "cells != 2" not in local_irq or "bank == 0 && bit < 8" not in local_irq:
               raise SystemExit("BCM2835 ARMCTRL must flatten its two-cell {bank, bit} specifiers")
-          print(f"validated {hunks} xnu-loader hunks and both BCM2837 interrupt-cell formats")
+          extended_irq = patch.split("static BOOLEAN split_interrupts_extended", 1)[1].split("#if defined(__riscv)", 1)[0]
+          if "irq_controller_info(phandle, NULL, &kind)" not in extended_irq:
+              raise SystemExit("interrupts-extended must identify BCM2837 interrupt-controller type")
+          if "bcm2837_flatten_irq(kind, cells" not in extended_irq:
+              raise SystemExit("interrupts-extended must flatten BCM2837 IRQ specifiers before IOKit import")
+          print(f"validated {hunks} xnu-loader hunks and BCM2837 IRQ/extended-IRQ encodings")
           PY
 
       - name: Verify pinned loader override
