@@ -741,3 +741,22 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src
 +	virtual IOReturn registerInterrupt(IOService *nub, int source, void *target, IOInterruptHandler handler, void *refCon) APPLE_KEXT_OVERRIDE;
  	virtual IOReturn handleInterrupt(void *refCon, IOService *nub, int source) APPLE_KEXT_OVERRIDE;
  };
+
+diff --git a/src/Kernel/xnu/osfmk/vm/vm_compressor.c b/src/Kernel/xnu/osfmk/vm/vm_compressor.c
+--- a/src/Kernel/xnu/osfmk/vm/vm_compressor.c
++++ b/src/Kernel/xnu/osfmk/vm/vm_compressor.c
+@@ -2858,11 +2858,12 @@
+ 	}
+ 
++	bool compressor_is_thrashing = false;
+ #if (XNU_TARGET_OS_OSX && __arm64__)
+ 	/*
+ 	 * Thrashing detection disabled.
+ 	 */
+ #else /* (XNU_TARGET_OS_OSX && __arm64__) */
+ 
+-	bool compressor_is_thrashing = vm_compressor_is_thrashing();
++	compressor_is_thrashing = vm_compressor_is_thrashing();
+ 	if (compressor_is_thrashing) {
+ 		should_swap = true;
+ 		vmcs_stats.thrashing_detected++;
