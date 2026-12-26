@@ -368,7 +368,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  #include "PDSun50iUSB.h"
  #include <IOKit/IOLib.h>
  #include <IOKit/IOBufferMemoryDescriptor.h>
-@@ -10,6 +11,8 @@
+@@ -10,6 +11,9 @@
  #include <arm/cpu_topology.h>
 +#include <arm/machine_routines.h>
  #include <pexpert/pexpert.h>
