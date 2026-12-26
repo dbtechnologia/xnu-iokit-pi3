@@ -92,11 +92,14 @@ grep -Fq 'release = "2026.12.1";' "$PD_SRC/nix/version.nix" || {
 # skipped the firmware FDT, and marked this physical board as a VM.
 clone_or_verify "$XNU_LOADER_REPO_URL" "$XNU_LOADER_REF" "$XNU_LOADER_COMMIT" "$XNU_LOADER_SRC"
 XNU_LOADER_DEVTREE_BLOB="$(git -C "$XNU_LOADER_SRC" rev-parse "$XNU_LOADER_COMMIT:src/devtree.c")"
+# FindXnuWindow must use is_window_memory so EFI-reserved spin-table pages stay outside physBase/memSize.
 python3 - "$XNU_LOADER_SRC/src/main.c" <<'PYMEM'
 import pathlib
 import sys
 
 source = pathlib.Path(sys.argv[1]).read_text()
+if "FindXnuWindow" not in source:
+    raise SystemExit("xnu-loader must compute the ARM64 contiguous EFI RAM window")
 start = source.find("static BOOLEAN is_window_memory")
 end = source.find("\n}", start)
 if start < 0 or end < 0:
