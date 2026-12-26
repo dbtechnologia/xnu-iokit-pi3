@@ -75,6 +75,20 @@ jobs:
           for fragment in required_fragments:
               if fragment not in patch_text:
                   raise SystemExit(f"BCM2837 patch is missing required platform correlation: {fragment}")
+          bcm_master_diff = patch_text.split(
+              "diff --git a/src/Kernel/xnu/config/MASTER.arm64.bcm2837", 1
+          )[1].split("diff --git ", 1)[0]
+          for required in (
+              "config_pmap_ppl",
+              "config_enforce_signed_code",
+              "config_code_signature_reconstitution",
+              "config_darkboot",
+              "config_embedded",
+              "config_requires_u32_munging",
+              "#elif SOC_CONFIG_bcm2837",
+          ):
+              if required not in bcm_master_diff:
+                  raise SystemExit(f"BCM2837 master is missing current ARM64 configuration: {required}")
           board_config_diff = patch_text.split(
               "diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h", 1
           )[1].split("diff --git ", 1)[0]
