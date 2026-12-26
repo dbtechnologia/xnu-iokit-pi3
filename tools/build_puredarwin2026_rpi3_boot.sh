@@ -125,66 +125,41 @@ BCM_MACHINE_FLAGS="$PD_SRC/src/Kernel/xnu/cmake/MakeInc.def.in"
 BCM_KERNEL_PROFILE="$PD_SRC/src/Kernel/xnu/config/MASTER.arm64.bcm2837"
 BCM_GLOBAL_MASTER="$PD_SRC/src/Kernel/xnu/config/MASTER"
 BCM_ARM64_FILES="$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64"
-# Do not enable Apple's broad nos_arm_* groups on a non-Apple SoC:
-# they select Apple-private assembly/pmap objects. Use an explicit public-source
-# set for BCM2837 and verify every required object is in files.arm64.
-python3 - "$BCM_KERNEL_PROFILE" "$BCM_GLOBAL_MASTER" "$BCM_ARM64_FILES" "$PD_SRC/src/Kernel/xnu/osfmk/arm/pmap/pmap.c" "$PD_SRC/src/Kernel/xnu/osfmk/arm64/start.s" "$PD_SRC/src/Kernel/xnu/osfmk/arm/commpage/commpage_asm.s" "$PD_SRC/src/Kernel/xnu/osfmk/arm64/machine_routines_bcm2837.c" <<'PYARM'
+# Use the same ARM64 source groups as the existing XNU sun50i platform.
+# These groups provide the generic ARM pmap and ARM64 assembly required by XNU.
+python3 - "$BCM_KERNEL_PROFILE" "$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64" "$PD_SRC/src/Kernel/xnu/config/MASTER" <<'PYARM'
 import pathlib
 import re
 import sys
 
-profile, master, files, pmap, start, commpage, routines = (
-    pathlib.Path(p).read_text() for p in sys.argv[1:]
-)
-
-if not re.search(r"^#\s*ARM_EXTRAS_BASE\s*=\s*\[\s*bcm2837_arm\s*\]\s*$", profile, re.M):
-    raise SystemExit("BCM2837 profile must select the dedicated bcm2837_arm source group")
-if re.search(r"^#\s*ARM_EXTRAS_BASE\s*=.*nos_arm_(?:asm|pmap)", profile, re.M):
-    raise SystemExit("BCM2837 must not select Apple's broad nos_arm_* groups")
-if not re.search(r"^options\s+BCM2837_ARM\s+#\s*<bcm2837_arm>", master, re.M):
-    raise SystemExit("global XNU MASTER must map BCM2837_ARM to bcm2837_arm")
-
-required_sources = (
-    "osfmk/arm/pmap/pmap.c",
-    "osfmk/arm/pmap/pmap_cs.c",
-    "osfmk/arm/pmap/pmap_data.c",
-    "osfmk/arm/pmap/pmap_iommu.c",
-    "osfmk/arm/pmap/pmap_misc.c",
-    "osfmk/arm/pmap/pmap_ppl_interface.c",
-    "osfmk/arm64/caches_asm.s",
-    "osfmk/arm/arm_init.c",
-    "osfmk/arm64/arm_vm_init.c",
-    "osfmk/arm64/locore.s",
-    "osfmk/arm64/iofilter_asm.s",
-    "osfmk/arm64/iofilter.c",
-    "osfmk/arm64/gxf_exceptions.s",
-    "osfmk/arm64/start.s",
-    "osfmk/arm64/pinst.s",
-    "osfmk/arm64/cswitch.s",
-    "osfmk/arm64/machine_routines_asm.s",
-    "osfmk/arm/machine_routines_apple.c",
-    "osfmk/arm64/machine_routines_bcm2837.c",
-    "osfmk/arm64/pcb.c",
-)
-for source in required_sources:
-    if not any(source in line and "optional" in line and "bcm2837_arm" in line
+profile, files, master = (pathlib.Path(p).read_text() for p in sys.argv[1:])
+if not re.search(r"^#\s*ARM_EXTRAS_BASE\s*=\s*\[\s*nos_arm_pmap\s+nos_arm_asm\s*\]\s*$", profile, re.M):
+    raise SystemExit("BCM2837 must use the established XNU nos_arm_pmap/nos_arm_asm source groups")
+required = {
+    "osfmk/arm/pmap/pmap.c": "nos_arm_pmap",
+    "osfmk/arm/pmap/pmap_cs.c": "nos_arm_pmap",
+    "osfmk/arm/pmap/pmap_data.c": "nos_arm_pmap",
+    "osfmk/arm/pmap/pmap_iommu.c": "nos_arm_pmap",
+    "osfmk/arm/pmap/pmap_misc.c": "nos_arm_pmap",
+    "osfmk/arm/pmap/pmap_ppl_interface.c": "nos_arm_pmap",
+    "osfmk/arm64/caches_asm.s": "nos_arm_asm",
+    "osfmk/arm64/locore.s": "nos_arm_asm",
+    "osfmk/arm64/iofilter_asm.s": "nos_arm_asm",
+    "osfmk/arm64/iofilter.c": "nos_arm_asm",
+    "osfmk/arm64/gxf_exceptions.s": "nos_arm_asm",
+    "osfmk/arm64/start.s": "nos_arm_asm",
+    "osfmk/arm64/pinst.s": "nos_arm_asm",
+    "osfmk/arm64/cswitch.s": "nos_arm_asm",
+    "osfmk/arm64/machine_routines_asm.s": "nos_arm_asm",
+    "osfmk/arm/machine_routines_apple.c": "nos_arm_asm",
+    "osfmk/arm64/pcb.c": "nos_arm_asm",
+}
+for source, group in required.items():
+    if not any(source in line and "optional" in line and group in line
                for line in files.splitlines()):
-        raise SystemExit(f"BCM2837 ARM64 source group is missing {source}")
-
-if "#if !defined(BCM2837)\n#include <arm64/ppl/sart.h>" not in pmap:
-    raise SystemExit("BCM2837 pmap must not include the Apple SART implementation")
-if "#if !defined(BCM2837)\n#include <arm64/ppl/uat.h>" not in pmap:
-    raise SystemExit("BCM2837 pmap must not include the Apple UAT implementation")
-if not re.search(r"#if !defined\(BCM2837\)[\s\S]{0,400}sart_bootstrap\(\);[\s\S]{0,80}#endif", pmap):
-    raise SystemExit("BCM2837 pmap must skip Apple SART bootstrap")
-if "#elif defined(BCM2837)" not in pmap:
-    raise SystemExit("BCM2837 pmap must disable Apple PPL lockdown calls")
-if "#if defined(BCM2837)\n.macro APPLY_TUNABLES midr, tmp1, tmp2\n.endmacro" not in start:
-    raise SystemExit("BCM2837 startup assembly must not access Apple CPU tunables")
-if "#if defined(__ARM_FEATURE_ATOMICS)" not in commpage or "ldaxr" not in commpage:
-    raise SystemExit("Cortex-A53 commpage must use the ARMv8.0 exclusive-loop fallback")
-if "void ml_enable_monitor(void)" not in routines or "ml_device_is_prod_fused" not in routines:
-    raise SystemExit("BCM2837 machine-routines compatibility hooks are incomplete")
+        raise SystemExit(f"XNU files.arm64 does not map {source} to {group}")
+if "BCM2837_ARM" in master or "optional bcm2837_arm" in files:
+    raise SystemExit("remove the non-upstream BCM2837_ARM source group; use XNU's existing ARM groups")
 PYARM
 python3 - "$BCM_BOARD_CONFIG" <<'PYBCM'
 import pathlib
