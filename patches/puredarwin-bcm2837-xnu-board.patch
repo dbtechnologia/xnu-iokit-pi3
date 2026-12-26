@@ -346,7 +346,8 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +#endif
 +
  #ifdef DW_APB_UART
-@@ -1244,3 +1381,6 @@
+@@ -1243,4 +1380,7 @@
+ #endif // DOCKCHANNEL_UART
  #ifdef PL011_UART
  	{ .compatible = "arm,pl011", .setup = pl011_uart_setup },
  #endif // PL011_UART
