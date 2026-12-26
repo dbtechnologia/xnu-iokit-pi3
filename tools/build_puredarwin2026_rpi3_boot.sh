@@ -186,12 +186,17 @@ expect_pinned_blob "src/Kernel/xnu/osfmk/vm/vm_compressor.c" "e9a562ad13e2482abd
 expect_pinned_blob "src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp" "0857f8b0e07d8b6dcd20f3f579d8ad5fdbc84045"
 expect_pinned_blob "src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h" "9a0eac057ac4cbbaafae53c5a632fae281f99335"
 git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"
+echo "+ XNU board patch preflight passed"
 git -C "$PD_SRC" apply --ignore-space-change "$XNU_BOARD_PATCH"
+echo "+ XNU board patch applied"
 XNU_BOARD_PATCH_APPLIED=1
 python3 "$ROOT/tools/apply_puredarwin_cpuic_patch.py" "$PD_SRC" "$XNU_CPUIC_PATCH"
+echo "+ XNU CPUIC patch applied"
 XNU_CPUIC_PATCH_APPLIED=1
 git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"
+echo "+ xnu-loader patch preflight passed"
 git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"
+echo "+ xnu-loader patch applied"
 XNU_LOADER_PATCH_APPLIED=1
 
 # Reuse the audited BCM2837 QA7 and ARMCTRL IOKit providers from this repository.
@@ -219,10 +224,11 @@ git -C "$PD_SRC" add -f \
     "$BCM_PLATFORM_DIR/BCM2837LocalIntc.cpp" "$BCM_PLATFORM_DIR/BCM2837LocalIntc.h" \
     "$BCM_PLATFORM_DIR/BCM2837InterruptController.cpp" "$BCM_PLATFORM_DIR/BCM2837InterruptController.h"
 git -C "$PD_SRC" ls-files --error-unmatch "src/Kernel/xnu/config/MASTER.arm64.bcm2837" >/dev/null
-grep -Fq 'BCM2837LocalIntc.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt"
-grep -Fq 'BCM2837InterruptController.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt"
-grep -Fq 'BCM2837LocalIntc' "$BCM_PLATFORM_DIR/Info.plist"
-grep -Fq 'BCM2837InterruptController' "$BCM_PLATFORM_DIR/Info.plist"
+echo "+ verified upstream BCM2837 kernel profile"
+grep -Fq 'BCM2837LocalIntc.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing BCM2837LocalIntc.cpp" >&2; exit 1; }
+grep -Fq 'BCM2837InterruptController.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing BCM2837InterruptController.cpp" >&2; exit 1; }
+grep -Fq 'BCM2837LocalIntc' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837LocalIntc personality" >&2; exit 1; }
+grep -Fq 'BCM2837InterruptController' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837InterruptController personality" >&2; exit 1; }
 grep -Fq 'BCM2837LocalIntc::sendIPI' "$BCM_PLATFORM_DIR/PDArmCPU.cpp"
 grep -Fq 'pd_bcm2837_spin_table' "$BCM_PLATFORM_DIR/PDArmCPU.cpp"
 
