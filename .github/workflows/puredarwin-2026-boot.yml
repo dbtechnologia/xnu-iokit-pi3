@@ -67,7 +67,7 @@ jobs:
               "CONFIG_PERVASIVE_CPI",
               "CONFIG_PERVASIVE_ENERGY",
               "#  CPU_COUNTERS_BASE = [ ]",
-              "PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]",
+              "PERF_DBG_BASE =  [ mach_kdp config_serial_kdp CPU_COUNTERS_BASE kperf ]",
               "MACHINE_FLAGS_ARM64_BCM2837",
               "-mcpu=cortex-a53",
               "#elif defined (BCM2837)",

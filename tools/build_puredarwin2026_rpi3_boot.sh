@@ -155,7 +155,9 @@ for item in (
         raise SystemExit(f"BCM2837 Cortex-A53 profile must not advertise {item}")
 PYBCM
 grep -Fq 'MACHINE_FLAGS_ARM64_BCM2837 = -DARM64_BOARD_CONFIG_BCM2837 -DCURRENT_MACHINE_CONFIG_LC=$(CURRENT_MACHINE_CONFIG_LC) -mcpu=cortex-a53' "$BCM_MACHINE_FLAGS"
-grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf ]' "$BCM_KERNEL_PROFILE"
+grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp CPU_COUNTERS_BASE kperf ]' "$BCM_KERNEL_PROFILE"
+grep -Fq '#elif SOC_CONFIG_bcm2837' "$BCM_KERNEL_PROFILE"
+grep -Fq '#  CPU_COUNTERS_BASE = [ ]' "$BCM_KERNEL_PROFILE"
 grep -Fq '#elif SOC_CONFIG_bcm2837' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
 grep -Fq -- '-DSOC_CONFIG_${SOC_CONFIG}' "$PD_SRC/src/Kernel/xnu/SETUP/config/doconf"
 grep -Fq '#  CPU_COUNTERS_BASE = [ ]' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
