@@ -338,6 +338,10 @@ jobs:
             echo "non-Raspberry KEXT added to the BCM2837 image patch" >&2
             exit 1
           fi
+          if grep -nE 'xnu-7195|iPhoneOS' compile_flags.txt coreaudio/PLAN.md devicetrees/rpi3.dts; then
+            echo "legacy XNU 7195 or iPhoneOS target reference remains" >&2
+            exit 1
+          fi
 
       - name: Verify pinned firmware fallback and FAT round-trip checks
         run: |

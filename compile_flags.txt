@@ -23,4 +23,4 @@ compat/decls.h
 -Ithird_party/PureDarwin/src/Kernel/xnu/osfmk
 -Ithird_party/PureDarwin/src/Kernel/xnu/bsd
 -Ithird_party/PureDarwin/src/Kernel/xnu/EXTERNAL_HEADERS
--Ithird_party/xnu-7195
+-Ithird_party/PureDarwin/src/Kernel/xnu
