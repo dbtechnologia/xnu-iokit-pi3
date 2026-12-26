@@ -929,8 +929,10 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		PD_LOG("PD-CPU: cpu %u not started, PSCI_VERSION failed\n", pdCpuNumber);
  		return KERN_FAILURE;
  	}
-@@ -458,3 +483,5 @@
+@@ -458,4 +483,6 @@
  	lit[3] = tramp_pa + PD_TRAMP_MARKER_OFF;
+-	// a VHE host kernel (EL2) keeps its secondaries at EL2 too: HCR_EL2 E2H | TGE | RW
++	// Cortex-A53 reports VH=0; only VHE-capable non-BCM2837 CPUs remain at EL2.
 +	uint64_t mmfr1 = __builtin_arm_rsr64("ID_AA64MMFR1_EL1");
 +	bool vhe_supported = ((mmfr1 >> 8) & 0xf) != 0;
 -	lit[4] = (__builtin_arm_rsr64("CurrentEL") >> 2) == 2 ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
