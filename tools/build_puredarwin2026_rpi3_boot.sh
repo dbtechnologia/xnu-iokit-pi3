@@ -171,7 +171,7 @@ if [ -z "$CPUIC_ANCHOR_LINE" ]; then
     exit 1
 fi
 echo "CPUIC patch anchor after board patch: line $CPUIC_ANCHOR_LINE"
-sed "s/^@@ -1,6 +1,81 @@/@@ -${CPUIC_ANCHOR_LINE},6 +${CPUIC_ANCHOR_LINE},81 @@/" "$XNU_CPUIC_PATCH" > "$XNU_CPUIC_PATCH_RUNTIME"
+sed -E "s/^@@ -[0-9]+,6 \+[0-9]+,([0-9]+) @@/@@ -${CPUIC_ANCHOR_LINE},6 +${CPUIC_ANCHOR_LINE},\1 @@/" "$XNU_CPUIC_PATCH" > "$XNU_CPUIC_PATCH_RUNTIME"
 git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_CPUIC_PATCH_RUNTIME"
 git -C "$PD_SRC" apply --ignore-space-change "$XNU_CPUIC_PATCH_RUNTIME"
 XNU_CPUIC_PATCH_APPLIED=1

@@ -52,7 +52,7 @@ jobs:
               'apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"',
               'apply --ignore-space-change "$XNU_BOARD_PATCH"',
               'CPUIC_ANCHOR_LINE="$(grep -n -F',
-              'sed "s/^@@ -1,6 +1,81 @@/@@ -${CPUIC_ANCHOR_LINE},6 +${CPUIC_ANCHOR_LINE},81 @@/"',
+              'sed -E "s/^@@ -[0-9]+,6 \\+[0-9]+,([0-9]+) @@/@@ -${CPUIC_ANCHOR_LINE},6 +${CPUIC_ANCHOR_LINE},\\1 @@/"',
               'apply --ignore-space-change --verbose --check "$XNU_CPUIC_PATCH_RUNTIME"',
               'apply --ignore-space-change "$XNU_CPUIC_PATCH_RUNTIME"',
               'apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"',
@@ -120,6 +120,14 @@ jobs:
           ):
               if fragment not in cpuic_patch:
                   raise SystemExit(f"CPUIC patch is missing XNU-compatible lifecycle behavior: {fragment}")
+          handler_body = cpuic_patch.split("PDArmCPUInterruptController::handleInterrupt", 1)[1]
+          if "IOTakeLock" in handler_body or "IOUnlock" in handler_body:
+              raise SystemExit("CPUIC IRQ dispatch must not take a sleepable IOLock at interrupt level")
+          for fragment in ("vector->interruptActive = 1", "if (!vector->interruptRegistered)", "OSMemoryBarrier()"):
+              if fragment not in handler_body:
+                  raise SystemExit(f"CPUIC lockless dispatch/quiescence contract is missing: {fragment}")
+          if "while (vector->interruptActive) OSMemoryBarrier();" not in cpuic_patch:
+              raise SystemExit("CPUIC unregister must wait for an in-flight handler using the XNU active flag")
           local_intc = pathlib.Path("iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp").read_text()
           if "cpuIC->unregisterInterrupt" not in local_intc:
               raise SystemExit("BCM2837LocalIntc must unregister every per-core CPUIC vector during rollback and stop")

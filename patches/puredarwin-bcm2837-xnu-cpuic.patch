@@ -1,7 +1,7 @@
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
-@@ -1,6 +1,81 @@
+@@ -1,6 +1,85 @@
  OSDefineMetaClassAndStructors(PDArmCPUInterruptController, IOCPUInterruptController);
  
  IOReturn
@@ -38,12 +38,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 +	vector->interruptRegistered = 0;
 +	OSMemoryBarrier();
 +	IOUnlock(vector->interruptLock);
-+	for (;;) {
-+		IOTakeLock(vector->interruptLock);
-+		bool active = vector->interruptActive;
-+		IOUnlock(vector->interruptLock);
-+		if (!active) break;
-+	}
++	while (vector->interruptActive) OSMemoryBarrier();
 +	IOTakeLock(vector->interruptLock);
 +	vector->handler = NULL;
 +	vector->nub = NULL;
@@ -69,18 +64,27 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 -	IOInterruptVector *vector = &vectors[0];
 +	if (source < 0 || (unsigned int)source >= gPDCpuCount || source >= numSources) return kIOReturnBadArgument;
 +	IOInterruptVector *vector = &vectors[source];
-+	IOTakeLock(vector->interruptLock);
-+	if (!vector->interruptRegistered || vector->handler == NULL) { IOUnlock(vector->interruptLock); return kIOReturnInvalid; }
++	if (!vector->interruptRegistered) return kIOReturnInvalid;
++	OSMemoryBarrier();
 +	vector->interruptActive = 1;
 +	OSMemoryBarrier();
++	if (!vector->interruptRegistered) {
++		vector->interruptActive = 0;
++		OSMemoryBarrier();
++		return kIOReturnInvalid;
++	}
 +	IOInterruptHandler handler = vector->handler;
++	if (handler == NULL) {
++		vector->interruptActive = 0;
++		OSMemoryBarrier();
++		return kIOReturnInvalid;
++	}
 +	void *target = vector->target;
 +	void *vectorRefCon = vector->refCon;
 +	IOService *vectorNub = vector->nub;
 +	int vectorSource = vector->source;
-+	IOUnlock(vector->interruptLock);
 +	handler(target, vectorRefCon, vectorNub, vectorSource);
-+	IOTakeLock(vector->interruptLock);
++	OSMemoryBarrier();
 +	vector->interruptActive = 0;
-+	IOUnlock(vector->interruptLock);
++	OSMemoryBarrier();
 +	return kIOReturnSuccess;
