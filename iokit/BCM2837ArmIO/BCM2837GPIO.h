@@ -15,7 +15,7 @@
  *
  * One spinlock covers every GPFSEL read-modify-write and the GPPUD
  * sequence: pins in the same GPFSEL word (sdhost's GPIO48/49 and PWM's
- * GPIO40/41 share GPFSEL4) are otherwise a lost update between two
+ * GPIO40/41 or GPIO40/45 share GPFSEL4) are otherwise a lost update between two
  * drivers starting on different CPUs. BCM2837SDHCI::pinmuxSDSlot() still
  * writes GPFSEL3-5 directly, without it; it is the default-boot path and
  * runs before anything else here touches those words.

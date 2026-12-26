@@ -3,8 +3,10 @@
 #include "BCM2837GPIO.h"
 
 #include <IOKit/IODeviceMemory.h>
+#include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IOLib.h>
 #include <pexpert/pexpert.h>
+#include <string.h>
 
 #define super IOService
 OSDefineMetaClassAndStructors(BCM2837PWM, IOService)
@@ -185,12 +187,30 @@ BCM2837PWM::programClock()
 	return ok;
 }
 
-// GPIO40/41 -> ALT0, through BCM2837GPIO so the GPFSEL4 read-modify-write
-// is under the same lock as sdhost's GPIO48/49 in that word.
+// Select the board's actual PWM1 output from the root FDT compatible.
+// Pi 2 Model B v1.2 wires PWM1 to GPIO45; both Pi 3 boards use GPIO41.
+// GPIO40 is PWM0 on all three. Do not guess from the SoC revision alone.
 bool
 BCM2837PWM::muxPins()
 {
-	return BCM2837GPIO::setFunction(40, 2, BCM2837GPIO::kFSelAlt0);
+	IOPlatformExpert *platform = getPlatform();
+	char model[64] = { 0 };
+	if (platform == NULL || !platform->getModelName(model, sizeof(model))) {
+		IOLog("BCM2837PWM: cannot identify board from the firmware device tree\n");
+		return false;
+	}
+
+	if (strcmp(model, "raspberrypi,2-model-b-rev2") == 0) {
+		return BCM2837GPIO::setFunction(40, 1, BCM2837GPIO::kFSelAlt0) &&
+		    BCM2837GPIO::setFunction(45, 1, BCM2837GPIO::kFSelAlt0);
+	}
+	if (strcmp(model, "raspberrypi,3-model-b") == 0 ||
+	    strcmp(model, "raspberrypi,3-model-b-plus") == 0) {
+		return BCM2837GPIO::setFunction(40, 2, BCM2837GPIO::kFSelAlt0);
+	}
+
+	IOLog("BCM2837PWM: unsupported board compatible %s\n", model);
+	return false;
 }
 
 IOReturn

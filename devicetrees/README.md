@@ -1,20 +1,12 @@
-Raspberry Pi 3 Device Tree for XNU
+# Device trees Raspberry Pi BCM2837
 
-Apple uses a different flattened device tree format than Linux. Therefore,
-you need to compile this device tree with a special dtc that emits Apple's
-ADT format instead of standard FDT — see darwin-on-arm/dtc-AppleDeviceTree.
+O produto usa o FDT fornecido pelo firmware Raspberry Pi e entregue pelo U-Boot ao EFI xnu-loader. Esse é o caminho autoritativo do boot atual.
 
-Extended from FlorentRevest/xnu's devicetrees/rpi3.dts with an `sdhci` node
-(Arasan SD/MMC controller) and the BCM2836/2837 interrupt controllers
-(`local-intc`, `intc`). Register offsets sourced from upstream Linux
-(arch/arm/boot/dts/broadcom/bcm283x.dtsi, bcm2837.dtsi) — see comments in
-rpi3.dts for details and open questions (interrupt cell encoding is
-unverified; GPIO pinmux for the SD slot vs onboard WiFi is not yet handled
-anywhere in this tree, that still needs a GPIO alt-function node/driver).
+Os arquivos `rpi3*.dts` são árvores antigas de desenvolvimento/bring-up e variantes de teste; não substituem o FDT de firmware no boot EFI. Não instalar esses DTBs como se fossem uma configuração universal das três placas.
 
-Trees: `rpi3.dts` (QEMU), `rpi3-realhw.dts` (real hardware, includes
-`rpi3.dts`), plus the `rpi3-v3dtest`/`rpi3-pwmtest` QEMU test variants. The
-real-hardware tree serves the Pi 3 Model B and B+ alike: they share the SoC,
-and the drivers identify the boards' different Wi-Fi, Bluetooth and Ethernet
-chips themselves. `tools/make_realhw_sd_image.sh` writes the one image for
-both.
+Placas alvo:
+- Pi 2 Model B v1.2 (BCM2837)
+- Pi 3 Model B (BCM2837)
+- Pi 3 Model B+ (BCM2837B0)
+
+As diferenças de placa devem ser obtidas do FDT e da revisão de hardware. Não criar um segundo device tree completo por placa se uma única descrição SoC mais propriedades específicas resolver o caso. Validar separadamente rádio ausente/presente, Ethernet, GPIO/PWM, memória, clock e interrupt routing.

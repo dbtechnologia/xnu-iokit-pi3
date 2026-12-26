@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Drive the real Pi 3's serial console non-interactively, like boot_test.py does for QEMU.
+"""Drive the serial console of a BCM2837 Raspberry Pi (Pi 2 v1.2, Pi 3B or Pi 3B+) non-interactively.
 
 WHY THIS EXISTS
 ===============
-Real-hardware verification in this project had no scripted path at all: every
+Real-hardware verification can use this scripted path: every
 check meant a human sitting in `minicom -b 115200 -D /dev/tty.usbserial-0001`
 typing commands and pasting output back. That is the slowest loop in the
 project (far slower than a QEMU boot, which tools/boot_test.py already
@@ -37,7 +37,7 @@ USAGE
     tools/realhw_serial_test.py --log /tmp/pi.log --cmd 'mount'
     tools/realhw_serial_test.py --raw --timeout 30      # just capture output
 
-The port must be FREE -- quit any attached minicom/screen first, or this
+The serial port must be FREE -- quit any attached minicom/screen first, or this
 exits with a clear error rather than fighting over the fd (two readers on one
 tty silently split the byte stream between them, which looks exactly like the
 board dropping output).

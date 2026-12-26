@@ -1,0 +1,477 @@
+# Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: NOASSERTION
+name: PureDarwin 2026 Raspberry Pi 2/3/3B+ BCM2837 bootstrap image
+
+on:
+  push:
+    branches: [gpt/puredarwin-2026-migration]
+    paths:
+      - "tools/build_puredarwin2026_rpi3_boot.sh"
+      - "patches/**"
+      - "iokit/**"
+      - "devicetrees/**"
+      - "docs/**"
+      - "README.md"
+      - "architecture.md"
+      - ".github/workflows/puredarwin-2026-boot.yml"
+  pull_request:
+    branches: [master]
+    paths:
+      - "tools/build_puredarwin2026_rpi3_boot.sh"
+      - "tools/apply_puredarwin_cpuic_patch.py"
+      - "patches/puredarwin-bcm2837-xnu-board.patch"
+      - "patches/puredarwin-bcm2837-xnu-cpuic.patch"
+      - "patches/puredarwin-bcm2837-xnu-loader.patch"
+      - "iokit/BCM2837ArmIO/BCM2837ArmIO.cpp"
+      - "iokit/BCM2837ArmIO/BCM2837ArmIO.h"
+      - "iokit/BCM2837ArmIO/BCM2837Personalities.cpp"
+      - "iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp"
+      - "iokit/BCM2837LocalIntc/BCM2837LocalIntc.h"
+      - "iokit/BCM2837InterruptController/BCM2837InterruptController.cpp"
+      - "iokit/BCM2837InterruptController/BCM2837InterruptController.h"
+      - "iokit/BCM2837PWM/BCM2837PWM.cpp"
+      - "iokit/**"
+      - "devicetrees/**"
+      - "patches/**"
+      - "docs/**"
+      - "README.md"
+      - "architecture.md"
+      - ".github/workflows/puredarwin-2026-boot.yml"
+  workflow_dispatch:
+
+# Do not cancel an active full image build when a newer commit is pushed.
+concurrency:
+  group: puredarwin-bcm2837-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  static-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate unified patch hunk counts
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          path = pathlib.Path("patches/puredarwin-bcm2837-xnu-board.patch")
+          patch_text = path.read_text()
+          build_script = pathlib.Path("tools/build_puredarwin2026_rpi3_boot.sh").read_text()
+          for fragment in (
+              'git -C "$PD_SRC" add -f',
+              'git -C "$PD_SRC" ls-files --error-unmatch',
+              'apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"',
+              'apply --ignore-space-change "$XNU_BOARD_PATCH"',
+              'python3 "$ROOT/tools/apply_puredarwin_cpuic_patch.py" "$PD_SRC" "$XNU_CPUIC_PATCH"',
+              'python3 "$ROOT/tools/apply_puredarwin_cpuic_patch.py" --reverse "$PD_SRC" "$XNU_CPUIC_PATCH"',
+              'apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"',
+              'apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"',
+              'reset --quiet --',
+          ):
+              if fragment not in build_script:
+                  raise SystemExit(f"build script must stage and clean Nix-visible BCM2837 source: {fragment}")
+          for fragment in (
+              "https://github.com/u-boot/u-boot.git",
+              'UBOOT_REF="${UBOOT_REF:-v2026.10}"',
+              "5508406582f6f7120dce0c4b3059819a41788db2",
+              '"RPI_EFI_NR_SPIN_PAGES": "1"',
+              "efi_add_memory_map(0, CONFIG_RPI_EFI_NR_SPIN_PAGES << EFI_PAGE_SHIFT",
+              "RPI_EFI_NR_SPIN_PAGES",
+              "FindXnuWindow",
+              "is_window_memory",
+              "EfiReservedMemoryType",
+              "arm64_physical_mem_size = g_xnu_window_hi - arm64_phys_base",
+              "*fdtp = (void *)fw_dtb_pointer;",
+              'env_set_hex("fdt_addr", (ulong)gd->fdt_blob)',
+              'fdt_addr = hextoul(argv[fdt_arg], NULL);',
+              "bootefi ${kernel_addr_r} ${fdt_addr}",
+              'clone_or_verify "$UBOOT_REPO_URL" "$UBOOT_REF" "$UBOOT_COMMIT" "$UBOOT_SRC"',
+          ):
+              if fragment not in build_script:
+                  raise SystemExit(f"build must use the pinned upstream Raspberry Pi U-Boot source: {fragment}")
+          if "anurodhp/u-boot" in build_script or "bootxnu.c" in build_script:
+              raise SystemExit("obsolete XNU bootxnu U-Boot fork must not be used by the EFI boot path")
+          required_fragments = (
+              "src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h",
+              "#undef USE_APPLEARMSMP",
+              "raspberrypi,2-model-b-rev2",
+              "SERIAL_BCM2837_MINIUART",
+              "AUX_MU_BAUD",
+              "bcm2837_miniuart_setup",
+              "pd_bcm2837_spin_table",
+              "pdPhysId & 0x3",
+              "spin_table[core]",
+              "sendIPI(t->pdPhysId & 0x3)",
+              "pd_platform_is_bcm2837",
+              "!bcm2837",
+              "BCM2837LocalIntc::setIPIHandler",
+              "BCM2837LocalIntc::sendIPI",
+              "BCM2837LocalIntc.cpp",
+              "BCM2837InterruptController.cpp",
+              "local-intc",
+              "BCM2837InterruptController",
+              "PD_BCM2837_ENABLE_TIMER_FIQ",
+              "0x40000040",
+              "start_cpu:",
+          )
+          for fragment in required_fragments:
+              if fragment not in patch_text:
+                  raise SystemExit(f"BCM2837 patch is missing required platform correlation: {fragment}")
+          if "processor_start(proc)" in patch_text or "pdSecondaryArrived" in patch_text:
+              raise SystemExit("BCM2837 must use XNU 12377 processor_boot, not obsolete processor_start-from-kext")
+          if "diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp" in patch_text:
+              raise SystemExit("Do not disable the legacy System Timer FIQ for BCM2835/6; BCM2837 uses its own QA7/ARMCTRL path")
+          cpuic_patch = pathlib.Path("patches/puredarwin-bcm2837-xnu-cpuic.patch").read_text()
+          for fragment in (
+              "PDArmCPUInterruptController::registerInterrupt",
+              "PDArmCPUInterruptController::unregisterInterrupt",
+              "IOCPUInterruptController::unregisterInterrupt(nub, source)",
+              "IOInterruptVector *vector = &vectors[0]",
+              "IOInterruptVector *vector = &vectors[source]",
+              "interruptActive",
+          ):
+              if fragment not in cpuic_patch:
+                  raise SystemExit(f"CPUIC patch is missing XNU-compatible lifecycle behavior: {fragment}")
+          handler_body = cpuic_patch.split("PDArmCPUInterruptController::handleInterrupt", 1)[1]
+          if "IOTakeLock" in handler_body or "IOUnlock" in handler_body:
+              raise SystemExit("CPUIC IRQ dispatch must not take a sleepable IOLock at interrupt level")
+          for fragment in ("vector->interruptActive = 1", "if (!vector->interruptRegistered)", "OSMemoryBarrier()"):
+              if fragment not in handler_body:
+                  raise SystemExit(f"CPUIC lockless dispatch/quiescence contract is missing: {fragment}")
+          if "while (vector->interruptActive) OSMemoryBarrier();" not in cpuic_patch:
+              raise SystemExit("CPUIC unregister must wait for an in-flight handler using the XNU active flag")
+          local_intc = pathlib.Path("iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp").read_text()
+          if "cpuIC->unregisterInterrupt" not in local_intc:
+              raise SystemExit("BCM2837LocalIntc must unregister every per-core CPUIC vector during rollback and stop")
+          pwm = pathlib.Path("iokit/BCM2837PWM/BCM2837PWM.cpp").read_text()
+          for fragment in (
+              "getModelName",
+              "raspberrypi,2-model-b-rev2",
+              "raspberrypi,3-model-b",
+              "raspberrypi,3-model-b-plus",
+              "setFunction(45, 1",
+          ):
+              if fragment not in pwm:
+                  raise SystemExit(f"BCM2837 PWM must select the board-specific GPIO pair from FDT: {fragment}")
+          local_armctrl = pathlib.Path("iokit/BCM2837InterruptController/BCM2837InterruptController.cpp").read_text()
+          if "fRegBase[kRegFIQControl] = 0;" not in local_armctrl:
+              raise SystemExit("BCM2837 ARMCTRL controller must clear the legacy system-timer FIQ locally")
+          for redundant_path in (
+              "src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h",
+              "src/Kernel/xnu/osfmk/arm64/proc_reg.h",
+              "src/Kernel/xnu/cmake/MakeInc.def.in",
+              "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
+              "src/Kernel/xnu/config/MASTER.arm64",
+              "src/Kernel/xnu/config/MASTER",
+          ):
+              if f"diff --git a/{redundant_path} " in patch_text:
+                  raise SystemExit(f"BCM2837 patch must reuse upstream support, not duplicate {redundant_path}")
+          if "diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h " not in patch_text:
+              raise SystemExit("BCM2837 patch must disable Apple SMP in the existing upstream SoC header")
+          if "bcm2837_arm" in patch_text or "BCM2837_ARM" in patch_text:
+              raise SystemExit("non-upstream BCM2837_ARM source group must not be introduced")
+          if "raspberrypi,3-model-a-plus" in patch_text or '"brcm,bcm2837"' in patch_text:
+              raise SystemExit("BCM2837 platform detection must be limited to Pi 2 v1.2, Pi 3B and Pi 3B+")
+          lines = patch_text.splitlines()
+          header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+          i = 0
+          new_file = False
+          hunks = 0
+          while i < len(lines):
+              if lines[i].startswith("diff --git "):
+                  new_file = False
+                  i += 1
+                  continue
+              if lines[i] == "--- /dev/null":
+                  new_file = True
+                  i += 1
+                  continue
+              if not lines[i].startswith("@@ "):
+                  i += 1
+                  continue
+              match = header.match(lines[i])
+              if not match:
+                  raise SystemExit(f"invalid hunk header at line {i + 1}: {lines[i]}")
+              old_expected = int(match.group(2) or 1)
+              new_expected = int(match.group(4) or 1)
+              old_seen = new_seen = context_seen = 0
+              i += 1
+              while i < len(lines) and not lines[i].startswith(("@@ ", "diff --git ")):
+                  line = lines[i]
+                  if line.startswith(" "):
+                      old_seen += 1
+                      new_seen += 1
+                      context_seen += 1
+                  elif line.startswith("-"):
+                      old_seen += 1
+                  elif line.startswith("+"):
+                      new_seen += 1
+                  elif line.startswith("\\"):
+                      pass
+                  else:
+                      raise SystemExit(f"invalid unified-diff line {i + 1}: {line!r}")
+                  i += 1
+              if (old_seen, new_seen) != (old_expected, new_expected):
+                  raise SystemExit(
+                      f"hunk count mismatch at line {i}: expected "
+                      f"{old_expected}/{new_expected}, got {old_seen}/{new_seen}"
+                  )
+              if context_seen == 0 and not new_file:
+                  raise SystemExit(f"zero-context hunk rejected by policy near line {i}")
+              hunks += 1
+          if hunks == 0:
+              raise SystemExit("no unified-diff hunks found")
+          print(f"validated {hunks} unified-diff hunks")
+          PY
+          git apply --stat patches/puredarwin-bcm2837-xnu-board.patch >/dev/null
+          git apply --stat patches/puredarwin-bcm2837-xnu-loader.patch >/dev/null
+
+      - name: Validate BCM2837 xnu-loader patch
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          path = pathlib.Path("patches/puredarwin-bcm2837-xnu-loader.patch")
+          patch = path.read_text()
+          for fragment in (
+              "src/devtree.c",
+              "src/devtree-fdt.c",
+              "XNU_LOADER_PLATFORM_BCM2837",
+              "dt_import_fdt",
+              "BCM2837_IRQ_KIND_ARMCTRL",
+              "BCM2837_IRQ_KIND_LOCAL",
+              "local-intc",
+              "interrupt-controller@40000000",
+              "interrupt-controller@7e00b200",
+              "bt-uart",
+              "uart1",
+              "brcm,bcm2835-aux-uart",
+              "0x7ff00002",
+              "0x215040",
+              "clock-frequency",
+              "current-speed",
+              "vmm-present",
+          ):
+              if fragment not in patch:
+                  raise SystemExit(f"xnu-loader patch missing BCM2837 integration: {fragment}")
+          lines = patch.splitlines()
+          header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+          i = 0
+          hunks = 0
+          current_file = None
+          while i < len(lines):
+              if lines[i].startswith("diff --git "):
+                  current_file = lines[i].split(" b/", 1)[1]
+                  i += 1
+                  continue
+              if not lines[i].startswith("@@ "):
+                  i += 1
+                  continue
+              current_header = lines[i]
+              match = header.match(lines[i])
+              if not match:
+                  raise SystemExit(f"invalid xnu-loader hunk header at line {i + 1}")
+              old_expected = int(match.group(2) or 1)
+              new_expected = int(match.group(4) or 1)
+              old_seen = new_seen = context = 0
+              i += 1
+              while i < len(lines) and not lines[i].startswith(("@@ ", "diff --git ")):
+                  line = lines[i]
+                  if line.startswith(" "):
+                      old_seen += 1
+                      new_seen += 1
+                      context += 1
+                  elif line.startswith("-"):
+                      old_seen += 1
+                  elif line.startswith("+"):
+                      new_seen += 1
+                  elif not line.startswith("\\"):
+                      raise SystemExit(f"invalid xnu-loader diff line {i + 1}")
+                  i += 1
+              if (old_seen, new_seen) != (old_expected, new_expected):
+                  raise SystemExit(f"xnu-loader hunk count mismatch near line {i}")
+              if not context and not (
+                  current_file == "src/devtree.c" and current_header == "@@ -14,0 +15,1 @@"
+              ):
+                  raise SystemExit(f"unexpected zero-context xnu-loader hunk near line {i}")
+              hunks += 1
+          if hunks < 5:
+              raise SystemExit(f"expected multiple xnu-loader integration hunks, found {hunks}")
+          local_irq = patch.split("static BOOLEAN bcm2837_flatten_irq", 1)[1].split("#endif", 1)[0]
+          if "cells != 2 || len % 8" not in local_irq or "be32(v + 8 * i)" not in local_irq:
+              raise SystemExit("BCM2836 local-intc must flatten its two-cell {IRQ, flags} specifiers")
+          if "flags != 4" not in local_irq:
+              raise SystemExit("BCM2837 QA7 local interrupt sources must retain level-high trigger semantics")
+          if "cells != 2" not in local_irq or "bank == 0 && bit < 8" not in local_irq:
+              raise SystemExit("BCM2835 ARMCTRL must flatten its two-cell {bank, bit} specifiers")
+          extended_irq = patch.split("static BOOLEAN split_interrupts_extended", 1)[1].split("#if defined(__riscv)", 1)[0]
+          if "irq_controller_info(phandle, NULL, &kind)" not in extended_irq:
+              raise SystemExit("interrupts-extended must identify BCM2837 interrupt-controller type")
+          if "bcm2837_flatten_irq(kind, cells" not in extended_irq:
+              raise SystemExit("interrupts-extended must flatten BCM2837 IRQ specifiers before IOKit import")
+          print(f"validated {hunks} xnu-loader hunks and BCM2837 IRQ/extended-IRQ encodings")
+          PY
+
+      - name: Verify pinned loader override
+        run: |
+          grep -Fq 'https://github.com/PureDarwin/PureDarwin.git' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'PD_COMMIT="${PD_COMMIT:-bc192982c6630fb340769a385f0df447b0c4cb60}"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq '"rev": "6571c6efb88341f5ddcf888654decc72352a71e8"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq '5e6f1107a0629f6604490e161ac004df235a470e' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq -- '--override-input xnu-loader' tools/build_puredarwin2026_rpi3_boot.sh
+
+      - name: Verify Raspberry Pi-only PureDarwin Nix composition
+        run: |
+          git apply --stat patches/puredarwin-bcm2837-nix-image.patch >/dev/null
+          grep -Fq 'splitBaseSystemArm64Bcm2837Minimal' patches/puredarwin-bcm2837-nix-image.patch
+          grep -Fq '+    splitBaseSystemArm64Bcm2837Minimal' patches/puredarwin-bcm2837-nix-image.patch
+          grep -Fq 'kernel = kernelArm64Bcm2837Build;' patches/puredarwin-bcm2837-nix-image.patch
+          grep -Fq 'baseSystem = splitBaseSystemArm64Bcm2837Minimal;' patches/puredarwin-bcm2837-nix-image.patch
+          if grep -E '^[+].*(IOPCIFamily|IOVirtIO|RavynAHCI|IONVME|PDTegra|PDSun50i|PDQcom|PDPowerVR|PDSun60i|PDArmPCI|PDEcamPCI)' patches/puredarwin-bcm2837-nix-image.patch; then
+            echo "non-Raspberry KEXT added to the BCM2837 image patch" >&2
+            exit 1
+          fi
+          if grep -nE 'xnu-7195|iPhoneOS' compile_flags.txt coreaudio/PLAN.md devicetrees/rpi3.dts; then
+            echo "legacy XNU 7195 or iPhoneOS target reference remains" >&2
+            exit 1
+          fi
+
+      - name: Verify pinned firmware fallback and FAT round-trip checks
+        run: |
+          grep -Fq 'https://raw.githubusercontent.com/raspberrypi/firmware/$FIRMWARE_COMMIT/boot/$asset' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'https://cdn.jsdelivr.net/gh/raspberrypi/firmware@$FIRMWARE_COMMIT/boot/$asset' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq -- '--retry 2 --retry-all-errors --retry-delay 3 --retry-max-time 60' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'firmware_tmp="$FIRMWARE_DIR/.$asset.download"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'mcopy -o -i "$ESP_SPEC" "::/$required" "$verify"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'cmp -s "$expected" "$verify"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'mcopy -o -i "$ESP_SPEC" "::/EFI/BOOT/$required" "$verify"' tools/build_puredarwin2026_rpi3_boot.sh
+          if grep -Fq 'grep -Fqi "$required" "$OUT_DIR/efi-partition.txt"' tools/build_puredarwin2026_rpi3_boot.sh; then
+            echo "FAT file verification must not depend on mdir's 8.3 display names" >&2
+            exit 1
+          fi
+
+      - name: Verify Raspberry Pi firmware FDT handoff
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          script = pathlib.Path("tools/build_puredarwin2026_rpi3_boot.sh").read_text()
+          match = re.search(r"^BOOT_COMMAND='([^']*)'$", script, re.M)
+          if not match:
+              raise SystemExit("missing U-Boot BOOT_COMMAND")
+          command = match.group(1)
+          if "${fdt_addr}" not in command or "${fdtcontroladdr}" in command:
+              raise SystemExit("EFI must receive the firmware FDT via fdt_addr, never U-Boot's control FDT")
+          if "test -n \"${fdt_addr}\"" not in command:
+              raise SystemExit("EFI boot must fail closed when the firmware FDT is missing")
+          print("validated firmware-provided FDT handoff")
+          PY
+
+      - name: Verify BCM2837 mini-UART clock and device-tree handoff
+        run: |
+          grep -Fq 'enable_uart=1' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'core_freq=250' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq '0x7ff00002' patches/puredarwin-bcm2837-xnu-loader.patch
+          grep -Fq 'brcm,bcm2835-aux-uart' patches/puredarwin-bcm2837-xnu-loader.patch
+
+      - name: Shell syntax
+        run: |
+          bash -n tools/build_puredarwin2026_rpi3_boot.sh
+          python3 -m py_compile tools/apply_puredarwin_cpuic_patch.py
+          python3 - <<'PY'
+          import pathlib
+          script = pathlib.Path("tools/build_puredarwin2026_rpi3_boot.sh").read_text()
+          in_expanding_heredoc = False
+          heredocs = 0
+          for line in script.splitlines():
+              if line.startswith('cat > "') and line.endswith("<<EOF"):
+                  in_expanding_heredoc = True
+                  heredocs += 1
+                  continue
+              if in_expanding_heredoc and line == "EOF":
+                  in_expanding_heredoc = False
+                  continue
+              if in_expanding_heredoc:
+                  for index, char in enumerate(line):
+                      if char == "`" and (index == 0 or line[index - 1] != "\\"):
+                          raise SystemExit("unescaped backtick in an expanding heredoc would execute as a shell command")
+          if in_expanding_heredoc or heredocs < 2:
+              raise SystemExit("generated README/release-note heredocs were not found or not closed")
+          print("validated literal Markdown in generated release metadata")
+          PY
+          test -x tools/build_puredarwin2026_rpi3_boot.sh
+          test ! -e iokit/BCM2837CPU
+          grep -Fq 'OUT_DIR="$(cd "$OUT_DIR" && pwd)"' tools/build_puredarwin2026_rpi3_boot.sh
+
+  bcm2837-bootstrap-build:
+    needs: static-contracts
+    if: github.event_name != 'pull_request'
+    name: Build PureDarwin 2026 Raspberry Pi 2/3/3B+ BCM2837 bootstrap image
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential curl file flex gcc-aarch64-linux-gnu \
+            gdisk libgnutls28-dev mtools libncurses-dev libssl-dev python3-dev swig xz-utils
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            extra-substituters = https://hydra.lab004.dev
+            extra-trusted-public-keys = hydra.lab004.dev-1:gPXVaEarmWgIFDuqmpf+9gXetBCC9jxzkZg+CZ8cC+M=
+
+      - name: Build bootstrap disk image and Raspberry Pi boot firmware
+        env:
+          CROSS_COMPILE: aarch64-linux-gnu-
+          OUT_DIR: build/puredarwin-2026-rpi3-boot
+        run: |
+          set +e
+          bash tools/build_puredarwin2026_rpi3_boot.sh > puredarwin-build.log 2>&1
+          build_status=$?
+          tail -n 300 puredarwin-build.log
+          if [ "$build_status" -ne 0 ]; then
+            tail -n 300 puredarwin-build.log > puredarwin-build-failure-tail.log
+          fi
+          exit "$build_status"
+
+      - name: Upload concise build failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: puredarwin-build-failure-diagnostics
+          path: |
+            puredarwin-build-failure-tail.log
+            build/puredarwin-2026-rpi3-boot/nix-build-failure.log
+          if-no-files-found: ignore
+          compression-level: 9
+
+      - name: Upload reproducible build outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: puredarwin-2026-rpi-bcm2837-image
+          path: |
+            build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img
+            build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img.xz
+            build/puredarwin-2026-rpi3-boot/u-boot.bin
+            build/puredarwin-2026-rpi3-boot/README.txt
+            build/puredarwin-2026-rpi3-boot/RELEASE_NOTES.md
+            build/puredarwin-2026-rpi3-boot/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+

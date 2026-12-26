@@ -1,22 +1,12 @@
-# System daemon roadmap
+# Userland necessário ao PureDarwin Raspberry Pi
 
-**Migrated to Linear, 2026-08-31.** This file's real remaining work (the
-launchd PID-1 boot-path follow-ons — forked children not reaching `exec`,
-the real `login(1)` port, wiring the real getty→login→PAM→shell chain,
-`tools/init_binary/init.c`'s disposition decision; `notifyd`; `cron`'s
-unresolved startup SIGSEGV; `ntpd`; and all of Phase 10's Tier 2/3
-daemons — `configd`, `DiskArbitration`, `mDNSResponder`, `PowerManagement`)
-now each have their own individually-detailed Linear issue in the
-**Darwin** project (team **DAR**), with a `bug` label, a native priority,
-and at least one system-area label (`launchd`, `daemon`, `dyld`,
-`pid1-init`, `auth`, `network`, `storage`). Search Linear for these
-instead of this file going forward.
+O userland deve ser compatível com Darwin 25/XNU 12377 e funcionar nos três modelos BCM2837 suportados.
 
-Most of this document's content (Phases A-D's real dyld port, the full
-static-to-dylib migration steps 1-5, Phase 6.6/6.7/6.8's critical-path
-gap-closing passes, and Phase 9's CoreFoundation port) was already marked
-DONE/CLOSED at the time of migration — real, valuable debugging/decision
-history, not new work, so it was archived rather than re-filed.
+A ordem é determinada pelo boot e pelas dependências:
+1. launchd como PID 1 e montagem da raiz.
+2. dyld, libSystem e interfaces Mach/syscall usadas pelos processos essenciais.
+3. serviços de console, logging, device discovery e permissões.
+4. configd e serviços de rede, respeitando a presença/ausência dos dispositivos por placa.
+5. serviços de áudio, Bluetooth e interface gráfica somente depois de seus drivers e frameworks estarem integrados.
 
-The full verbatim final content of this file is archived in
-`docs/historic/daemon-roadmap.md`.
+Cada serviço precisa ser reconstruído ou validado contra a ABI Darwin 25. Um teste de userland em emulador não comprova a operação de periféricos físicos.

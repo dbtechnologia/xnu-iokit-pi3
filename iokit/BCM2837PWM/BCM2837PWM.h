@@ -1,12 +1,12 @@
 /*
  * Driver for the BCM2835/2837 PWM block, used as a two-channel audio sink
- * (the Pi 3's 3.5mm jack is PWM0/PWM1 on GPIO40/41). DARW-314.
+ * (Pi 2 v1.2: GPIO40/45; Pi 3B and 3B+: GPIO40/41).
  *
  * Facts and where they come from:
  *   - Block at bus 0x7e20c000, 0x28 bytes, one controller with two
  *     channels: third_party/u-boot/arch/arm/dts/bcm283x.dtsi:534
  *     (pwm@7e20c000, reg <0x7e20c000 0x28>).
- *   - Pi 3 wiring: GPIO40 = PWM0_OUT and GPIO41 = PWM1_OUT, ALT0
+ *   - Board wiring from the firmware FDT: Pi 2 v1.2 uses GPIO40 = PWM0_OUT\n *     and GPIO45 = PWM1_OUT; Pi 3B and 3B+ use GPIO40/41, ALT0
  *     (bcm283x.dtsi:297,309 pwm0_gpio40/pwm1_gpio41 = BCM2835_FSEL_ALT0;
  *     bcm2837-rpi-3-b.dts:103-104 pin names, :120-123 the pwm node using
  *     them).
@@ -49,7 +49,7 @@ public:
 	virtual bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
 	virtual void stop(IOService *provider) APPLE_KEXT_OVERRIDE;
 
-	// Sets the PWM clock for `rateHz` stereo frames/s, muxes GPIO40/41, and
+	// Sets the PWM clock for `rateHz` stereo frames/s, muxes the board-specific GPIO40/PWM1 pair, and
 	// programs both channels (FIFO + DMA mode, not yet enabled). Output idles
 	// low while disabled (DAT is unused in FIFO mode), so enabling/disabling
 	// steps the line; the engine ramps its first/last samples. *rngOut is the range (one frame = rng clocks) and

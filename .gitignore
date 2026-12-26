@@ -26,26 +26,19 @@ tools/libinfo_custom/host_test
 tools/libinfo_custom/crypt_des_host_test
 tools/libinfo_custom/*.o
 
-# Phase 5 provisioning tool -- build artifact, rebuild via
-# tools/pwtool/build.py (fully static, freestanding Mach-O -- same
-# build shape formerly cited via tools/init_binary/init.c, retired
-# 2026-08-31)
+# Raspberry Pi image provisioning utility -- local build artifacts only;
+# regenerate with tools/pwtool/build.py.
 tools/pwtool/pwtool.macho
 tools/pwtool/host_test
 tools/pwtool/*.o
 
-# Phase 7.5 real-bsdthread_create smoke test -- build artifact, rebuild via
-# tools/pthread_kthread_test/build.py (same build shape as pwtool above)
+# XNU ARM64 pthread kernel-ABI smoke test -- local build artifact only.
 tools/pthread_kthread_test/pthread_kthread_test.macho
 
-# Phase 7.5 real workq_* thread-stack hooks smoke test -- build artifact,
-# rebuild via tools/workq_kthread_test/build.py (same build shape as
-# pwtool above)
+# XNU ARM64 workq/thread-stack kernel-ABI smoke test -- local build artifact only.
 tools/workq_kthread_test/workq_kthread_test.macho
 
-# Phase 7.5 real ulock_wait/ulock_wake blocking-handoff smoke test -- build
-# artifact, rebuild via tools/ulock_kthread_test/build.py (same build
-# shape as pwtool above)
+# XNU ARM64 ulock blocking-handoff kernel-ABI smoke test -- local build artifact only.
 tools/ulock_kthread_test/ulock_kthread_test.macho
 
 # Downloaded precompiled binaries and local QEMU test scaffolding -

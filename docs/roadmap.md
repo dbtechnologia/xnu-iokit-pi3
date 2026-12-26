@@ -1,26 +1,16 @@
-# Roadmap
+# Plano de trabalho — Raspberry Pi BCM2837
 
-**Migrated to Linear, 2026-08-31.** This file's real remaining work
-("Known bugs" — superseded by `docs/backlog.md`'s own migration; "Known
-stubbings/stand-ins" real gaps; "Remaining future work" — Phase 4.6 items
-7/9/11, bash completion/Libinfo gaps, Phase 5's account-provisioning
-tools and `su` setuid helper, Phase 7a-7d, and Phase 8's full
-package-manager library sequence) now each have their own
-individually-detailed Linear issue in the **Darwin** project (team
-**DAR**), with a `bug` label, a native priority, and at least one
-system-area label. Search Linear for these instead of this file going
-forward.
+O trabalho ativo é a migração PureDarwin 2026 para Pi 2 Model B v1.2, Pi 3 Model B e Pi 3 Model B+.
 
-For kernel-boot-chain status, driver architecture, and how the phases fit
-together, see `architecture.md` and `CLAUDE.md`'s project overview.
+Ordem de execução:
 
-The full verbatim final content of this file is archived in
-`docs/historic/roadmap.md`'s "Fourth archive pass, 2026-08-31" section;
-`docs/historic/roadmap.md` overall still has the complete phase-by-phase
-narrative history (exact bugs found and fixed, exact QEMU-verified
-transcripts) for Phases 1 through 9.
+1. **Base de build:** fixar fontes, aplicar patches limpos, gerar configuração XNU e compilar kernel/KC.
+2. **Boot:** firmware, U-Boot, FDT, EFI loader, mapa de memória, UART e SD.
+3. **Kernel/IOKit:** CPUIC, QA7/ARMCTRL, timer/FIQ, IPI, SMP, MMIO e DMA.
+4. **Armazenamento:** SDHCI/SD host, filesystem e montagem da raiz.
+5. **Periféricos comuns:** USB/DWC2, hubs, Ethernet e áudio.
+6. **Periféricos opcionais/por placa:** CYW43438 no Pi 3B; CYW43455 e BCM4345C0 no Pi 3B+; ausência de rádio no Pi 2 v1.2; LAN9514 versus LAN7515/LAN7800; PWM/GPIO.
+7. **Userland e frameworks:** ABI Darwin 25, dyld, libSystem, launchd e serviços necessários; validar Foundation, Objective-C runtime e AppKit oficiais quando a interface gráfica for habilitada.
+8. **Aceitação:** build limpo e boot físico individual em cada um dos três modelos.
 
-Daemon-specific work (launchd, syslogd, notifyd, cron, ntpd, configd, and
-the rest of the Tier 2/3 daemon inventory) lived in `docs/daemon-roadmap.md`,
-which was migrated and retired the same pass — see
-`docs/historic/daemon-roadmap.md`.
+Cada etapa deve fechar as correlações entre fonte, header, configuração, build manifest, símbolos, FDT, provider IOKit e consumidor antes de avançar. Não repetir builds integrais para falhas estáticas já conhecidas.

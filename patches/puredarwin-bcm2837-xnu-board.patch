@@ -1,0 +1,616 @@
+diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h b/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h
+--- a/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h
++++ b/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h
+@@ -6,4 +6,5 @@
+ #define NO_MONITOR 1
+ #define NO_ECORE 1
+ 
++#undef USE_APPLEARMSMP
+ #define BCM2837
+diff --git a/src/Kernel/xnu/pexpert/pexpert/arm/protos.h b/src/Kernel/xnu/pexpert/pexpert/arm/protos.h
+--- a/src/Kernel/xnu/pexpert/pexpert/arm/protos.h
++++ b/src/Kernel/xnu/pexpert/pexpert/arm/protos.h
+@@ -52,3 +52,4 @@
+ 	SERIAL_PD_RAMLOG=0x20,
+-	SERIAL_PD_GENI=0x40
++	SERIAL_PD_GENI=0x40,
++	SERIAL_BCM2837_MINIUART=0x80
+ } serial_device_t;
+diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm/pe_serial.c
+--- a/src/Kernel/xnu/pexpert/arm/pe_serial.c
++++ b/src/Kernel/xnu/pexpert/arm/pe_serial.c
+@@ -732,3 +732,157 @@
+ #endif /* PL011_UART */
+ 
++#if defined(BCM2837)
++#define BCM2837_PERIPHERAL_BUS_BASE 0x7e000000ULL
++#define BCM2837_AUX_ENABLES       0x04
++#define BCM2837_AUX_MU_IO         0x40
++#define BCM2837_AUX_MU_IER        0x44
++#define BCM2837_AUX_MU_IIR        0x48
++#define BCM2837_AUX_MU_LCR        0x4c
++#define BCM2837_AUX_MU_MCR        0x50
++#define BCM2837_AUX_MU_LSR        0x54
++#define BCM2837_AUX_MU_CNTL       0x60
++#define BCM2837_AUX_MU_BAUD       0x68
++#define BCM2837_AUX_LSR_DATA_READY (1u << 0)
++#define BCM2837_AUX_LSR_TX_EMPTY   (1u << 5)
++static vm_offset_t bcm2837_miniuart_base;
++static uint32_t bcm2837_miniuart_clock_hz = 250000000u;
++static uint32_t bcm2837_miniuart_baud = 115200u;
++
++static inline uint32_t
++bcm2837_miniuart_read(uint32_t offset)
++{
++    return ml_io_read32((uintptr_t)(bcm2837_miniuart_base + offset));
++}
++
++static inline void
++bcm2837_miniuart_write(uint32_t offset, uint32_t value)
++{
++    ml_io_write32((uintptr_t)(bcm2837_miniuart_base + offset), value);
++}
++
++static unsigned int
++bcm2837_miniuart_transmit_ready(void)
++{
++    return (bcm2837_miniuart_read(BCM2837_AUX_MU_LSR) &
++        BCM2837_AUX_LSR_TX_EMPTY) != 0;
++}
++
++static void
++bcm2837_miniuart_transmit_data(uint8_t c)
++{
++    bcm2837_miniuart_write(BCM2837_AUX_MU_IO, c);
++}
++
++static unsigned int
++bcm2837_miniuart_receive_ready(void)
++{
++    return (bcm2837_miniuart_read(BCM2837_AUX_MU_LSR) &
++        BCM2837_AUX_LSR_DATA_READY) != 0;
++}
++
++static uint8_t
++bcm2837_miniuart_receive_data(void)
++{
++    return (uint8_t)bcm2837_miniuart_read(BCM2837_AUX_MU_IO);
++}
++
++static void
++bcm2837_miniuart_init(void)
++{
++    if (bcm2837_miniuart_base == 0 || bcm2837_miniuart_baud == 0 ||
++        bcm2837_miniuart_clock_hz < 8u * bcm2837_miniuart_baud) {
++        panic("BCM2837 mini-UART has invalid mapping or clock");
++    }
++
++    /* Enable AUX mini-UART without disturbing the other AUX functions. */
++    uint32_t enables = bcm2837_miniuart_read(BCM2837_AUX_ENABLES);
++    bcm2837_miniuart_write(BCM2837_AUX_ENABLES, enables | 1u);
++
++    /* Polled early console: no UART interrupts, clear both FIFOs, 8-N-1. */
++    bcm2837_miniuart_write(BCM2837_AUX_MU_IER, 0);
++    bcm2837_miniuart_write(BCM2837_AUX_MU_IIR, 0xc6);
++    bcm2837_miniuart_write(BCM2837_AUX_MU_LCR, 3);
++    bcm2837_miniuart_write(BCM2837_AUX_MU_MCR, 0);
++
++    /* AUX mini-UART baud = core_clock / (8 * (baud_reg + 1)). */
++    uint32_t divisor = (uint32_t)(((uint64_t)bcm2837_miniuart_clock_hz +
++        (4ULL * bcm2837_miniuart_baud)) / (8ULL * bcm2837_miniuart_baud));
++    if (divisor == 0 || divisor > 0x10000u) {
++        panic("BCM2837 mini-UART baud divisor out of range");
++    }
++    bcm2837_miniuart_write(BCM2837_AUX_MU_BAUD, divisor - 1u);
++    bcm2837_miniuart_write(BCM2837_AUX_MU_CNTL, 3);
++}
++
++static SECURITY_READ_ONLY_LATE(struct pe_serial_functions) bcm2837_miniuart_serial_functions =
++{
++    .init = bcm2837_miniuart_init,
++    .transmit_ready = bcm2837_miniuart_transmit_ready,
++    .transmit_data = bcm2837_miniuart_transmit_data,
++    .receive_ready = bcm2837_miniuart_receive_ready,
++    .receive_data = bcm2837_miniuart_receive_data,
++    .device = SERIAL_BCM2837_MINIUART
++};
++
++static void
++bcm2837_miniuart_setup(const DeviceTreeNode *const devicetree_node)
++{
++    const void *reg;
++    unsigned int reg_size;
++    uint64_t block_offset, block_size, aux_phys_offset;
++    const uint32_t *property;
++    unsigned int property_size;
++
++    if (SecureDTGetProperty(devicetree_node, "reg", (const void **)&reg,
++        &reg_size) != kSuccess) {
++        panic("Unable to find the reg property on the BCM2837 mini-UART node");
++    }
++    /* The loader's synthetic /arm-io/uart1 node uses two native-endian
++     * uint64_t cells. The raw firmware /soc node uses two uint32_t cells. */
++    if (reg_size == 2 * sizeof(uint64_t)) {
++        const uint64_t *reg64 = (const uint64_t *)reg;
++        block_offset = reg64[0];
++        block_size = reg64[1];
++        if (block_offset < BCM2837_AUX_MU_IO || block_size < 0x40) {
++            panic("BCM2837 mini-UART has an invalid /arm-io register window");
++        }
++        aux_phys_offset = block_offset - BCM2837_AUX_MU_IO;
++    } else if (reg_size == 2 * sizeof(uint32_t)) {
++        const uint32_t *reg32 = (const uint32_t *)reg;
++        block_offset = reg32[0];
++        block_size = reg32[1];
++        if (block_offset < BCM2837_PERIPHERAL_BUS_BASE + BCM2837_AUX_MU_IO ||
++            block_size < 0x40) {
++            panic("BCM2837 mini-UART has an invalid /soc register window");
++        }
++        aux_phys_offset = block_offset - BCM2837_PERIPHERAL_BUS_BASE -
++            BCM2837_AUX_MU_IO;
++    } else {
++        panic("BCM2837 mini-UART reg must be 64-bit /arm-io or 32-bit /soc cells");
++    }
++
++    if (SecureDTGetProperty(devicetree_node, "clock-frequency",
++        (const void **)&property, &property_size) == kSuccess) {
++        assert(property_size == sizeof(*property));
++        bcm2837_miniuart_clock_hz = *property;
++    }
++    if (SecureDTGetProperty(devicetree_node, "current-speed",
++        (const void **)&property, &property_size) == kSuccess) {
++        assert(property_size == sizeof(*property));
++        bcm2837_miniuart_baud = *property;
++    }
++
++    const vm_offset_t soc_base_phys = pe_arm_get_soc_base_phys();
++    bcm2837_miniuart_base = ml_io_map(soc_base_phys +
++        (vm_offset_t)aux_phys_offset,
++        (vm_size_t)(block_size + BCM2837_AUX_MU_IO));
++    if (bcm2837_miniuart_base == 0) {
++        panic("Unable to map the BCM2837 AUX mini-UART registers");
++    }
++
++    register_serial_functions(&bcm2837_miniuart_serial_functions);
++}
++#endif
++
++
+ #ifdef DW_APB_UART
+@@ -1244,6 +1398,9 @@
+ #ifdef PL011_UART
+ 	{ .compatible = "arm,pl011", .setup = pl011_uart_setup },
+ #endif // PL011_UART
++#if defined(BCM2837)
++	{ .compatible = "brcm,bcm2835-aux-uart", .setup = bcm2837_miniuart_setup },
++#endif
+ #ifdef DW_APB_UART
+ 	{ .compatible = "snps,dw-apb-uart", .setup = dw_apb_uart_setup },
+ 	{ .compatible = "nvidia,tegra210-uart", .setup = tegra_uart_setup },
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
+@@ -1,6 +1,7 @@
+ // Copyright (c) 2026 The PureDarwin Project, SPDX-License-Identifier: MPL-2.0 OR BSD-2-Clause
+ #include "PDArmCPU.h"
+ #include "PDArmGIC.h"
++#include "BCM2837LocalIntc.h"
+ #include "PDSun50iUSB.h"
+ #include <IOKit/IOLib.h>
+ #include <IOKit/IOBufferMemoryDescriptor.h>
+@@ -10,6 +11,9 @@
+ #include <arm/cpu_topology.h>
++#include <IOKit/IOMemoryDescriptor.h>
+ #include <pexpert/pexpert.h>
+ 
++bool pd_platform_is_bcm2837(void);
++
+ #define PD_LOG(...) do { if (ml_get_interrupts_enabled()) { IOLog(__VA_ARGS__); } } while (0)
+ 
+ // PSCI 0.2+: CPU_ON takes the target MPIDR, a physical entry point and a context id.
+@@ -24,7 +28,29 @@
+ 
+ static IOCPUInterruptController *gPDCpuIC;
+ static unsigned int gPDCpuCount = 1;
++static IOMemoryMap *gPDBcm2837SpinTableMap;
++static volatile uint64_t *gPDBcm2837SpinTable;
+ 
++static volatile uint64_t *
++pd_bcm2837_spin_table(void)
++{
++	if (gPDBcm2837SpinTable == NULL) {
++		IOMemoryDescriptor *memory = IOMemoryDescriptor::withPhysicalAddress(
++		    0, 0x1000, kIODirectionInOut);
++		if (memory == NULL) {
++			return NULL;
++		}
++		gPDBcm2837SpinTableMap = memory->map(kIOMapCopybackCache);
++		memory->release();
++		if (gPDBcm2837SpinTableMap == NULL) {
++			return NULL;
++		}
++		gPDBcm2837SpinTable = (volatile uint64_t *)
++		    (gPDBcm2837SpinTableMap->getVirtualAddress() + 0xd8);
++	}
++	return gPDBcm2837SpinTable;
++}
++
+ void
+ PDArmCPU::setCPUCount(unsigned int count)
+ {
+@@ -391,6 +417,13 @@
+ 		return;
+ 	}
+ 
++	if (pd_platform_is_bcm2837()) {
++		/* BCM2837 uses QA7 local interrupts, not an ARM GIC. */
++		pd_enable_cpu_interrupt(cpuIC, this, pdCpuNumber);
++		setCPUState(kIOCPUStateRunning);
++		return;
++	}
++
+ 	if (pdCpuNumber != 0) {
+ 		PDArmGIC_init_cpu(pdCpuNumber);
+ 		pd_enable_cpu_interrupt(cpuIC, this, pdCpuNumber);
+@@ -430,8 +463,9 @@
+ 		return KERN_FAILURE;
+ 	}
+ 	// at EL2 on an Apple SoC there is no EL3 monitor: start cores the way iBoot leaves them to be
++	bool bcm2837 = pd_platform_is_bcm2837();
+ 	bool apple_direct = pd_is_apple_soc() && (__builtin_arm_rsr64("CurrentEL") >> 2) == 2;
+-	if (!apple_direct && !pd_psci_available()) {
++	if (!bcm2837 && !apple_direct && !pd_psci_available()) {
+ 		PD_LOG("PD-CPU: cpu %u not started, PSCI_VERSION failed\n", pdCpuNumber);
+ 		return KERN_FAILURE;
+ 	}
+@@ -456,8 +490,10 @@
+ 	lit[1] = (uint64_t)arg_paddr;
+ 	lit[2] = (uint64_t)start_paddr;
+ 	lit[3] = tramp_pa + PD_TRAMP_MARKER_OFF;
+-	// a VHE host kernel (EL2) keeps its secondaries at EL2 too: HCR_EL2 E2H | TGE | RW
+-	lit[4] = (__builtin_arm_rsr64("CurrentEL") >> 2) == 2 ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
++	// Cortex-A53 reports VH=0; only VHE-capable non-BCM2837 CPUs remain at EL2.
++	uint64_t mmfr1 = __builtin_arm_rsr64("ID_AA64MMFR1_EL1");
++	bool vhe_supported = ((mmfr1 >> 8) & 0xf) != 0;
++	lit[4] = (!bcm2837 && vhe_supported && (__builtin_arm_rsr64("CurrentEL") >> 2) == 2) ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
+ 	*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) = 0;
+ 
+ 	// by VA: a phys-mode flush panics for any PA outside the kernel's single physical window
+@@ -470,14 +506,29 @@
+ 	flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_diag[0]),
+ 	    sizeof(pd_smp_diag), 1);
+ 
+-	if (apple_direct) {
++	if (bcm2837) {
++		volatile uint64_t *spin_table = pd_bcm2837_spin_table();
++		uint32_t core = pdPhysId & 0x3;
++		if (core == 0 || core >= 4 || spin_table == NULL || spin_table[core] != 0) {
++			ret = -1;
++		} else {
++			/* FDT reg carries cluster Aff1; the firmware spin-table is indexed by Aff0. */
++			spin_table[core] = tramp_pa;
++			/* The spin-table is normal RAM: clean the cache line before waking the core. */
++			flush_dcache64((addr64_t)(uintptr_t)&spin_table[core], sizeof(uint64_t), 0);
++			__asm__ volatile ("dsb sy" ::: "memory");
++			__asm__ volatile ("sev");
++			ret = 0;
++		}
++	} else if (apple_direct) {
+ 		ret = pd_apple_cpu_start(pdCpuNumber, pdPhysId, tramp_pa) ? 0 : -1;
+ 	} else {
+ 		ret = pd_psci_call(PSCI_FN64_CPU_ON, pdPhysId, tramp_pa, pdCpuNumber,
+ 		    pd_psci_use_smc);
+ 	}
+-	PD_LOG("PD-CPU: PSCI CPU_ON cpu %u mpidr 0x%x tramp 0x%llx entry 0x%llx args 0x%llx data 0x%llx -> %lld\n",
+-	    pdCpuNumber, pdPhysId, (unsigned long long)tramp_pa,
++	PD_LOG("PD-CPU: cpu %u start via %s mpidr 0x%x tramp 0x%llx entry 0x%llx args 0x%llx data 0x%llx -> %lld\n",
++	    pdCpuNumber, bcm2837 ? "BCM2837 spin-table" : (apple_direct ? "Apple direct" : "PSCI"),
++	    pdPhysId, (unsigned long long)tramp_pa,
+ 	    (unsigned long long)start_paddr, (unsigned long long)lit[0],
+ 	    (unsigned long long)arg_paddr, (long long)ret);
+ 
+@@ -492,9 +543,12 @@
+ 			}
+ 			IOSleep(10);
+ 		}
++		bool marker_reached = (*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) == 0xd1);
+ 		PD_LOG("PD-CPU: cpu %u trampoline marker %s after %u ms\n", pdCpuNumber,
+-		    (*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) == 0xd1) ? "reached" : "NOT reached",
+-		    i * 10);
++		    marker_reached ? "reached" : "NOT reached", i * 10);
++		if (!marker_reached) {
++			ret = -1;
++		}
+ 
+ 		for (i = 0; i < 100; i++) {
+ 			flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_marker),
+@@ -531,7 +585,11 @@
+ 	PDArmCPU *t = OSDynamicCast(PDArmCPU, target);
+ 
+ 	if (t != NULL) {
+-		PDArmGIC_send_ipi(t->pdPhysId);
++		if (pd_platform_is_bcm2837()) {
++			(void)BCM2837LocalIntc::sendIPI(t->pdPhysId & 0x3);
++		} else {
++			PDArmGIC_send_ipi(t->pdPhysId);
++		}
+ 	}
+ }
+ 
+@@ -552,7 +610,7 @@
+ 
+ 	// Map this CPU's redistributor frame here, on the boot CPU:
+ 	// the secondary reaches initCPU() with interrupts masked, where mapping is not safe
+-	if (PDArmGIC_present() && !PDArmGIC_map_cpu(cpu, phys_id)) {
++	if (!pd_platform_is_bcm2837() && PDArmGIC_present() && !PDArmGIC_map_cpu(cpu, phys_id)) {
+ 		PD_LOG("PD-CPU: no redistributor frame for cpu %u\n", cpu);
+ 		return false;
+ 	}
+@@ -577,11 +635,16 @@
+ 		PD_LOG("PD-CPU: ml_processor_register failed for cpu %u\n", cpu);
+ 		return false;
+ 	}
++	if (pd_platform_is_bcm2837()) {
++		BCM2837LocalIntc::setIPIHandler(ipi);
++	}
+ 	if (boot) {
+ 		return startCommon();
+ 	}
+ 
+-	setCPUState(kIOCPUStateUninitalized);
++	if (!pd_platform_is_bcm2837()) {
++		setCPUState(kIOCPUStateUninitalized);
++	}
+ 	registerService();
+ 	return true;
+ }
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
+@@ -8,6 +8,12 @@
+     PDArmGICController.cpp
+     PDAppleAIC.cpp
+     PDBcm2835IC.cpp
++    BCM2837LocalIntc.cpp
++    BCM2837InterruptController.cpp
++    BCM2837ArmIO.cpp
++    BCM2837Mailbox.cpp
++    BCM2837SDHCI.cpp
++    BCM2837SDIODevice.cpp
+     PDSun50iUSB.cpp
+     PDSun50iWatchdog.cpp
+     PDTegraWatchdog.cpp
+@@ -18,3 +24,5 @@
+ )
++target_include_directories(PDArmPlatformExpert PRIVATE
++    ${CMAKE_CURRENT_SOURCE_DIR}/../../Storage/IOStorageFamily/include)
+ 
+ install(TARGETS PDArmPlatformExpert DESTINATION System/Library/Extensions COMPONENT BaseSystem)
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
+@@ -20,61 +20,102 @@
+ 	<string>1</string>
+ 	<key>IOKitPersonalities</key>
+ 	<dict>
++		<key>PureDarwin Raspberry Pi 3 platform</key>
+-		<key>PureDarwin Apple ARM platform</key>
+ 		<dict>
+ 			<key>CFBundleIdentifier</key>
+ 			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
+ 			<key>IOClass</key>
++			<string>PDArmPlatformExpert</string>
+-			<string>PDAppleARMPlatformExpert</string>
+ 			<key>IONameMatch</key>
++			<string>raspberrypi,3-model-b</string>
+-			<string>AppleARM</string>
+ 			<key>IOProbeScore</key>
+ 			<string>10000</string>
+ 			<key>IOProviderClass</key>
+ 			<string>IOPlatformExpertDevice</string>
+ 		</dict>
++		<key>PureDarwin Raspberry Pi 2 Model B v1.2 platform</key>
+-		<key>PureDarwin ARM platform</key>
+ 		<dict>
+ 			<key>CFBundleIdentifier</key>
+ 			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
+ 			<key>IOClass</key>
+ 			<string>PDArmPlatformExpert</string>
+ 			<key>IONameMatch</key>
++			<string>raspberrypi,2-model-b-rev2</string>
+-			<string>ACPI</string>
+ 			<key>IOProbeScore</key>
+ 			<string>10000</string>
+ 			<key>IOProviderClass</key>
+ 			<string>IOPlatformExpertDevice</string>
+ 		</dict>
++		<key>PureDarwin Raspberry Pi 3 Model B+ platform</key>
+-		<key>PureDarwin Raspberry Pi 3 platform</key>
+ 		<dict>
+ 			<key>CFBundleIdentifier</key>
+ 			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
+ 			<key>IOClass</key>
+ 			<string>PDArmPlatformExpert</string>
+ 			<key>IONameMatch</key>
++			<string>raspberrypi,3-model-b-plus</string>
+-			<string>raspberrypi,3-model-b</string>
+ 			<key>IOProbeScore</key>
+ 			<string>10000</string>
+ 			<key>IOProviderClass</key>
+ 			<string>IOPlatformExpertDevice</string>
+ 		</dict>
++		<key>PureDarwin BCM2837 QA7 local interrupt controller</key>
++		<dict>
++			<key>CFBundleIdentifier</key>
++			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
++			<key>IOClass</key>
++			<string>BCM2837LocalIntc</string>
++			<key>IONameMatch</key>
++			<string>local-intc</string>
++			<key>IOProbeScore</key>
++			<string>10000</string>
++			<key>IOProviderClass</key>
++			<string>IOPlatformDevice</string>
++		</dict>
++		<key>PureDarwin BCM2837 ARMCTRL peripheral interrupt controller</key>
++		<dict>
++			<key>CFBundleIdentifier</key>
++			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
++			<key>IOClass</key>
++			<string>BCM2837InterruptController</string>
++			<key>IONameMatch</key>
++			<string>intc</string>
++			<key>IOProbeScore</key>
++			<string>10000</string>
++			<key>IOProviderClass</key>
++			<string>IOPlatformDevice</string>
++		</dict>
++		<key>PureDarwin BCM2837 arm-io bus</key>
++		<dict>
++			<key>CFBundleIdentifier</key>
++			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
++			<key>IOClass</key>
++			<string>BCM2837ArmIO</string>
++			<key>IONameMatch</key>
++			<string>arm-io</string>
++			<key>IOProbeScore</key>
++			<string>10000</string>
++			<key>IOProviderClass</key>
++			<string>IOPlatformDevice</string>
++		</dict>
++		<key>PureDarwin BCM2837 Arasan SDHCI</key>
+-		<key>PureDarwin Raspberry Pi Zero platform</key>
+ 		<dict>
+ 			<key>CFBundleIdentifier</key>
+ 			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
+ 			<key>IOClass</key>
++			<string>BCM2837SDHCI</string>
+-			<string>PDArmPlatformExpert</string>
+ 			<key>IONameMatch</key>
++			<string>sdhci</string>
+-			<string>raspberrypi,model-zero</string>
+ 			<key>IOProbeScore</key>
+ 			<string>10000</string>
+ 			<key>IOProviderClass</key>
++			<string>IOPlatformDevice</string>
+-			<string>IOPlatformExpertDevice</string>
+ 		</dict>
+ 	</dict>
+ 	<key>OSBundleLibraries</key>
+ 	<dict>
++		<key>com.apple.iokit.IOStorageFamily</key>
++		<string>2.1</string>
+ 		<key>com.apple.kpi.mach</key>
+ 		<string>8.0.0</string>
+ 		<key>com.apple.kpi.iokit</key>
+diff --git a/src/Kernel/xnu/osfmk/arm64/start.s b/src/Kernel/xnu/osfmk/arm64/start.s
+--- a/src/Kernel/xnu/osfmk/arm64/start.s
++++ b/src/Kernel/xnu/osfmk/arm64/start.s
+@@ -105,4 +105,15 @@
+ .macro PD_EARLY_PUTC
+ .endmacro
+ #endif
++.macro PD_BCM2837_ENABLE_TIMER_FIQ
++#if defined(BCM2837)
++	mrs		x9, MPIDR_EL1
++	and		x9, x9, #0x3
++	MOV64	x10, 0x40000040
++	add		x10, x10, x9, lsl #2
++	mov		w11, #0xF0
++	str		w11, [x10]
++	dsb		sy
++#endif
++.endmacro
+ .macro MSR_SCTLR_EL1_X0
+@@ -263,3 +274,4 @@
+ LEXT(_start)
+ 	ARM64_PROLOG
++	PD_BCM2837_ENABLE_TIMER_FIQ
+ #if defined(ARM64_BOARD_CONFIG_T8103)
+@@ -353,2 +365,3 @@
+ start_cpu:
++	PD_BCM2837_ENABLE_TIMER_FIQ
+ #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR) || defined(KERNEL_INTEGRITY_PV_CTRR)
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExpert.cpp
+@@ -57,6 +57,7 @@
+ };
+ 
+ static bool pd_platform_is_bcm283x(void);
++bool pd_platform_is_bcm2837(void);
+ 
+ #if defined(__arm64__)
+ // without a handler reboot(2) returned to a torn-down userland and the board sat there,
+@@ -658,7 +659,32 @@
+ 	return isBcm;
+ }
+ 
++/* Only the three supported Raspberry Pi boards use this BCM2837 path. */
+ bool
++pd_platform_is_bcm2837(void)
++{
++	IORegistryEntry *root = IORegistryEntry::fromPath("/", gIODTPlane);
++	if (root == NULL) return false;
++	OSData *compat = OSDynamicCast(OSData, root->getProperty("compatible"));
++	bool isBcm2837 = false;
++	if (compat != NULL) {
++		static const char *const boards[] = {
++			"raspberrypi,2-model-b-rev2",
++			"raspberrypi,3-model-b",
++			"raspberrypi,3-model-b-plus"
++		};
++		for (unsigned int i = 0; i < sizeof(boards) / sizeof(boards[0]); i++) {
++			if (pd_compat_has(compat, boards[i])) {
++				isBcm2837 = true;
++				break;
++			}
++		}
++	}
++	root->release();
++	return isBcm2837;
++}
++
++bool
+ PDArmPlatformExpert::initPlatformInterrupts(void)
+ {
+ 	/* BCM2835 has the legacy ARMCTRL controller; the QEMU GIC mapping is
+@@ -689,6 +730,11 @@
+ {
+ 	/* The CPU interrupt controller exists by now, so the ARMCTRL controller
+ 	 * can attach to it and start dispatching. */
++	if (pd_platform_is_bcm2837()) {
++		/* QA7 local-intc and ARMCTRL are matched from the BCM2837 device tree. */
++		IOLog("PDArmPlatformExpert: BCM2837 QA7/ARMCTRL controllers deferred to device-tree nubs\n");
++		return;
++	}
+ 	if (pd_platform_is_bcm283x()) {
+ 		if (!PDBcm2835IC_init()) {
+ 			IOLog("PDArmPlatformExpert: BCM2835 interrupt controller unavailable; "
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
+@@ -38,3 +38,5 @@
+ public:
++	virtual IOReturn registerInterrupt(IOService *nub, int source, void *target, IOInterruptHandler handler, void *refCon) APPLE_KEXT_OVERRIDE;
++	virtual IOReturn unregisterInterrupt(IOService *nub, int source) APPLE_KEXT_OVERRIDE;
+ 	virtual IOReturn handleInterrupt(void *refCon, IOService *nub, int source) APPLE_KEXT_OVERRIDE;
+ };
+diff --git a/src/Kernel/xnu/osfmk/vm/vm_compressor.c b/src/Kernel/xnu/osfmk/vm/vm_compressor.c
+--- a/src/Kernel/xnu/osfmk/vm/vm_compressor.c
++++ b/src/Kernel/xnu/osfmk/vm/vm_compressor.c
+@@ -2858,12 +2858,13 @@
+ 	}
+ 
++	bool compressor_is_thrashing = false;
+ #if (XNU_TARGET_OS_OSX && __arm64__)
+ 	/*
+ 	 * Thrashing detection disabled.
+ 	 */
+ #else /* (XNU_TARGET_OS_OSX && __arm64__) */
+ 
+-	bool compressor_is_thrashing = vm_compressor_is_thrashing();
++	compressor_is_thrashing = vm_compressor_is_thrashing();
+ 	if (compressor_is_thrashing) {
+ 		should_swap = true;
+ 		vmcs_stats.thrashing_detected++;

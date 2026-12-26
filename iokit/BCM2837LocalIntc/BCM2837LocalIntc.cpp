@@ -215,17 +215,30 @@ BCM2837LocalIntc::start(IOService *provider)
 	}
 	IOInterruptHandler cpuICHandler = OSMemberFunctionCast(
 		IOInterruptHandler, this, &BCM2837LocalIntc::handleInterrupt);
-	// DAR-455: one source per CPU (the source number is the CPU number,
-	// iokit/Kernel/IOCPU.cpp:640, :744-760). The first call blocks until
-	// every CPU has enabled itself (IOCPU.cpp:690-700).
+	// One CPUIC source per core. The BCM2837-specific
+	// PDArmCPUInterruptController::registerInterrupt override is deliberately
+	// nonblocking: XNU's processor_boot starts secondaries after this platform
+	// expert publishes the interrupt controllers. Each core installs its own
+	// CPU IRQ handler in PDArmCPU::initCPU; mailbox IPIs remain latched until
+	// that core is online.
+	UInt32 registeredCPUs = 0;
 	for (UInt32 cpu = 0; cpu < fNumCores; cpu++) {
 		IOReturn err = cpuIC->registerInterrupt(provider, (int)cpu, this, cpuICHandler, NULL);
 		if (err != kIOReturnSuccess) {
-			IOLog("BCM2837LocalIntc: registerInterrupt(cpu%u) against IOPlatformInterruptController failed: %#x\n",
-			    (unsigned)cpu, err);
+			IOLog("BCM2837LocalIntc: registerInterrupt(cpu%u) against IOPlatformInterruptController failed: %#x; rolling back %u vector(s)\n",
+			    (unsigned)cpu, err, (unsigned)registeredCPUs);
+			while (registeredCPUs != 0) {
+				--registeredCPUs;
+				IOReturn rollback = cpuIC->unregisterInterrupt(provider, (int)registeredCPUs);
+				if (rollback != kIOReturnSuccess) {
+					IOLog("BCM2837LocalIntc: rollback unregister(cpu%u) failed: %#x\n",
+					    (unsigned)registeredCPUs, rollback);
+				}
+			}
 			controllerName->release();
 			return false;
 		}
+		registeredCPUs++;
 		cpuIC->enableInterrupt(provider, (int)cpu);
 	}
 
@@ -262,6 +275,21 @@ BCM2837LocalIntc::stop(IOService *provider)
 		}
 		sInstance = NULL;
 		OSMemoryBarrier();
+	}
+
+	// Remove every per-CPU callback before releasing this driver's state or
+	// MMIO mapping. PDArmCPUInterruptController::unregisterInterrupt() closes
+	// new dispatches and waits for an in-flight callback to leave.
+	IOInterruptController *cpuIC =
+	    getPlatform()->lookUpInterruptController((OSSymbol *)gPlatformInterruptControllerName);
+	if (cpuIC != NULL) {
+		for (UInt32 cpu = 0; cpu < fNumCores; cpu++) {
+			IOReturn err = cpuIC->unregisterInterrupt(provider, (int)cpu);
+			if (err != kIOReturnSuccess) {
+				IOLog("BCM2837LocalIntc: unregisterInterrupt(cpu%u) failed: %#x\n",
+				    (unsigned)cpu, err);
+			}
+		}
 	}
 	if (fRegMap != NULL) {
 		fRegMap->release();

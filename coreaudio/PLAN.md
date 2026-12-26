@@ -42,8 +42,8 @@ coreaudio/
   org.puredarwin.coreaudiod.plist
 ```
 Build scripts live next to the sources (they follow the shape of
-`tools/userland_staging/build_audio_play.sh`: Xcode 12 iPhoneOS SDK, arm64-
-apple-ios14.4, fixup chains, `bind_target_audit.sh` as a hard gate, ad-hoc
+`tools/userland_staging/build_audio_play.sh`: Xcode 12 MacOSX SDK, arm64-
+apple-darwin20.4, fixup chains, `bind_target_audit.sh` as a hard gate, ad-hoc
 sign). `tools/init_binary/inject_into_sd_image.sh` gets copy-loop entries.
 The daemon and `ca_play` are dynamic; the library is a real dylib
 (`/usr/lib/libaudiohal.dylib`, install name matches), per the dylib-first rule.
@@ -218,7 +218,7 @@ because the client can scribble on that page. A client that corrupts its own
    are part of the work.
 8. **Headers:** compile against the MacOSX SDK CoreAudio headers (`-I` a
    build-dir copy with a `CoreAudio/` prefix, made by the build script, not
-   checked in) plus `-I third_party/xnu-7195/libkern` for `libkern/OSTypes.h`.
+   checked in) plus `-I third_party/PureDarwin/src/Kernel/xnu/libkern` for `libkern/OSTypes.h`.
    Volume/mute are scope-qualified: output scope (`'outp'`) element 0 (master);
    a request with another scope/element returns
    `kAudioHardwareUnknownPropertyError`.

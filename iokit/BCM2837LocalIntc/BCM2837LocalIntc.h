@@ -1,43 +1,18 @@
 /*
- * Minimal driver for the BCM2836/2837 "local_intc" ARM-local peripheral
- * block (Broadcom's QA7 datasheet; Linux: drivers/irqchip/irq-bcm2836.c,
- * DT node "local_intc"/"local-intc" here). This is the top of the
- * interrupt tree for this board - it has no interrupt-parent of its own,
- * unlike "intc" (the "armctrl-ic" global peripheral IRQ mux), which
- * cascades into this controller's "GPU IRQ" bit (see BCM2837
- * InterruptController.h's own header comment).
+ * BCM2836/BCM2837 QA7 local interrupt controller.
  *
- * SCOPE, deliberately narrow: this project's "intc" driver only needs
- * local-intc for exactly one thing - to be a real, phandle-addressable
- * IOInterruptController that IODTInterruptControllerName()-based lookup
- * (iokit/Kernel/IODeviceTreeSupport.cpp) can resolve "intc"'s
- * interrupt-parent to, so BCM2837InterruptController::start()'s
- * registerInterrupt() call against its own provider succeeds instead of
- * failing outright (confirmed empirically: 0xe00002be before this driver
- * existed). This does NOT implement the per-CPU timer/mailbox IRQ sources
- * (LOCAL_TIMER_INT_CONTROLN/LOCAL_MAILBOX_INT_CONTROLN) - those are a
- * separate, already-otherwise-working concern (IOCPUInterruptController,
- * iokit/Kernel/IOCPU.cpp, registers under the fixed well-known symbol
- * "IOPlatformInterruptController" via a different, non-DT-based
- * mechanism - this kernel already reaches idle taking scheduler-tick
- * interrupts through whatever that path actually is). Only vector 8 (the
- * GPU IRQ passthrough bit in LOCAL_IRQ_PENDINGN(0)) is wired here.
+ * This controller is the CPU-local end of the Raspberry Pi 3 interrupt
+ * hierarchy. It services each core's LOCAL_IRQ_PENDINGN register, routes
+ * mailbox 0 as the per-core IPI, and forwards the ARMCTRL/GPU cascade on
+ * local vector 8 to BCM2837InterruptController. Per-core exception handlers
+ * are installed by IOCPUInterruptController through ml_install_interrupt_handler;
+ * this driver registers and tears down one CPUIC vector per logical CPU.
  *
- * UNVERIFIED / explicitly flagged, not guessed past: whether a real
- * ARM64 IRQ exception actually reaches this class's handleInterrupt() at
- * all. BCM2837InterruptController.h already flags the identical gap for
- * itself ("how a raw ARM64 IRQ exception actually reaches this class's
- * handleInterrupt() ... pexpert-level wiring ... not something IOKit-
- * level code here can set up on its own") - this driver inherits that
- * same open question, now one level further up the chain. Getting
- * registerInterrupt() to *succeed* (this driver's actual goal) is
- * independent of whether interrupts *fire* in practice - if
- * BCM2837SDHCI's PIO waits later time out waiting for a real interrupt
- * that never arrives, that is the next concrete, separate thing to
- * investigate (likely a pexpert/osfmk exception-vector question, not an
- * IOKit-level one), not something to solve speculatively here.
+ * The generic ARM timer is routed as FIQ by the BCM2837 early-start path in
+ * XNU start.s. Timer FIQ handling is therefore distinct from this driver's
+ * IRQ/mailbox/GPU dispatch path. A successful IOKit registration alone does
+ * not prove physical IRQ delivery; that still requires a real Pi 3B+ boot.
  */
-
 #ifndef _BCM2837_LOCAL_INTC_H
 #define _BCM2837_LOCAL_INTC_H
 

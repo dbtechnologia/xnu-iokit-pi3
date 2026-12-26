@@ -2298,17 +2298,10 @@ BCM2837USBHostController::PublishEnumeratedDevice(const DWC2USBDevice *dev)
 	// is what lets AppleUSBCDC's IOUSBDevice personality match.
 	nub->registerService();
 
-	// DAR-298: NewDevice() (above) hands back a reference owned by this
-	// function. CreateDevice()'s successful attach() already gave the
-	// registry its own, independent reference (real
-	// IORegistryEntry::attachToParent() -> makeLink() adds this nub to
-	// the parent's child OSArray, and OSArray::setObject() retains -
-	// confirmed by reading xnu-7195's own IORegistryEntry.cpp, not
-	// assumed), so this function's own reference must be released once
-	// it's done using the local pointer, same as the error path above
-	// already does. Left unreleased, every enumerated device leaked one
-	// refcount - real, compounding IORegistry bloat on repeated
-	// enumeration/hot-plug cycles.
+	// attach() links the nub into its registry parent, which retains it.
+	// This function still owns the reference returned by NewDevice(), so
+	// release that local reference after registration; otherwise each
+	// enumeration leaks one retain across hot-plug cycles.
 	nub->release();
 
 	return kIOReturnSuccess;

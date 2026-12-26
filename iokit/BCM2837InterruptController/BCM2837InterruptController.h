@@ -82,7 +82,7 @@ public:
 	virtual bool init(OSDictionary *propTable) APPLE_KEXT_OVERRIDE;
 
 	// Defensive re-check that provider is actually named "intc" - see
-	// iokit/Drivers/BCM2837/BCM2837ArmIO.h (xnu-7195 tree) for why this is
+	// iokit/BCM2837ArmIO/BCM2837ArmIO.h for why this is
 	// needed (IOService::matchInternal()'s generic IONameMatch handling
 	// was empirically observed matching this personality against sibling
 	// nodes too, not just "intc").

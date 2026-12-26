@@ -64,11 +64,9 @@ BCM2837ArmIO::start(IOService *provider)
 	// which are separately matchable nubs) - nothing needs to match
 	// *against* "BCM2837ArmIO" itself as a provider, so there's no reason
 	// to publish it for further matching. (Empirically: calling
-	// registerService() here hit a real pre-existing bug in this xnu-7195
-	// vintage - IOService::probeCandidates()/doServiceMatch() reaching
-	// OSMetaClass::serialize(), which is unconditionally
-	// panic("...Obsoleted") in this source tree. Not calling
-	// registerService() on a childless leaf avoids it entirely, which is
-	// also just the architecturally correct thing to do here regardless.)
+	// registerService() is unnecessary for this terminal leaf: its job is only
+	// to publish the device-tree children above. No client matches against
+	// this bus service itself, so leave it unpublished and avoid an extra
+	// service-matching pass.)
 	return true;
 }
