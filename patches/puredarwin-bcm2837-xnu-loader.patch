@@ -202,7 +202,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
        }
      } else if (tok == FDT_PROP) {
        st += 8 + ((be32(st) + 3) & ~3U);
-@@ -320,16 +362,54 @@
+@@ -320,16 +362,59 @@
    }
  }
  
@@ -227,12 +227,18 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
 +static BOOLEAN bcm2837_flatten_irq(UINT32 kind, UINT32 cells, const UINT8 *v,
 +                                   UINT32 len, UINT32 *flat, UINT32 *flat_count) {
 +  if (kind == BCM2837_IRQ_KIND_LOCAL) {
-+    // BCM2836 L1/local-intc uses a single-cell interrupt specifier.
-+    if (cells != 1 || len % 4 != 0 || len / 4 > 64)
++    // BCM2836 L1/local-intc uses two cells: {IRQ number, trigger flags}.
++    if (cells != 2 || len % 8 != 0 || len / 8 > 64)
 +      return FALSE;
-+    *flat_count = len / 4;
-+    for (UINT32 i = 0; i < *flat_count; i++)
-+      flat[i] = be32(v + 4 * i);
++    *flat_count = len / 8;
++    for (UINT32 i = 0; i < *flat_count; i++) {
++      UINT32 irq = be32(v + 8 * i);
++      UINT32 flags = be32(v + 8 * i + 4);
++      // The Pi 3 QA7 sources used here are all level-high.
++      if (irq >= 64 || flags != 4)
++        return FALSE;
++      flat[i] = irq;
++    }
 +    return TRUE;
 +  }
 +  if (kind != BCM2837_IRQ_KIND_ARMCTRL || cells != 2 ||
@@ -259,7 +265,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
  // interrupts-extended on a device becomes interrupts plus one interrupt-parent per interrupt,
  // the form IODTFindInterruptParent indexes, since iokit never reads interrupts-extended
  static BOOLEAN split_interrupts_extended(AppContext *ctx, DeviceTreeNode *node, const UINT8 *v,
-@@ -346,11 +426,23 @@
+@@ -346,11 +431,23 @@
    specs = parents + ncells;
    for (UINT32 at = 0; at < ncells;) {
 -    UINT32 phandle = be32(v + 4 * at), cells;
@@ -285,7 +291,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
      at += 1 + cells;
    }
    BOOLEAN one_parent = TRUE;
-@@ -428,6 +521,9 @@
+@@ -428,6 +526,9 @@
        lv->size_cells = 1;
        UINT32 phandle = 0, icells = 0;
        scan_node(st, strings, lv, &phandle, &icells);
@@ -295,7 +301,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
        lv->parent_addr_cells = up ? up->addr_cells : 2;
        lv->parent_size_cells = up ? up->size_cells : 1;
        if (!lv->own_irq_parent && up)
-@@ -452,8 +548,21 @@
+@@ -452,8 +553,21 @@
          lv->node = dt_create_node(ctx);
          if (!lv->node)
            return EFI_OUT_OF_RESOURCES;
@@ -319,7 +325,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          nodes++;
        }
        // iokit's address resolution assumes 1 size cell where a bus says nothing
-@@ -502,8 +611,13 @@
+@@ -502,8 +616,13 @@
        // the root keeps the loader's compatible and model, the platform expert matches on them,
        // the board's own identity goes under pd,board-* names
        if (depth == 1 && (str_eq(pname, "compatible") || str_eq(pname, "model"))) {
@@ -333,7 +339,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          continue;
        }
  #endif
-@@ -514,6 +628,18 @@
+@@ -514,6 +633,18 @@
          continue;
        if (split && (str_eq(pname, "interrupts") || str_eq(pname, "interrupt-parent")))
          continue;
