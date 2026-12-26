@@ -88,6 +88,9 @@ jobs:
               "BCM2837InterruptController.cpp",
               "local-intc",
               "BCM2837InterruptController",
+              "PD_BCM2837_ENABLE_TIMER_FIQ",
+              "0x40000040",
+              "start_cpu:",
           )
           for fragment in required_fragments:
               if fragment not in patch_text:
