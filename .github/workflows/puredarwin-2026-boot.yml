@@ -217,6 +217,8 @@ jobs:
               "BCM2837_IRQ_KIND_ARMCTRL",
               "BCM2837_IRQ_KIND_LOCAL",
               "local-intc",
+              "interrupt-controller@40000000",
+              "interrupt-controller@7e00b200",
               "bt-uart",
               "uart1",
               "brcm,bcm2835-aux-uart",
