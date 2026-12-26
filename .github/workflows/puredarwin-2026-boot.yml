@@ -332,6 +332,7 @@ jobs:
         run: |
           git apply --stat patches/puredarwin-bcm2837-nix-image.patch >/dev/null
           grep -Fq 'splitBaseSystemArm64Bcm2837Minimal' patches/puredarwin-bcm2837-nix-image.patch
+          grep -Fq '+    splitBaseSystemArm64Bcm2837Minimal' patches/puredarwin-bcm2837-nix-image.patch
           grep -Fq 'kernel = kernelArm64Bcm2837Build;' patches/puredarwin-bcm2837-nix-image.patch
           grep -Fq 'baseSystem = splitBaseSystemArm64Bcm2837Minimal;' patches/puredarwin-bcm2837-nix-image.patch
           if grep -E '^[+].*(IOPCIFamily|IOVirtIO|RavynAHCI|IONVME|PDTegra|PDSun50i|PDQcom|PDPowerVR|PDSun60i|PDArmPCI|PDEcamPCI)' patches/puredarwin-bcm2837-nix-image.patch; then

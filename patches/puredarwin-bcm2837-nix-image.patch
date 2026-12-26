@@ -142,6 +142,18 @@ diff --git a/nix/arm64.nix b/nix/arm64.nix
  
    # the x13s boots the kernel in its sc8280xp kc, so the root carries that one, not virt-debug
    splitBaseSystemArm64Sc8280xp = mkSplitBaseSystemArm64Minimal {
+@@ -2901,8 +2876,9 @@
+     launchdArmv6Build
+     userlandArm32Bcm2835Build
+     kextsArm64Build
+-    splitBaseSystemArm64VirtMinimal
+-    splitBaseSystemArm64VirtMinimalRelease
++    splitBaseSystemArm64VirtMinimal
++    splitBaseSystemArm64Bcm2837Minimal
++    splitBaseSystemArm64VirtMinimalRelease
+     splitBaseSystemArm64VirtUserland
+     splitBaseSystemArm64Sc8280xp
+     splitBaseSystemArm64VirtWayland
 diff --git a/nix/image-contents.nix b/nix/image-contents.nix
 --- a/nix/image-contents.nix
 +++ b/nix/image-contents.nix
