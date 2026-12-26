@@ -1,8 +1,7 @@
 diff --git a/src/devtree.c b/src/devtree.c
 --- a/src/devtree.c
 +++ b/src/devtree.c
-@@ -14,1 +14,2 @@
- #define XNU_LOADER_UART0_PHANDLE 0x7ff00001
+@@ -14,0 +15,1 @@
 +#define XNU_LOADER_UART1_PHANDLE 0x7ff00002
 @@ -1743,12 +1744,22 @@
        CHAR8 name[8] = { 'c', 'p', 'u', '@', 0, 0, 0, 0 };
