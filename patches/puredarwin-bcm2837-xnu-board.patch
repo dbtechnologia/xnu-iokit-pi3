@@ -244,7 +244,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
  
  #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR) || defined(KERNEL_INTEGRITY_PV_CTRR)
 
-@@ -2339,1 +2339,3 @@
+@@ -2339,1 +2345,3 @@
  	 * Bootstrap any necessary SART data structures and values needed from the device tree.
  	 */
 +#if !defined(BCM2837)
@@ -253,7 +253,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
  
  	/**
  	 * Don't make any assumptions about the alignment of avail_start before this
-@@ -11066,1 +11066,5 @@
+@@ -11066,1 +11074,5 @@
  				panic("%s: page is not managed; addr: 0x%016llx", __func__, paddr);
  			}
  
@@ -274,7 +274,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
  #else
  	pmap_ppl_lockdown_pages(kva, size, 0, ppl_writable);
  #endif
-@@ -12280,3 +12282,5 @@
+@@ -12280,3 +12294,5 @@
  pmap_cs_unlockdown_pages(vm_address_t kva, vm_size_t size, bool ppl_writable)
  {
  #if XNU_MONITOR
