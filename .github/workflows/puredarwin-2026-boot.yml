@@ -264,8 +264,10 @@ jobs:
           if hunks < 5:
               raise SystemExit(f"expected multiple xnu-loader integration hunks, found {hunks}")
           local_irq = patch.split("static BOOLEAN bcm2837_flatten_irq", 1)[1].split("#endif", 1)[0]
-          if "cells != 1 || len % 4" not in local_irq or "be32(v + 4 * i)" not in local_irq:
-              raise SystemExit("BCM2836 local-intc must preserve its one-cell interrupt specifiers")
+          if "cells != 2 || len % 8" not in local_irq or "be32(v + 8 * i)" not in local_irq:
+              raise SystemExit("BCM2836 local-intc must flatten its two-cell {IRQ, flags} specifiers")
+          if "flags != 4" not in local_irq:
+              raise SystemExit("BCM2837 QA7 local interrupt sources must retain level-high trigger semantics")
           if "cells != 2" not in local_irq or "bank == 0 && bit < 8" not in local_irq:
               raise SystemExit("BCM2835 ARMCTRL must flatten its two-cell {bank, bit} specifiers")
           extended_irq = patch.split("static BOOLEAN split_interrupts_extended", 1)[1].split("#if defined(__riscv)", 1)[0]
