@@ -6,7 +6,7 @@ diff --git a/src/devtree.c b/src/devtree.c
  // an imported board tree brings its own and the kernel takes the first match
  #define XNU_LOADER_UART0_PHANDLE 0x7ff00001
 +#define XNU_LOADER_UART1_PHANDLE 0x7ff00002
-@@ -1743,12 +1743,22 @@
+@@ -1743,12 +1744,22 @@
        CHAR8 name[8] = { 'c', 'p', 'u', '@', 0, 0, 0, 0 };
        DeviceTreeNode *cpu = dt_create_node(ctx);
  
@@ -29,7 +29,7 @@ diff --git a/src/devtree.c b/src/devtree.c
        dt_prop_str(ctx, cpu, "name", name);
        dt_prop_str(ctx, cpu, "device_type", "cpu");
        dt_prop_str(ctx, cpu, "state", ci == boot_index ? "running" : "waiting");
-@@ -1867,7 +1877,22 @@
+@@ -1867,7 +1878,22 @@
      UINT64 ranges[3] = { 0, 0x3F000000ULL, 0x01000000ULL };
      dt_prop(ctx, armio, "ranges", ranges, sizeof(ranges));
    }
@@ -52,7 +52,7 @@ diff --git a/src/devtree.c b/src/devtree.c
  
  #if defined(XNU_LOADER_PLATFORM_GENERIC)
    // only boards whose tree has a generic ecam host bridge, qemu virt's
-@@ -1914,6 +1937,7 @@
+@@ -1914,6 +1940,7 @@
      return status;
    }
  #else
@@ -60,7 +60,7 @@ diff --git a/src/devtree.c b/src/devtree.c
    // AppleI386GenericPlatform matches on these two root properties
    // without them no IOKit driver starts and XNU hangs waiting for root
    dt_prop_str(ctx, root, "compatible", "ACPI");
-@@ -1927,6 +1951,7 @@
+@@ -1927,6 +1954,7 @@
  #else
    dt_prop_str(ctx, root, "model", "ACPI");
  #endif
@@ -68,7 +68,7 @@ diff --git a/src/devtree.c b/src/devtree.c
  #if defined(__aarch64__) && defined(XNU_LOADER_PLATFORM_GENERIC)
    // a real board's enabled devices come over from its tree so the platform expert publishes nubs
    // for them, QEMU virt keeps the tree it always had
-@@ -1934,8 +1959,22 @@
+@@ -1934,8 +1962,22 @@
    if (g_board.from_fdt && !g_board.is_qemu_virt)
      dt_import_fdt(ctx, root, chosen, idle_states);
  #endif
@@ -91,7 +91,7 @@ diff --git a/src/devtree.c b/src/devtree.c
    dt_add_child(ctx, root, chosen);
  
    // XNU's IODTPlatformExpert requires the standard NVRAM options node
-@@ -1995,8 +2034,11 @@
+@@ -1995,8 +2037,11 @@
      if (g_board.uart_kind != FDT_UART_NONE)
        dt_prop_u32(ctx, defaults, "serial-device", XNU_LOADER_UART0_PHANDLE);
  #endif
@@ -291,7 +291,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
      at += 1 + cells;
    }
    BOOLEAN one_parent = TRUE;
-@@ -428,6 +527,9 @@
+@@ -428,6 +526,9 @@
        lv->size_cells = 1;
        UINT32 phandle = 0, icells = 0;
        scan_node(st, strings, lv, &phandle, &icells);
@@ -301,7 +301,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
        lv->parent_addr_cells = up ? up->addr_cells : 2;
        lv->parent_size_cells = up ? up->size_cells : 1;
        if (!lv->own_irq_parent && up)
-@@ -452,8 +554,17 @@
+@@ -452,8 +553,17 @@
          lv->node = dt_create_node(ctx);
          if (!lv->node)
            return EFI_OUT_OF_RESOURCES;
@@ -321,7 +321,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          nodes++;
        }
        // iokit's address resolution assumes 1 size cell where a bus says nothing
-@@ -502,8 +613,13 @@
+@@ -502,8 +612,13 @@
        // the root keeps the loader's compatible and model, the platform expert matches on them,
        // the board's own identity goes under pd,board-* names
        if (depth == 1 && (str_eq(pname, "compatible") || str_eq(pname, "model"))) {
@@ -335,7 +335,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          continue;
        }
  #endif
-@@ -514,6 +625,18 @@
+@@ -514,6 +629,18 @@
          continue;
        if (split && (str_eq(pname, "interrupts") || str_eq(pname, "interrupt-parent")))
          continue;
