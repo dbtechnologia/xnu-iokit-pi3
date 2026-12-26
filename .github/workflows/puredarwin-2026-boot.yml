@@ -343,7 +343,6 @@ jobs:
           test -x tools/build_puredarwin2026_rpi3_boot.sh
 
   bcm2837-bootstrap-build:
-    if: github.event_name != 'pull_request'
     needs: static-contracts
     name: Build PureDarwin 2026 Raspberry Pi 3B+ bootstrap image
     runs-on: ubuntu-latest
