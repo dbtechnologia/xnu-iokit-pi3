@@ -945,11 +945,12 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 -	if (apple_direct) {
 +	if (bcm2837) {
 +		volatile uint64_t *spin_table = pd_bcm2837_spin_table();
-+		if (pdPhysId == 0 || pdPhysId >= 4 || spin_table == NULL || spin_table[pdPhysId] != 0) {
++		uint32_t core = pdPhysId & 0x3;
++		if (core == 0 || core >= 4 || spin_table == NULL || spin_table[core] != 0) {
 +			ret = -1;
 +		} else {
-+			/* Raspberry Pi firmware parks secondary cores on the 64-bit spin table at PA 0xd8. */
-+			spin_table[pdPhysId] = tramp_pa;
++			/* FDT reg carries cluster Aff1; the firmware spin-table is indexed by Aff0. */
++			spin_table[core] = tramp_pa;
 +			__asm__ volatile ("dsb sy" ::: "memory");
 +			__asm__ volatile ("sev");
 +			ret = 0;
@@ -989,7 +990,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	if (t != NULL) {
 -		PDArmGIC_send_ipi(t->pdPhysId);
 +		if (pd_platform_is_bcm2837()) {
-+			(void)BCM2837LocalIntc::sendIPI(t->pdPhysId);
++			(void)BCM2837LocalIntc::sendIPI(t->pdPhysId & 0x3);
 +		} else {
 +			PDArmGIC_send_ipi(t->pdPhysId);
 +		}
