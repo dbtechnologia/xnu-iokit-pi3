@@ -75,9 +75,11 @@ Do not switch the default build, QEMU boot, or real-hardware SD image to XNU 123
 The build command is `tools/build_puredarwin2026_rpi3_boot.sh`. It builds the
 PureDarwin Nix output `image-arm64-bcm2837`, adds pinned Pi firmware and a
 dedicated ARM64 U-Boot, verifies the FAT/EFI contents and GPT, then creates
-raw and xz-compressed disk images plus checksums. GitHub Actions now runs
-this full build on pushes to the migration branch and publishes a
-prerelease only after a successful build. The image remains experimental:
+raw and xz-compressed disk images plus checksums. GitHub Actions runs static
+checks and the full image build for pull requests, pushes to this migration
+branch, and manual dispatches. Only a successful push-triggered build on this
+branch can publish the experimental prerelease; pull-request and manual runs
+upload artifacts without publishing. The image remains experimental:
 Actions does not test boot on a physical Raspberry Pi, and the storage
 driver and peripheral support still require hardware validation.
 

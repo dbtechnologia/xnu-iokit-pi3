@@ -47,8 +47,20 @@ clone_or_verify() {
             echo "error: dirty source checkout: $dest" >&2
             exit 1
         }
+        local actual_origin
+        actual_origin="$(git -C "$dest" remote get-url origin)"
+        [ "$actual_origin" = "$url" ] || {
+            echo "error: source checkout origin mismatch in $dest (expected $url, got $actual_origin)" >&2
+            exit 1
+        }
         git -C "$dest" fetch --tags origin "$ref"
     fi
+    local actual_origin
+    actual_origin="$(git -C "$dest" remote get-url origin)"
+    [ "$actual_origin" = "$url" ] || {
+        echo "error: cloned source origin mismatch in $dest (expected $url, got $actual_origin)" >&2
+        exit 1
+    }
     git -C "$dest" checkout --detach "$commit"
     git -C "$dest" submodule update --init --recursive
     [ "$(git -C "$dest" rev-parse HEAD)" = "$commit" ] || {
@@ -75,6 +87,13 @@ XNU_BOARD_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-board.patch"
 git -C "$PD_SRC" apply --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply "$XNU_BOARD_PATCH"
 
+# Restore the pinned source checkout even if any subsequent assertion/build
+# fails. The patch is temporary and remains maintained in this repository.
+cleanup_xnu_board_patch() {
+    git -C "$PD_SRC" apply --reverse "$XNU_BOARD_PATCH" >/dev/null 2>&1 || true
+}
+trap cleanup_xnu_board_patch EXIT
+
 # Verify the board, compiler, and kernel-config profiles agree on BCM2837.
 BCM_BOARD_CONFIG="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h"
 BCM_MACHINE_FLAGS="$PD_SRC/src/Kernel/xnu/cmake/MakeInc.def.in"
@@ -86,11 +105,6 @@ grep -Fq 'SOC_HAS_NO_APPLE_CPMU' "$PD_SRC/src/Kernel/xnu/SETUP/config/doconf"
 grep -Fq '#elif SOC_HAS_NO_APPLE_CPMU' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
 grep -Fq '#  CPU_COUNTERS_BASE = [ ]' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
 grep -Fq '#elif defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
-
-cleanup_xnu_board_patch() {
-    git -C "$PD_SRC" apply --reverse "$XNU_BOARD_PATCH" >/dev/null 2>&1 || true
-}
-trap cleanup_xnu_board_patch EXIT
 
 echo "+ checking out pinned U-Boot source"
 clone_or_verify "$UBOOT_REPO_URL" master "$UBOOT_COMMIT" "$UBOOT_SRC"

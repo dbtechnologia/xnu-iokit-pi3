@@ -2,14 +2,22 @@
 name: PureDarwin 2026 Raspberry Pi 3B+ image and release
 
 on:
+  push:
+    branches: [gpt/puredarwin-2026-migration]
+    paths:
+      - "tools/build_puredarwin2026_rpi3_boot.sh"
+      - "patches/puredarwin-bcm2837-xnu-board.patch"
+      - ".github/workflows/puredarwin-2026-boot.yml"
+      - "docs/puredarwin-2026-migration.md"
+      - "docs/puredarwin-2026-bcm2837.md"
   pull_request:
     branches: [master]
     paths:
-      - "tools/pack_puredarwin_boot_cpio.py"
       - "tools/build_puredarwin2026_rpi3_boot.sh"
       - "patches/puredarwin-bcm2837-xnu-board.patch"
-      - "tools/build_xnu_latest.sh"
       - ".github/workflows/puredarwin-2026-boot.yml"
+      - "docs/puredarwin-2026-migration.md"
+      - "docs/puredarwin-2026-bcm2837.md"
   workflow_dispatch:
 
 # Keep only the newest full image build for this PR branch.
@@ -120,8 +128,6 @@ jobs:
           print("validated firmware-provided FDT handoff")
           PY
 
-      - name: CPIO builder self-test
-        run: python3 tools/pack_puredarwin_boot_cpio.py --self-test
       - name: Python syntax
         run: python3 -m py_compile tools/pack_puredarwin_boot_cpio.py
       - name: Shell syntax

@@ -36,9 +36,10 @@ Outputs are written under
 - `README.txt`, `RELEASE_NOTES.md`, and `SHA256SUMS`.
 
 The GitHub Actions workflow runs static checks and the full image build for
-pull requests targeting `master` when Raspberry Pi build files change, or
-when manually dispatched. These runs upload build artifacts but do not
-publish a release automatically.
+pull requests targeting `master`, pushes to
+`gpt/puredarwin-2026-migration`, and manual dispatches. Only a successful
+push-triggered build on the migration branch publishes the experimental
+prerelease; pull-request and manual runs upload artifacts without publishing.
 
 ## Board scope and limitations
 
