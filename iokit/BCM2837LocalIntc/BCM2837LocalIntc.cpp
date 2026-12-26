@@ -215,9 +215,12 @@ BCM2837LocalIntc::start(IOService *provider)
 	}
 	IOInterruptHandler cpuICHandler = OSMemberFunctionCast(
 		IOInterruptHandler, this, &BCM2837LocalIntc::handleInterrupt);
-	// DAR-455: one source per CPU (the source number is the CPU number,
-	// iokit/Kernel/IOCPU.cpp:640, :744-760). The first call blocks until
-	// every CPU has enabled itself (IOCPU.cpp:690-700).
+	// One CPUIC source per core. The BCM2837-specific
+	// PDArmCPUInterruptController::registerInterrupt override is deliberately
+	// nonblocking: XNU's processor_boot starts secondaries after this platform
+	// expert publishes the interrupt controllers. Each core installs its own
+	// CPU IRQ handler in PDArmCPU::initCPU; mailbox IPIs remain latched until
+	// that core is online.
 	for (UInt32 cpu = 0; cpu < fNumCores; cpu++) {
 		IOReturn err = cpuIC->registerInterrupt(provider, (int)cpu, this, cpuICHandler, NULL);
 		if (err != kIOReturnSuccess) {
