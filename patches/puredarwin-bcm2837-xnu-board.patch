@@ -1243,4 +1243,4 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp 
 +	 * start.s enables the architected timer's QA7 FIQ route before CPU startup.
 +	 */
 +	write32(kFIQControl, 0);
-+}
+ }
