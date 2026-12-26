@@ -16,5 +16,5 @@ Somente pendências que afetam o PureDarwin 2026 nos modelos Pi 2 Model B v1.2, 
 - [ ] Construir imagem limpa e verificar artefatos/checksums.
 - [ ] Testar fisicamente Pi 2 v1.2, Pi 3B e Pi 3B+ separadamente.
 - [ ] Validar ABI Darwin 25, dyld e launchd na imagem final.
-- [ ] Confirmar que Foundation, Objective-C runtime e AppKit usados pela interface gráfica vêm do conjunto oficial PureDarwin ARM64 e mantêm os contratos/ABI esperados; não substituir AppKit por uma implementação paralela.
+- [ ] Confirmar disponibilidade e ABI de Foundation, Objective-C runtime e AppKit oficiais no userland PureDarwin ARM64; não apresentar GNUstep GUI/libgnustep-gui como Apple AppKit nem incluí-lo no build de produção como substituto. Scripts GNUstep/X11 existentes são experimentais e ficam fora da imagem-base até decisão de integração compatível.
 
