@@ -205,7 +205,7 @@ diff --git a/src/Kernel/xnu/pexpert/pexpert/arm/protos.h b/src/Kernel/xnu/pexper
 diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm/pe_serial.c
 --- a/src/Kernel/xnu/pexpert/arm/pe_serial.c
 +++ b/src/Kernel/xnu/pexpert/arm/pe_serial.c
-@@ -732,515 +732,655 @@
+@@ -732,520 +732,660 @@
  #endif /* PL011_UART */
  
 +#if defined(BCM2837)
