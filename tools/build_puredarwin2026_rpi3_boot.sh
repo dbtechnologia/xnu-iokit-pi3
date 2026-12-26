@@ -332,9 +332,13 @@ for item in (
         raise SystemExit(f"BCM2837 Cortex-A53 header must not advertise {item}")
 PYBCM
 grep -Fq 'MACHINE_FLAGS_ARM64_BCM2837 = -DARM64_BOARD_CONFIG_BCM2837 -DCURRENT_MACHINE_CONFIG_LC=$(CURRENT_MACHINE_CONFIG_LC) -mcpu=cortex-a53' "$BCM_MACHINE_FLAGS"
-grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp CPU_COUNTERS_BASE kperf ]' "$BCM_KERNEL_PROFILE"
-grep -Fq '#elif SOC_CONFIG_bcm2837' "$BCM_KERNEL_PROFILE"
-grep -Fq '#  CPU_COUNTERS_BASE = [ ]' "$BCM_KERNEL_PROFILE"
+# Validate the upstream ARM64 source groups and profile against their actual XNU 12377 contracts.
+# This profile intentionally reuses nos_arm_pmap/nos_arm_asm and does not invent
+# a BCM2837-only source group or a CPU counter group absent from the upstream tree.
+grep -Fq '#  ARM_EXTRAS_BASE = [ nos_arm_pmap nos_arm_asm ]' "$BCM_KERNEL_PROFILE"
+grep -Fq '#  PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf kpc ]' "$BCM_KERNEL_PROFILE"
+grep -Fq 'options   NOS_ARM_PMAP' "$PD_SRC/src/Kernel/xnu/config/MASTER"
+grep -Fq 'options   NOS_ARM_ASM' "$PD_SRC/src/Kernel/xnu/config/MASTER"
 grep -Fq -- '-DSOC_CONFIG_${SOC_CONFIG}' "$PD_SRC/src/Kernel/xnu/SETUP/config/doconf"
 grep -Fq 'defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
 

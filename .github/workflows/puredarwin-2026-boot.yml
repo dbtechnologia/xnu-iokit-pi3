@@ -352,6 +352,85 @@ jobs:
           grep -Fq '0x7ff00002' patches/puredarwin-bcm2837-xnu-loader.patch
           grep -Fq 'brcm,bcm2835-aux-uart' patches/puredarwin-bcm2837-xnu-loader.patch
 
+      - name: Enforce Raspberry Pi-only project scope
+        run: |
+          if find tools -type f | grep -Ei '(^|/)([^/]*gnustep[^/]*|[^/]*x11[^/]*)
+          python3 -m py_compile tools/apply_puredarwin_cpuic_patch.py
+          test -x tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'OUT_DIR="$(cd "$OUT_DIR" && pwd)"' tools/build_puredarwin2026_rpi3_boot.sh
+
+  bcm2837-bootstrap-build:
+    needs: static-contracts
+    name: Build PureDarwin 2026 Raspberry Pi 2/3/3B+ BCM2837 bootstrap image
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential curl file flex gcc-aarch64-linux-gnu \
+            gdisk libgnutls28-dev mtools libncurses-dev libssl-dev python3-dev swig xz-utils
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            extra-substituters = https://hydra.lab004.dev
+            extra-trusted-public-keys = hydra.lab004.dev-1:gPXVaEarmWgIFDuqmpf+9gXetBCC9jxzkZg+CZ8cC+M=
+
+      - name: Build bootstrap disk image and Raspberry Pi boot firmware
+        env:
+          CROSS_COMPILE: aarch64-linux-gnu-
+          OUT_DIR: build/puredarwin-2026-rpi3-boot
+        run: |
+          set +e
+          bash tools/build_puredarwin2026_rpi3_boot.sh > puredarwin-build.log 2>&1
+          build_status=$?
+          tail -n 300 puredarwin-build.log
+          if [ "$build_status" -ne 0 ]; then
+            tail -n 300 puredarwin-build.log > puredarwin-build-failure-tail.log
+          fi
+          exit "$build_status"
+
+      - name: Upload concise build failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: puredarwin-build-failure-diagnostics
+          path: |
+            puredarwin-build-failure-tail.log
+            build/puredarwin-2026-rpi3-boot/nix-build-failure.log
+          if-no-files-found: ignore
+          compression-level: 9
+
+      - name: Upload reproducible build outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: puredarwin-2026-rpi-bcm2837-image
+          path: |
+            build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img
+            build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img.xz
+            build/puredarwin-2026-rpi3-boot/u-boot.bin
+            build/puredarwin-2026-rpi3-boot/README.txt
+            build/puredarwin-2026-rpi3-boot/RELEASE_NOTES.md
+            build/puredarwin-2026-rpi3-boot/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+
+; then
+            echo "unrelated GNUstep/X11 tooling must not remain in the Raspberry Pi product tree" >&2
+            exit 1
+          fi
+          ! grep -R -n -E 'raspberrypi,(3-model-a-plus|4-model|5-model)|brcm,bcm2837' patches iokit devicetrees
+          grep -Fq 'raspberrypi,2-model-b-rev2' patches/puredarwin-bcm2837-xnu-board.patch
+          grep -Fq 'raspberrypi,3-model-b' patches/puredarwin-bcm2837-xnu-board.patch
+          grep -Fq 'raspberrypi,3-model-b-plus' patches/puredarwin-bcm2837-xnu-board.patch
+
       - name: Shell syntax
         run: |
           bash -n tools/build_puredarwin2026_rpi3_boot.sh
