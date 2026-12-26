@@ -531,7 +531,7 @@ public:
 	virtual bool   init(OSDictionary *properties) APPLE_KEXT_OVERRIDE;
 
 	// Defensive re-check that provider is actually named "sdhci" - see
-	// iokit/Drivers/BCM2837/BCM2837ArmIO.h (xnu-7195 tree) for why this is
+	// iokit/BCM2837ArmIO/BCM2837ArmIO.h for why this is
 	// needed (IOService::matchInternal()'s generic IONameMatch handling
 	// was empirically observed matching a sibling personality against
 	// every node under "arm-io", not just its own; this class inherits
