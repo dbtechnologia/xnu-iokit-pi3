@@ -10,13 +10,13 @@ O Raspberry Pi 2 Model B v1.0/v1.1 usa BCM2836/ARMv7 de 32 bits e não pertence 
 
 ## Build atual
 
-O ponto de entrada de imagem atualmente existente é:
+A origem do sistema é o upstream oficial `PureDarwin/PureDarwin`, fixado por commit no script. O repositório `dbtechnologia/xnu-iokit-pi3` contém apenas a integração e o produto Raspberry Pi. O ponto de entrada de imagem atualmente existente é:
 
 ```sh
 tools/build_puredarwin2026_rpi3_boot.sh
 ```
 
-Ele produz um artefato experimental usando o perfil BCM2837 e o U-Boot configurado para Pi 3B+. A compatibilidade desse artefato com Pi 2 v1.2 e Pi 3 Model B ainda precisa de seleção/validação de device tree e testes próprios; não deve ser presumida.
+Ele produz um artefato experimental usando o perfil BCM2837 e o U-Boot configurado para Pi 3B+. O U-Boot usa um perfil de controle BCM2837 compartilhado e entrega ao EFI loader o FDT fornecido pelo firmware. A validação física em Pi 2 v1.2, Pi 3B e Pi 3B+ continua obrigatória; não deve ser presumida.
 
 O build atual prepara o boot-chain e a imagem-base do PureDarwin. Ainda não integra todos os drivers locais de `iokit/` ao Kernel Collection XNU 12377. Portanto, não é ainda o sistema completo solicitado.
 
