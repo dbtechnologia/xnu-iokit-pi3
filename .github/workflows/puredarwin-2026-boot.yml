@@ -19,7 +19,6 @@ on:
       - "iokit/BCM2837InterruptController/BCM2837InterruptController.h"
       - "iokit/BCM2837PWM/BCM2837PWM.cpp"
       - "iokit/BCM2837PWM/BCM2837PWM.h"
-      - "sdcard/docs/sdcard-boot-notes.md"
       - ".github/workflows/puredarwin-2026-boot.yml"
   workflow_dispatch:
 
