@@ -141,12 +141,10 @@ jobs:
           master_diff = patch_text.split(
               "diff --git a/src/Kernel/xnu/config/MASTER ", 1
           )[1].split("diff --git ", 1)[0]
-          jetsam_guard = (
-              "+#if !SOC_CONFIG_bcm2837\\n"
-              " options\\t\\tCONFIG_JETSAM\\t\\t\\t# <jetsam>\\n"
-              "+#endif /* !SOC_CONFIG_bcm2837 */"
-          )
-          if jetsam_guard not in master_diff:
+          jetsam_start = master_diff.find("+#if !SOC_CONFIG_bcm2837")
+          jetsam_option = master_diff.find(" CONFIG_JETSAM", jetsam_start)
+          jetsam_end = master_diff.find("+#endif /* !SOC_CONFIG_bcm2837 */", jetsam_option)
+          if not (0 <= jetsam_start < jetsam_option < jetsam_end):
               raise SystemExit("BCM2837 macOS profile must exclude embedded CONFIG_JETSAM")
           if "bcm2837_arm" in bcm_master_diff or "BCM2837_ARM" in patch_text:
               raise SystemExit("non-upstream BCM2837_ARM source group must not be introduced")

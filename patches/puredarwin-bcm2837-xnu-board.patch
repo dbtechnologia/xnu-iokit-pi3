@@ -180,8 +180,6 @@ diff --git a/src/Kernel/xnu/config/MASTER.arm64 b/src/Kernel/xnu/config/MASTER.a
  #endif /*SOC_IS_VIRTUALIZED*/
  #  PERF_DBG_BASE =  [ mach_kdp config_serial_kdp CPU_COUNTERS_BASE kperf ]
 diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
---- a/src/Kernel/xnu/config/MASTER
-+++ b/src/Kernel/xnu/config/MASTER
 @@ -375,8 +375,10 @@
  #
  # enable jetsam - used on embedded
@@ -192,6 +190,8 @@ diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
  
  #
  # enable new wait queue implementation stats / debugging
+--- a/src/Kernel/xnu/config/MASTER
++++ b/src/Kernel/xnu/config/MASTER
 @@ -637,9 +637,11 @@
  # kernel performance tracing
  options     KPERF                  # <kperf>
