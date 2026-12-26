@@ -1,0 +1,248 @@
+diff --git a/nix/arm64.nix b/nix/arm64.nix
+--- a/nix/arm64.nix
++++ b/nix/arm64.nix
+@@ -2249,65 +2249,34 @@
+   kextsArm64Build = mkPureDarwinBuild ({
+     pname = "puredarwin-kexts-arm64";
+     src = kextsOnlySource;
+-    buildTargets = [
+-      "IOPCIFamily" "IOStorageFamily" "IOCDStorageFamily.kext"
+-      "IODVDStorageFamily.kext" "IOBDStorageFamily.kext" "IOVirtIOFamily.kext"
+-      "IOVirtIONet.kext" "IONetworkingFamily.kext" "IOHIDFamily.kext"
+-      "RavynAHCIPort.kext" "ext4.kext" "Ext4FileSystemDriver.kext"
+-      "ApfsFileSystemDriver.kext"
+-      "AppleFileSystemDriver.kext" "corecrypto.kext" "pthread.kext" "amfi.kext"
+-      "Sandbox.kext" "PDWatchdog.kext" "PDIOSurface.kext" "PDDiskImages2.kext" "PDLifs.kext" "PDSerialHID.kext" "PDKeyStore.kext"
+-      "PDArmPlatformExpert" "PDArmPCI" "PDEcamPCI"
+-      # Arch-neutral drivers, matching what x86 builds: filesystems,
+-      # USB, the rest of VirtIO, and the remaining storage families.
+-      "msdosfs.kext" "apfs.kext" "hfs.kext" "HFSEncodings.kext"
+-      "IOUSBFamily" "AppleUSBEHCI.kext" "AppleUSBOHCI.kext"
+-      "IOUSBCompositeDriver.kext"
+-      "IOUSBHIDDriver.kext" "AppleUSBMergeNub.kext"
+-      "RavynXHCIPort.kext" "IOVirtIOGPU.kext" "IOVirtIOBlock.kext"
+-      "IOGraphicsFamily.kext" "IOGOPFramebuffer.kext" "PDVirtualFramebuffer.kext"
+-      "IONVMEFamily.kext"
+-      "RavynHDAudio.kext" "PDE1000.kext"
+-      "PDFBSDem.kext" "PDFBSDigc.kext" "PDFBSDrge.kext" "PDFBSDre.kext" "PDFBSDawg.kext"
+-      "IO80211Family.kext" "PDQwx.kext"
+-      "PDTegraSDMMC.kext" "PDSun50iSD.kext"
+-      "PDI2CFamily.kext" "PDQcomTLMM.kext" "PDQcomGeniI2C.kext" "PDGadgetFamily.kext" "PDQcomUSB.kext" "PDTegraUSB.kext" "PDI2CHID.kext"
+-      "PDQcomSDHCI.kext" "PDUZ801LED.kext" "PDAdreno.kext" "PDQcomWCNSS.kext" "PDFBSDwcn36xx.kext" "PDQcomIris.kext"
+-      "PDQcomSCM.kext" "PDQcomSMEM.kext" "PDQcomPAS.kext" "PDQcomGlink.kext" "PDQcomQRTR.kext" "PDQcomBattMgr.kext" "PDQcomSCMI.kext" "PDQcomTsens.kext" "PDQcomSPMI.kext" "PDQcomUCSI.kext"
+-      "PDPowerVR.kext" "PDSun60iDisplay.kext" "PDTegraDisplay.kext" "PDTegraXUSB.kext" "PDUSBNCM.kext"
+-      # the bundle ids Inferno's s8000 kernel patcher looks up
+-      "PDStubAppleMobileFileIntegrity.kext" "PDStubAppleImage4.kext" "PDStubImage4.kext" "PDStubAppleFirmwareUpdateKext.kext" "PDStubAppleS5L8960XWatchDogTimer.kext"
+-    ];
+-    enableUserspace = false;
+-    installUserland = false;
+-    installKernel = false;
+-    installKexts = true;
+-    installKextNames = [
+-      "PDStubAppleMobileFileIntegrity.kext" "PDStubAppleImage4.kext" "PDStubImage4.kext" "PDStubAppleFirmwareUpdateKext.kext" "PDStubAppleS5L8960XWatchDogTimer.kext"
+-      "PDTegraSDMMC.kext" "PDSun50iSD.kext"
+-      "PDI2CFamily.kext" "PDQcomTLMM.kext" "PDQcomGeniI2C.kext" "PDGadgetFamily.kext" "PDQcomUSB.kext" "PDTegraUSB.kext" "PDI2CHID.kext"
+-      "PDQcomSDHCI.kext" "PDUZ801LED.kext" "PDAdreno.kext" "PDQcomWCNSS.kext" "PDFBSDwcn36xx.kext" "PDQcomIris.kext"
+-      "PDQcomSCM.kext" "PDQcomSMEM.kext" "PDQcomPAS.kext" "PDQcomGlink.kext" "PDQcomQRTR.kext" "PDQcomBattMgr.kext" "PDQcomSCMI.kext" "PDQcomTsens.kext" "PDQcomSPMI.kext" "PDQcomUCSI.kext"
+-      "PDPowerVR.kext" "PDSun60iDisplay.kext" "PDTegraDisplay.kext" "PDTegraXUSB.kext" "PDUSBNCM.kext"
+-      "IOPCIFamily.kext" "IOStorageFamily.kext" "IOCDStorageFamily.kext"
+-      "IODVDStorageFamily.kext" "IOBDStorageFamily.kext" "IOVirtIOFamily.kext"
+-      "IOVirtIONet.kext" "IONetworkingFamily.kext" "IOHIDFamily.kext"
+-      "RavynAHCIPort.kext" "ext4.kext" "Ext4FileSystemDriver.kext"
+-      "ApfsFileSystemDriver.kext"
+-      "AppleFileSystemDriver.kext" "corecrypto.kext" "pthread.kext" "amfi.kext"
+-      "Sandbox.kext" "PDWatchdog.kext" "PDIOSurface.kext" "PDDiskImages2.kext" "PDLifs.kext" "PDSerialHID.kext" "PDKeyStore.kext"
+-      "PDArmPlatformExpert.kext" "PDArmPCI.kext" "PDEcamPCI.kext"
+-      "msdosfs.kext" "apfs.kext" "hfs.kext" "HFSEncodings.kext"
+-      "IOUSBFamily.kext" "AppleUSBEHCI.kext" "AppleUSBOHCI.kext"
+-      "IOUSBCompositeDriver.kext"
+-      "IOUSBHIDDriver.kext" "AppleUSBMergeNub.kext"
+-      "RavynXHCIPort.kext" "IOVirtIOGPU.kext" "IOVirtIOBlock.kext"
+-      "IOGraphicsFamily.kext" "IOGOPFramebuffer.kext" "PDVirtualFramebuffer.kext"
+-      "IONVMEFamily.kext"
+-      "RavynHDAudio.kext" "PDE1000.kext"
+-      "PDFBSDem.kext" "PDFBSDigc.kext" "PDFBSDrge.kext" "PDFBSDre.kext" "PDFBSDawg.kext"
+-      "IO80211Family.kext" "PDQwx.kext"
+-    ];
++    buildTargets = [
++      "IOStorageFamily" "IONetworkingFamily" "IOHIDFamily"
++      "ext4.kext" "Ext4FileSystemDriver.kext"
++      "corecrypto.kext" "pthread.kext" "amfi.kext" "Sandbox.kext"
++      "PDWatchdog.kext" "PDIOSurface.kext" "PDSerialHID.kext" "PDKeyStore.kext"
++      "PDArmPlatformExpert"
++      "msdosfs.kext"
++      "IOUSBFamily" "IOUSBCompositeDriver.kext"
++      "IOUSBHIDDriver.kext" "AppleUSBMergeNub.kext"
++      "IOGraphicsFamily.kext" "IOGOPFramebuffer.kext" "PDVirtualFramebuffer.kext"
++      "IO80211Family.kext" "PDI2CFamily.kext"
++    ];
++    enableUserspace = false;
++    installUserland = false;
++    installKernel = false;
++    installKexts = true;
++    installKextNames = [
++      "IOStorageFamily.kext" "IONetworkingFamily.kext" "IOHIDFamily.kext"
++      "ext4.kext" "Ext4FileSystemDriver.kext"
++      "corecrypto.kext" "pthread.kext" "amfi.kext" "Sandbox.kext"
++      "PDWatchdog.kext" "PDIOSurface.kext" "PDSerialHID.kext" "PDKeyStore.kext"
++      "PDArmPlatformExpert.kext"
++      "msdosfs.kext"
++      "IOUSBFamily.kext" "IOUSBCompositeDriver.kext"
++      "IOUSBHIDDriver.kext" "AppleUSBMergeNub.kext"
++      "IOGraphicsFamily.kext" "IOGOPFramebuffer.kext" "PDVirtualFramebuffer.kext"
++      "IO80211Family.kext" "PDI2CFamily.kext"
++    ];
+     enableIOGraphicsFamily = true;
+     puredarwinArch = "arm64";
+     inherit arm64CrossToolchain;
+@@ -2318,11 +2287,11 @@
+   # composition cannot accidentally pull the x86 kernel into the ARM
+   # image.
+   # the minimal base system around one kernel, each board shipping the kernel its kc carries
+-  mkSplitBaseSystemArm64Minimal = { name, kernel }: pkgs.runCommand name {
+-    # each part under its own licence
+-    passthru.licenceComponents = [ libSystemArm64Build icuCoreArm64Build libcxxabiDylibArm64Build libcxxDylibArm64Build
+-      libobjcArm64Build coreFoundationArm64Build foundationArm64Build iokitArm64Build launchdArm64Build launchctlArm64Build
+-      userlandArm64Build kernel kextsArm64Build ];
++  mkSplitBaseSystemArm64Minimal = { name, kernel, kexts ? kextsArm64Build }: pkgs.runCommand name {
++    # each part under its own licence
++    passthru.licenceComponents = [ libSystemArm64Build icuCoreArm64Build libcxxabiDylibArm64Build libcxxDylibArm64Build
++      libobjcArm64Build coreFoundationArm64Build foundationArm64Build iokitArm64Build launchdArm64Build launchctlArm64Build
++      userlandArm64Build kernel kexts ];
+   } ''
+     mkdir -p "$out"
+     cp -a ${libSystemArm64Build}/. "$out/"
+@@ -2357,7 +2326,7 @@
+     chmod -R u+w "$out"
+     cp -a ${kernel}/. "$out/"
+     chmod -R u+w "$out"
+-    cp -a ${kextsArm64Build}/. "$out/"
++    cp -a ${kexts}/. "$out/"
+     chmod -R u+w "$out"
+   '';
+ 
+@@ -2396,10 +2365,16 @@
+     chmod -R u+w "$out"
+   '';
+ 
+-  splitBaseSystemArm64VirtMinimal = mkSplitBaseSystemArm64Minimal {
+-    name = "puredarwin-basesystem-arm64-virt-minimal-0.1";
+-    kernel = kernelArm64VirtDebugBuild;
+-  };
++  splitBaseSystemArm64VirtMinimal = mkSplitBaseSystemArm64Minimal {
++    name = "puredarwin-basesystem-arm64-virt-minimal-0.1";
++    kernel = kernelArm64VirtDebugBuild;
++  };
++
++  # The Raspberry Pi image and its boot KC must carry the same BCM2837 RELEASE kernel.
++  splitBaseSystemArm64Bcm2837Minimal = mkSplitBaseSystemArm64Minimal {
++    name = "puredarwin-basesystem-arm64-bcm2837-minimal-0.1";
++    kernel = kernelArm64Bcm2837Build;
++  };
+ 
+   # the x13s boots the kernel in its sc8280xp kc, so the root carries that one, not virt-debug
+   splitBaseSystemArm64Sc8280xp = mkSplitBaseSystemArm64Minimal {
+diff --git a/nix/image-contents.nix b/nix/image-contents.nix
+--- a/nix/image-contents.nix
++++ b/nix/image-contents.nix
+@@ -85,7 +85,8 @@
+ , kcToolsGuestBuild
+ , nativeLd
+ , pkgs
+-, splitBaseSystemArm64VirtMinimal
++, splitBaseSystemArm64VirtMinimal
++, splitBaseSystemArm64Bcm2837Minimal
+ , splitBaseSystemArm64VirtMinimalRelease
+ , splitBaseSystemArm64Sc8280xp
+ , splitBaseSystemArm64VirtWayland
+@@ -1274,23 +1275,19 @@
+         # has the kernel give fbt its own symbols
+         bootArgs = "-v debug=0x218 -nogzalloc_mode keepsyms=1 serial=0 hid-legacy-shim=1 msgbuf=1048576 boot-uuid=${lib.toUpper rootUUID} qwxvariant=LE_X13S pdmsm=1 pdmsmfb=1 csr-active-config=0x20 dtrace_kernel_symbol_mode=1";
+       };
+-      imageArm64Bcm2837Build = pkgs.callPackage ../image.nix {
+-        baseSystem = splitBaseSystemArm64VirtMinimal;
+-        # fastfetch needs libFoundation, which the minimal base system does not
+-        # carry; the no-GL build is the one that does not also want Mesa.
+-        extraPackages = [
+-          zshArm64Build libiconvArm64Build toyboxArm64Build
+-          fastfetchNoGLArm64Build foundationArm64Build vmprobeArm64Build
+-        ];
+-        kc = kcArm64Bcm2837ReleaseBuild;
+-        xnuLoader = xnuLoaderArm64;
+-        apfsprogs = pkgs.apfsprogs;
+-        efiBinary = "BOOTAA64.EFI";
+-        imageFileName = "puredarwin-rpi3.img";
+-        espMB = 64;
+-        rootMB = 1024;
+-        bootArgs = "-v debug=0x218 -nogzalloc_mode keepsyms=1 serial=1 no_interrupt_masked_debug=1";
+-      };
++      imageArm64Bcm2837Build = pkgs.callPackage ../image.nix {
++        baseSystem = splitBaseSystemArm64Bcm2837Minimal;
++        # Keep the bootstrap image to the Darwin command-line tools it needs.
++        extraPackages = [ zshArm64Build libiconvArm64Build toyboxArm64Build ];
++        kc = kcArm64Bcm2837ReleaseBuild;
++        xnuLoader = xnuLoaderArm64;
++        apfsprogs = pkgs.apfsprogs;
++        efiBinary = "BOOTAA64.EFI";
++        imageFileName = "puredarwin-rpi3.img";
++        espMB = 64;
++        rootMB = 1024;
++        bootArgs = "-v debug=0x218 -nogzalloc_mode keepsyms=1 serial=1 no_interrupt_masked_debug=1";
++      };
+       imageArm64VirtMinimalReleaseBuild = pkgs.callPackage ../image.nix {
+         baseSystem = splitBaseSystemArm64VirtMinimalRelease;
+         extraPackages = [ zshArm64Build libiconvArm64Build toyboxArm64Build ];
+diff --git a/nix/system/arm64.nix b/nix/system/arm64.nix
+--- a/nix/system/arm64.nix
++++ b/nix/system/arm64.nix
+@@ -337,7 +337,8 @@
+     libSystemArmv6Build
+     userlandArm32Bcm2835Build
+     kextsArm64Build
+-    splitBaseSystemArm64VirtMinimal
++    splitBaseSystemArm64VirtMinimal
++    splitBaseSystemArm64Bcm2837Minimal
+     splitBaseSystemArm64VirtMinimalRelease
+     splitBaseSystemArm64VirtUserland
+     splitBaseSystemArm64Sc8280xp
+@@ -400,7 +401,7 @@
+     pdgltriPanfrostArm64Build elftransX86Arm64Build pdpolyglotArm64Build pdsurfaceArm64Build pdvkspinArm64Build pdvktriArm64Build
+     pkgconfArm64Build puredarwingopArm64Build pvrVulkanArm64 pvrVulkanIpdArm64 pythonArm64Build
+     quartzcoreMsmArm64Build securityArm64Build settingsMsmArm64Build splitBaseSystemArm64Sc8280xp
+-    splitBaseSystemArm64VirtMinimal splitBaseSystemArm64VirtMinimalRelease splitBaseSystemArm64VirtUserland
++    splitBaseSystemArm64VirtMinimal splitBaseSystemArm64Bcm2837Minimal splitBaseSystemArm64VirtMinimalRelease splitBaseSystemArm64VirtUserland
+     splitBaseSystemArm64VirtWayland sqliteArm64Build startupNotificationArm64Build sudoArm64Build
+     sun50iDhcpArm64Bundle sun50iGlRootArm64Bundle swayArm64Build systemConfigurationArm64Build
+     systemInformationMsmArm64Build terminalMsmArm64Build toyboxArm64Build tx1DesktopArm64Bundle tx1GlRootArm64Bundle
+diff --git a/nix/system/images.nix b/nix/system/images.nix
+--- a/nix/system/images.nix
++++ b/nix/system/images.nix
+@@ -58,7 +58,7 @@
+     pdvkspinArm64Build pdvktriArm64Build pkgconfArm64Build pkgs protocolBufferBuild puredarwingopArm64Build
+     pvrVulkanArm64 pvrVulkanIpdArm64 pythonArm64Build quartzcoreBuild quartzcoreMsmArm64Build riscv64CrossToolchain
+     screenshotBuild securityArm64Build settingsBuild sharedMimeInfoBuild splitBaseSystemArm64Sc8280xp
+-    splitBaseSystemArm64VirtMinimal splitBaseSystemArm64VirtMinimalRelease splitBaseSystemArm64VirtUserland
++    splitBaseSystemArm64VirtMinimal splitBaseSystemArm64Bcm2837Minimal splitBaseSystemArm64VirtMinimalRelease splitBaseSystemArm64VirtUserland
+     splitBaseSystemArm64VirtWayland sqliteArm64Build sqliteBuild startupNotificationArm64Build sudoArm64Build
+     sun50iDhcpArm64Bundle sun50iGlRootArm64Bundle swayArm64Build swiftRuntimeArm64Build swiftRuntimeBuild
+     swiftToolchain symptomReporterBuild system systemConfigurationArm64Build systemInformationBuild
+@@ -104,7 +104,7 @@
+     inherit pdCacheBuilder;
+     elftransArm64Build = arm64.pdArm64.elftrans;
+     inherit
+-      utilityAppBuilds nixPortPackages darwinCrossToolchain exoBuild llvmCrossBuild mesaVenusWaylandBuild garconBuild imageExtraPackagesArm64 imageExtraPackagesArm64Nox imageExtraPackagesArm64Configd imageExtraPackagesArm64Sc8280xp imageExtraPackagesArm64VirtFull sudoArm64Build iographicsBuild asmjitTestArm64Build elftransX86Arm64Build pdpolyglotArm64Build isDarwin kc-tools kernelArm64Build kernelArm64VirtBuild kernelArm64VirtDebugBuild kernelArm64VirtAmpBuild kernelArm64T8010Build kernelArm64T8010DebugBuild kernelArm64S8000Build kernelArm64S8000DebugBuild kernelArm64T8103Build kernelArm64T8103DebugBuild kernelArm64Bcm2837Build kernelArm64Bcm2837DebugBuild kernelArm64Sun50iBuild kernelArm64Sun50iDebugBuild kernelArm64Sc8280xpBuild kernelArm64Sc8280xpDebugBuild kernelArm64Sdm670Build kernelArm64X1e80100DebugBuild kernelArm64Virt4kDebugBuild compilerRtArmv6Build kernelBuild kernelDebugBuild kernelDsymBuild kernelSource kextsArm64Build drmMsmArm64Build a690GlArm64Bundle a690VkArm64Bundle vulkanCtsArm64Build a690CtsArm64Bundle argonMsmArm64Bundle argonDesktopMsmArm64Bundle argonDesktopSc8280xpArm64Packages drmPanfrostArm64Build kextsBuild drmNouveauArm64Build nouveauFirmwareGm20b tegra210XusbFirmware tx1GlRootArm64Bundle tx1DesktopArm64Bundle pdadbdArm64Build lib libiconvArm64Build libxfce4uiBuild libxfce4utilBuild libxfce4windowingBuild migcomDarwinBuild mkPureDarwinBuild clangCrossBuild dsymutilBuild kcToolsGuestBuild nativeLd pkgs splitBaseSystemArm64VirtMinimal splitBaseSystemArm64VirtMinimalRelease splitBaseSystemArm64Sc8280xp splitBaseSystemArm64VirtUserland splitBaseSystemArm64VirtWayland system fastfetchNoGLArm64Build foundationArm64Build vmprobeArm64Build panfrostprobeArm64Build sun50iGlRootArm64Bundle sun50iDhcpArm64Bundle toyboxArm64Build thunarBuild xfce4AppfinderBuild xfce4PanelBuild xfce4SessionBuild xfce4SettingsBuild xfce4TerminalBuild xfconfBuild xfdesktopBuild xfwm4Build xnu-loader xnuHeadersBuild xnuHeadersArm64Build xxdBuild zshArm64Build;
++      utilityAppBuilds nixPortPackages darwinCrossToolchain exoBuild llvmCrossBuild mesaVenusWaylandBuild garconBuild imageExtraPackagesArm64 imageExtraPackagesArm64Nox imageExtraPackagesArm64Configd imageExtraPackagesArm64Sc8280xp imageExtraPackagesArm64VirtFull sudoArm64Build iographicsBuild asmjitTestArm64Build elftransX86Arm64Build pdpolyglotArm64Build isDarwin kc-tools kernelArm64Build kernelArm64VirtBuild kernelArm64VirtDebugBuild kernelArm64VirtAmpBuild kernelArm64T8010Build kernelArm64T8010DebugBuild kernelArm64S8000Build kernelArm64S8000DebugBuild kernelArm64T8103Build kernelArm64T8103DebugBuild kernelArm64Bcm2837Build kernelArm64Bcm2837DebugBuild kernelArm64Sun50iBuild kernelArm64Sun50iDebugBuild kernelArm64Sc8280xpBuild kernelArm64Sc8280xpDebugBuild kernelArm64Sdm670Build kernelArm64X1e80100DebugBuild kernelArm64Virt4kDebugBuild compilerRtArmv6Build kernelBuild kernelDebugBuild kernelDsymBuild kernelSource kextsArm64Build drmMsmArm64Build a690GlArm64Bundle a690VkArm64Bundle vulkanCtsArm64Build a690CtsArm64Bundle argonMsmArm64Bundle argonDesktopMsmArm64Bundle argonDesktopSc8280xpArm64Packages drmPanfrostArm64Build kextsBuild drmNouveauArm64Build nouveauFirmwareGm20b tegra210XusbFirmware tx1GlRootArm64Bundle tx1DesktopArm64Bundle pdadbdArm64Build lib libiconvArm64Build libxfce4uiBuild libxfce4utilBuild libxfce4windowingBuild migcomDarwinBuild mkPureDarwinBuild clangCrossBuild dsymutilBuild kcToolsGuestBuild nativeLd pkgs splitBaseSystemArm64VirtMinimal splitBaseSystemArm64Bcm2837Minimal splitBaseSystemArm64VirtMinimalRelease splitBaseSystemArm64Sc8280xp splitBaseSystemArm64VirtUserland splitBaseSystemArm64VirtWayland system fastfetchNoGLArm64Build foundationArm64Build vmprobeArm64Build panfrostprobeArm64Build sun50iGlRootArm64Bundle sun50iDhcpArm64Bundle toyboxArm64Build thunarBuild xfce4AppfinderBuild xfce4PanelBuild xfce4SessionBuild xfce4SettingsBuild xfce4TerminalBuild xfconfBuild xfdesktopBuild xfwm4Build xnu-loader xnuHeadersBuild xnuHeadersArm64Build xxdBuild zshArm64Build;
+   };
+   inherit (imageContents)
+     fullBuild
+diff --git a/nix/pkgs/toolchain/kc-arm64-bcm2837.nix b/nix/pkgs/toolchain/kc-arm64-bcm2837.nix
+--- a/nix/pkgs/toolchain/kc-arm64-bcm2837.nix
++++ b/nix/pkgs/toolchain/kc-arm64-bcm2837.nix
+@@ -32,7 +32,6 @@
+       -kext "$KEXTS/IOStorageFamily.kext" \
+       -kext "$KEXTS/ext4.kext" \
+       -kext "$KEXTS/Ext4FileSystemDriver.kext" \
+-      -kext "$KEXTS/IOPCIFamily.kext" \
+       -kext "$KEXTS/IOGraphicsFamily.kext" \
+       -kext "$KEXTS/IOGOPFramebuffer.kext" \
+       "''${codeless[@]}" \

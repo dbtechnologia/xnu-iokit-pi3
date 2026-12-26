@@ -328,6 +328,17 @@ jobs:
           grep -Fq '5e6f1107a0629f6604490e161ac004df235a470e' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq -- '--override-input xnu-loader' tools/build_puredarwin2026_rpi3_boot.sh
 
+      - name: Verify Raspberry Pi-only PureDarwin Nix composition
+        run: |
+          git apply --stat patches/puredarwin-bcm2837-nix-image.patch >/dev/null
+          grep -Fq 'splitBaseSystemArm64Bcm2837Minimal' patches/puredarwin-bcm2837-nix-image.patch
+          grep -Fq 'kernel = kernelArm64Bcm2837Build;' patches/puredarwin-bcm2837-nix-image.patch
+          grep -Fq 'baseSystem = splitBaseSystemArm64Bcm2837Minimal;' patches/puredarwin-bcm2837-nix-image.patch
+          if grep -E '^+.*(IOPCIFamily|IOVirtIO|RavynAHCI|IONVME|PDTegra|PDSun50i|PDQcom|PDPowerVR|PDSun60i|PDArmPCI|PDEcamPCI)' patches/puredarwin-bcm2837-nix-image.patch; then
+            echo "non-Raspberry KEXT added to the BCM2837 image patch" >&2
+            exit 1
+          fi
+
       - name: Verify pinned firmware fallback and FAT round-trip checks
         run: |
           grep -Fq 'https://raw.githubusercontent.com/raspberrypi/firmware/$FIRMWARE_COMMIT/boot/$asset' tools/build_puredarwin2026_rpi3_boot.sh
@@ -371,10 +382,12 @@ jobs:
           bash -n tools/build_puredarwin2026_rpi3_boot.sh
           python3 -m py_compile tools/apply_puredarwin_cpuic_patch.py
           test -x tools/build_puredarwin2026_rpi3_boot.sh
+          test ! -e iokit/BCM2837CPU
           grep -Fq 'OUT_DIR="$(cd "$OUT_DIR" && pwd)"' tools/build_puredarwin2026_rpi3_boot.sh
 
   bcm2837-bootstrap-build:
     needs: static-contracts
+    if: github.event_name != 'pull_request'
     name: Build PureDarwin 2026 Raspberry Pi 2/3/3B+ BCM2837 bootstrap image
     runs-on: ubuntu-latest
     timeout-minutes: 360

@@ -134,6 +134,7 @@ grep -Fq '"rev": "6571c6efb88341f5ddcf888654decc72352a71e8"' "$PD_SRC/flake.lock
 XNU_BOARD_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-board.patch"
 XNU_CPUIC_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-cpuic.patch"
 XNU_LOADER_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-loader.patch"
+PD_NIX_IMAGE_PATCH="$ROOT/patches/puredarwin-bcm2837-nix-image.patch"
 [ -s "$XNU_BOARD_PATCH" ] || {
     echo "error: missing BCM2837 XNU board patch: $XNU_BOARD_PATCH" >&2
     exit 1
@@ -146,10 +147,15 @@ XNU_LOADER_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-loader.patch"
     echo "error: missing BCM2837 XNU CPU interrupt-controller patch: $XNU_CPUIC_PATCH" >&2
     exit 1
 }
+[ -s "$PD_NIX_IMAGE_PATCH" ] || {
+    echo "error: missing BCM2837-only PureDarwin Nix image patch: $PD_NIX_IMAGE_PATCH" >&2
+    exit 1
+}
 
 XNU_BOARD_PATCH_APPLIED=0
 XNU_CPUIC_PATCH_APPLIED=0
 XNU_LOADER_PATCH_APPLIED=0
+PD_NIX_IMAGE_PATCH_APPLIED=0
 BCM2837_IokitCopied=0
 BCM_PLATFORM_DIR="$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert"
 BCM2837_IOKIT_SOURCES=(
@@ -187,8 +193,53 @@ cleanup_temporary_patches() {
     if [ "$XNU_BOARD_PATCH_APPLIED" -eq 1 ]; then
         git -C "$PD_SRC" apply --reverse "$XNU_BOARD_PATCH" >/dev/null 2>&1 || true
     fi
+    if [ "$PD_NIX_IMAGE_PATCH_APPLIED" -eq 1 ]; then
+        git -C "$PD_SRC" apply --reverse "$PD_NIX_IMAGE_PATCH" >/dev/null 2>&1 || true
+        git -C "$PD_SRC" reset --quiet -- \
+            nix/arm64.nix nix/image-contents.nix nix/system/arm64.nix \
+            nix/system/images.nix nix/pkgs/toolchain/kc-arm64-bcm2837.nix >/dev/null 2>&1 || true
+    fi
 }
 trap cleanup_temporary_patches EXIT
+
+# Restrict the product image to BCM2837: matching RELEASE kernel/KC, only
+# the common Darwin and Raspberry-relevant KEXT set, and no VIRT/PCI/other-SoC
+# drivers. Keep the upstream checkout pinned; apply this local patch temporarily.
+git -C "$PD_SRC" apply --check "$PD_NIX_IMAGE_PATCH"
+git -C "$PD_SRC" apply "$PD_NIX_IMAGE_PATCH"
+PD_NIX_IMAGE_PATCH_APPLIED=1
+git -C "$PD_SRC" add -f \
+    nix/arm64.nix nix/image-contents.nix nix/system/arm64.nix \
+    nix/system/images.nix nix/pkgs/toolchain/kc-arm64-bcm2837.nix
+python3 - "$PD_SRC/nix/arm64.nix" "$PD_SRC/nix/image-contents.nix" "$PD_SRC/nix/pkgs/toolchain/kc-arm64-bcm2837.nix" <<'PY'
+import pathlib
+import sys
+
+arm64, image, kc = (pathlib.Path(p).read_text() for p in sys.argv[1:])
+start = arm64.index("  kextsArm64Build = mkPureDarwinBuild ({")
+end = arm64.index("  # ARM64 minimal mirrors", start)
+kexts = arm64[start:end]
+for forbidden in (
+    "IOPCIFamily", "IOVirtIO", "RavynAHCI", "IONVME", "PDTegra",
+    "PDSun50i", "PDQcom", "PDPowerVR", "PDSun60i", "PDArmPCI",
+    "PDEcamPCI", "RavynHDAudio", "PDE1000", "PDFBSD",
+):
+    if forbidden in kexts:
+        raise SystemExit(f"non-BCM2837 KEXT remains in the Pi image set: {forbidden}")
+for required in ("PDArmPlatformExpert", "IOStorageFamily", "ext4.kext",
+                 "Ext4FileSystemDriver.kext", "IOGraphicsFamily.kext",
+                 "IOGOPFramebuffer.kext", "IOUSBFamily", "IONetworkingFamily"):
+    if required not in kexts:
+        raise SystemExit(f"required Darwin/Pi KEXT missing from image set: {required}")
+if "kernel = kernelArm64Bcm2837Build;" not in arm64:
+    raise SystemExit("Pi base system does not carry the BCM2837 RELEASE kernel")
+if "baseSystem = splitBaseSystemArm64Bcm2837Minimal;" not in image:
+    raise SystemExit("Pi image is not using its BCM2837-specific base system")
+if "IOPCIFamily" in kc:
+    raise SystemExit("PCI KEXT must not be included in the BCM2837 boot KC")
+print("validated BCM2837 base kernel, KEXT set, and boot KC composition")
+PY
+echo "+ Raspberry Pi-only PureDarwin Nix image composition applied"
 
 expect_pinned_blob() {
     local path="$1" expected="$2" actual
@@ -649,11 +700,12 @@ U-Boot source commit: $UBOOT_SOURCE_REVISION
 Raspberry Pi firmware commit: $FIRMWARE_COMMIT
 
 IMPORTANT: this is a boot-chain/bootstrap image, not yet the completed
-repository-integrated Raspberry Pi system. This build script does not port,
-compile or inject the repository's local iokit/ drivers into the pinned
-PureDarwin XNU 12377 Kernel Collection. Driver API/ABI porting, build
-registration, matching and runtime validation remain required. No physical
-Raspberry Pi boot test is performed by this workflow.
+repository-integrated Raspberry Pi system. Before the Nix build, this script
+stages the current boot-critical BCM2837 IOKit subset (platform bus,
+QA7/ARMCTRL interrupt controllers, mailbox and Arasan SDHCI) in PureDarwin's
+PDArmPlatformExpert bundle. The remaining local drivers (DWC2/USB, SD/SDIO,
+Ethernet, Wi-Fi/Bluetooth, PWM/audio, VCHIQ and V3D) are not yet integrated
+into this build or validated. No physical Raspberry Pi boot test is performed.
 
 The product target is exclusively Pi 2 Model B v1.2, Pi 3 Model B and Pi 3 Model B+. U-Boot uses a shared BCM2837 control-DTB profile and passes the firmware-provided board FDT to EFI/XNU. Physical boot validation remains pending on each model.
 EOF
@@ -666,10 +718,11 @@ Nix output with Raspberry Pi firmware and ARM64 U-Boot. U-Boot uses the shared B
 
 ### Scope and limitations
 This is a boot-chain/bootstrap artifact, not the completed repository-
-integrated system. The local `iokit/` drivers in this repository have not
-yet been ported and included in the XNU 12377 Kernel Collection by this
-build script. Driver integration and physical-board validation remain
-open. CI does not test boot on a physical Raspberry Pi.
+integrated system. The build stages the boot-critical BCM2837 platform bus,
+QA7/ARMCTRL interrupt controllers, mailbox and Arasan SDHCI sources in
+PureDarwin's PDArmPlatformExpert bundle. The remaining local drivers
+(DWC2/USB, SD/SDIO, Ethernet, Wi-Fi/Bluetooth, PWM/audio, VCHIQ and V3D)
+are not yet integrated or validated. CI does not test physical-board boot.
 
 Source revisions:
 - PureDarwin: $PD_SOURCE_REVISION

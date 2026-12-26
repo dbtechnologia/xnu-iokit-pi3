@@ -33,4 +33,4 @@ Pi 2 v1.0/v1.1 é BCM2836/ARMv7 e não é suportado por este kernel ARM64.
 
 ## Limitações atuais
 
-A imagem de bootstrap não é ainda o sistema completo. O build ainda precisa integrar os drivers locais ao XNU 12377/KC, fechar a auditoria de interrupções/IOKit, validar o controlador SD e testar a montagem da raiz e os periféricos em cada placa. Consulte `docs/device-support.md` e `docs/puredarwin-2026-migration.md`.
+A imagem de bootstrap ainda não é o sistema completo. O build já injeta no bundle `PDArmPlatformExpert` o subconjunto de boot BCM2837 (barramento de plataforma, QA7/ARMCTRL, mailbox e SDHCI). Os demais drivers locais — DWC2/USB, SD/SDIO, Ethernet, Wi-Fi/Bluetooth, PWM/áudio, VCHIQ e V3D — ainda precisam ser integrados ao build/KC e validados. Também faltam a auditoria final de interrupções/IOKit, a confirmação de montagem da raiz e o boot físico em cada placa. Consulte `docs/device-support.md` e `docs/puredarwin-2026-migration.md`.
