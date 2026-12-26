@@ -1021,6 +1021,47 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	registerService();
  	return true;
  }
+@@ -604,4 +655,35 @@
+ OSDefineMetaClassAndStructors(PDArmCPUInterruptController, IOCPUInterruptController);
+ 
++IOReturn
++PDArmCPUInterruptController::registerInterrupt(IOService *nub, int source,
++    void *target, IOInterruptHandler handler, void *refCon)
++{
++	if (!pd_platform_is_bcm2837()) {
++		return IOCPUInterruptController::registerInterrupt(nub, source, target, handler, refCon);
++	}
++
++	/*
++	 * IOCPUInterruptController::registerInterrupt waits for enabledCPUs == numCPUs.
++	 * BCM2837 secondaries are started later by XNU's processor_boot path, after
++	 * this platform expert has published its device-tree interrupt controllers.
++	 * Register the per-core vectors now; each CPU installs its own IRQ handler
++	 * in PDArmCPU::initCPU before it unmasks interrupts.
++	 */
++	assert(ml_get_interrupts_enabled() == TRUE);
++	if (source < 0 || source >= numSources) {
++		return kIOReturnNoResources;
++	}
++
++	IOInterruptVector *vector = &vectors[source];
++	IOTakeLock(vector->interruptLock);
++	if (vector->interruptRegistered) {
++		IOUnlock(vector->interruptLock);
++		return kIOReturnNoResources;
++	}
++	vector->handler = handler;
++	vector->nub = nub;
++	vector->source = source;
++	vector->target = target;
++	vector->refCon = refCon;
++	vector->interruptDisabledHard = 1;
++	vector->interruptDisabledSoft = 1;
++	vector->interruptRegistered = 1;
++	IOUnlock(vector->interruptLock);
++	return kIOReturnSuccess;
++}
++
 @@ -606,7 +657,10 @@
  IOReturn
  PDArmCPUInterruptController::handleInterrupt(void *refCon, IOService *nub, int source)
@@ -1180,3 +1221,11 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExp
  	if (pd_platform_is_bcm283x()) {
  		if (!PDBcm2835IC_init()) {
  			IOLog("PDArmPlatformExpert: BCM2835 interrupt controller unavailable; "
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
+@@ -38,3 +38,4 @@
+ public:
++	virtual IOReturn registerInterrupt(IOService *nub, int source, void *target, IOInterruptHandler handler, void *refCon) APPLE_KEXT_OVERRIDE;
+ 	virtual IOReturn handleInterrupt(void *refCon, IOService *nub, int source) APPLE_KEXT_OVERRIDE;
+ };
