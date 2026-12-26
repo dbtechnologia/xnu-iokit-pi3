@@ -107,6 +107,7 @@ cleanup_temporary_patches() {
     if [ "$BCM2837_IokitCopied" -eq 1 ]; then
         BCM_PLATFORM_DIR="$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert"
         git -C "$PD_SRC" reset --quiet -- \
+            "src/Kernel/xnu/config/MASTER.arm64.bcm2837" \
             "$BCM_PLATFORM_DIR/BCM2837LocalIntc.cpp" "$BCM_PLATFORM_DIR/BCM2837LocalIntc.h" \
             "$BCM_PLATFORM_DIR/BCM2837InterruptController.cpp" "$BCM_PLATFORM_DIR/BCM2837InterruptController.h" \
             >/dev/null 2>&1 || true
@@ -151,8 +152,10 @@ cp iokit/BCM2837InterruptController/BCM2837InterruptController.h "$BCM_PLATFORM_
 # Nix's git flake source only includes files known to the index; stage these
 # temporary copied sources so CMake can see them during the build.
 git -C "$PD_SRC" add -f \
+    "src/Kernel/xnu/config/MASTER.arm64.bcm2837" \
     "$BCM_PLATFORM_DIR/BCM2837LocalIntc.cpp" "$BCM_PLATFORM_DIR/BCM2837LocalIntc.h" \
     "$BCM_PLATFORM_DIR/BCM2837InterruptController.cpp" "$BCM_PLATFORM_DIR/BCM2837InterruptController.h"
+git -C "$PD_SRC" ls-files --error-unmatch "src/Kernel/xnu/config/MASTER.arm64.bcm2837" >/dev/null
 grep -Fq 'BCM2837LocalIntc.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt"
 grep -Fq 'BCM2837InterruptController.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt"
 grep -Fq 'BCM2837LocalIntc' "$BCM_PLATFORM_DIR/Info.plist"
