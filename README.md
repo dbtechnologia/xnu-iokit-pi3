@@ -18,7 +18,7 @@ tools/build_puredarwin2026_rpi3_boot.sh
 
 Ele produz um artefato experimental usando `rpi_arm64_defconfig` e o control-DTB `bcm2837-rpi-3-b` compartilhado. O U-Boot entrega ao EFI loader o FDT real fornecido pelo firmware; esse FDT, e não o control-DTB, identifica a placa. Isso não substitui a validação física de cada modelo. A validação física em Pi 2 v1.2, Pi 3B e Pi 3B+ continua obrigatória; não deve ser presumida.
 
-O build atual prepara o boot-chain e a imagem-base do PureDarwin. Ainda não integra todos os drivers locais de `iokit/` ao Kernel Collection XNU 12377. Portanto, não é ainda o sistema completo solicitado.
+O build atual prepara o boot-chain e a imagem-base do PureDarwin. O patch integra o platform expert upstream aos modelos suportados e inclui no bundle IOKit o bus `arm-io`, os controladores de interrupção e o driver SDHCI; a presença efetiva no Kernel Collection e a montagem da raiz ainda dependem do build e da validação. Os demais drivers locais de `iokit/` ainda não estão todos integrados. Portanto, o artefato ainda não é o sistema completo solicitado.
 
 ## Regra de integração
 
