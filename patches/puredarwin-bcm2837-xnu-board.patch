@@ -1021,7 +1021,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	registerService();
  	return true;
  }
-@@ -604,2 +655,33 @@
+@@ -604,2 +655,40 @@
  OSDefineMetaClassAndStructors(PDArmCPUInterruptController, IOCPUInterruptController);
  
 +IOReturn
@@ -1062,7 +1062,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 +	return kIOReturnSuccess;
 +}
 +
-@@ -606,7 +688,10 @@
+@@ -606,7 +695,10 @@
  IOReturn
  PDArmCPUInterruptController::handleInterrupt(void *refCon, IOService *nub, int source)
  {
