@@ -33,14 +33,11 @@ public:
 	// mirroring IODTPlatformExpert::probe()'s own compareNames()
 	// re-validation (iokit/Kernel/IOPlatformExpert.cpp) - empirically
 	// necessary: IOService::matchInternal()'s generic IONameMatch
-	// handling was observed matching this personality against every
-	// sibling under "arm-io" (mbox/sdhci/intc/aux/gpio), not just
-	// "arm-io" itself, in this xnu-7195 build (confirmed by instance-
-	// pointer-tagged diagnostic logging - genuinely separate match
-	// attempts, not a logging artifact). Root-level matching never hit
-	// this because IODTPlatformExpert already does exactly this kind of
-	// defensive check; plain IOService subclasses relying solely on the
-	// personality-table IONameMatch key do not get it for free.
+	// handling has been observed matching this personality against sibling
+	// nodes under "arm-io" rather than only the intended provider. Keep the
+	// provider-name check here: unlike IODTPlatformExpert, a plain
+	// IOService subclass does not get that defensive compareNames() check
+	// merely by declaring IONameMatch in its personality.
 	virtual IOService *probe(IOService *provider, SInt32 *score) APPLE_KEXT_OVERRIDE;
 
 	virtual bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
