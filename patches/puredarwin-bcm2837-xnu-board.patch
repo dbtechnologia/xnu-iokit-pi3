@@ -190,6 +190,7 @@ diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
  
  #
  # enable new wait queue implementation stats / debugging
+ #
 @@ -637,9 +637,11 @@
  # kernel performance tracing
  options     KPERF                  # <kperf>
