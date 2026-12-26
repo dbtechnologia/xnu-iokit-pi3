@@ -545,7 +545,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	registerService();
  	return true;
  }
-@@ -604,6 +656,69 @@
+@@ -604,6 +656,74 @@
  OSDefineMetaClassAndStructors(PDArmCPUInterruptController, IOCPUInterruptController);
  
  IOReturn
