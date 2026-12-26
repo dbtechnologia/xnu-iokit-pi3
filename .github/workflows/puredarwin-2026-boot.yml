@@ -65,6 +65,9 @@ jobs:
               "https://github.com/u-boot/u-boot.git",
               'UBOOT_REF="${UBOOT_REF:-v2026.10}"',
               "5508406582f6f7120dce0c4b3059819a41788db2",
+              '"RPI_EFI_NR_SPIN_PAGES": "1"',
+              "efi_add_memory_map(0, CONFIG_RPI_EFI_NR_SPIN_PAGES << EFI_PAGE_SHIFT",
+              "*fdtp = (void *)fw_dtb_pointer;",
               'clone_or_verify "$UBOOT_REPO_URL" "$UBOOT_REF" "$UBOOT_COMMIT" "$UBOOT_SRC"',
           ):
               if fragment not in build_script:

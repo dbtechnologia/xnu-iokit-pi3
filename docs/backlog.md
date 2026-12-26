@@ -5,7 +5,8 @@ Somente pendências que afetam o PureDarwin 2026 nos modelos Pi 2 Model B v1.2, 
 - [ ] Corrigir e validar aplicação dos patches XNU/IOKit na árvore XNU 12377.
 - [ ] Fechar registro, dispatch, desregistro e rollback de interrupções CPUIC.
 - [ ] Auditar QA7, ARMCTRL, timer/FIQ, IPI, SMP e afinidade CPU.
-- [ ] Auditar FDT, reservas de memória, mapa EFI, spin table e endereços MMIO.
+- [ ] Confirmar que a página 0 reservada pelo U-Boot para o spin table permanece reservada no mapa EFI entregue ao XNU.
+- [ ] Auditar FDT, demais reservas de memória, mapa EFI, spin table e endereços MMIO.
 - [ ] Corrigir tradução bus-to-physical e parsing de propriedades `reg`.
 - [ ] Integrar platform expert, personalities e drivers no Kernel Collection real.
 - [ ] Validar SD, filesystem e montagem da raiz.

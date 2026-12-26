@@ -34,7 +34,8 @@ O código BCM2837 compartilhado deve atender aos três modelos por dados FDT. Ev
 ### B — Boot/FDT
 - Firmware fornece o FDT correto para cada uma das três placas.
 - U-Boot passa o FDT de firmware ao EFI loader; não substituir pelo control FDT.
-- Preservar reservas de memória, mapa EFI, endereços de release SMP e propriedades de clock.
+- U-Boot deve usar o FDT de firmware e reservar a primeira página física para o spin table: `CONFIG_RPI_EFI_NR_SPIN_PAGES=1` no mapa EFI. O FDT BCM2837 reserva `0x0–0x1000`; o xnu-loader passa os descritores EFI em `boot_args` ao XNU. Confirmar que o descritor reservado sobrevive ao handoff.
+- Preservar os endereços de release SMP e as propriedades de clock.
 - Validar UART, SD, endereços de periféricos, aliases e interrupt parents.
 - Configurar U-Boot para Pi 2 v1.2, Pi 3B e Pi 3B+; não assumir que o perfil atual Pi 3B+ cobre as outras duas.
 

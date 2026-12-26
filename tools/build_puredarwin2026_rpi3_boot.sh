@@ -92,6 +92,11 @@ grep -Fq 'release = "2026.12.1";' "$PD_SRC/nix/version.nix" || {
 # skipped the firmware FDT, and marked this physical board as a VM.
 clone_or_verify "$XNU_LOADER_REPO_URL" "$XNU_LOADER_REF" "$XNU_LOADER_COMMIT" "$XNU_LOADER_SRC"
 XNU_LOADER_DEVTREE_BLOB="$(git -C "$XNU_LOADER_SRC" rev-parse "$XNU_LOADER_COMMIT:src/devtree.c")"
+if ! grep -Fq 'ctx->bs->GetMemoryMap' "$XNU_LOADER_SRC/src/boot.c" ||
+   ! grep -Fq 'state->args->MemoryMap = (UINT32)state->memory_map_buf.phys;' "$XNU_LOADER_SRC/src/boot.c"; then
+    echo "error: EFI memory descriptors must be passed unchanged to XNU boot_args" >&2
+    exit 1
+fi
 echo "xnu-loader pinned src/devtree.c blob: $XNU_LOADER_DEVTREE_BLOB"
 git -C "$XNU_LOADER_SRC" show "$XNU_LOADER_COMMIT:src/devtree.c" | sed -n '10,18p'
 if [ "$XNU_LOADER_DEVTREE_BLOB" != "5e6f1107a0629f6604490e161ac004df235a470e" ]; then
@@ -340,6 +345,19 @@ grep -Fq '#elif defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.
 
 echo "+ checking out pinned U-Boot source"
 clone_or_verify "$UBOOT_REPO_URL" "$UBOOT_REF" "$UBOOT_COMMIT" "$UBOOT_SRC"
+UBOOT_RPI_SOURCE="$UBOOT_SRC/board/raspberrypi/rpi/rpi.c"
+if ! grep -Fq '*fdtp = (void *)fw_dtb_pointer;' "$UBOOT_RPI_SOURCE"; then
+    echo "error: U-Boot must hand the firmware-provided FDT to the EFI boot path" >&2
+    exit 1
+fi
+if ! grep -Fq 'efi_add_memory_map(0, CONFIG_RPI_EFI_NR_SPIN_PAGES << EFI_PAGE_SHIFT' "$UBOOT_RPI_SOURCE"; then
+    echo "error: U-Boot must reserve the firmware CPU spin-table pages in its EFI memory map" >&2
+    exit 1
+fi
+if ! grep -Fq 'config RPI_EFI_NR_SPIN_PAGES' "$UBOOT_SRC/board/raspberrypi/rpi/Kconfig"; then
+    echo "error: pinned U-Boot is missing the EFI spin-table reservation setting" >&2
+    exit 1
+fi
 [ -f "$UBOOT_SRC/configs/rpi_arm64_defconfig" ] || {
     echo "error: U-Boot is missing rpi_arm64_defconfig" >&2
     exit 1
@@ -423,6 +441,7 @@ values = {
     "USE_BOOTCOMMAND": "y",
     "BOOTDELAY": "1",
     "DEFAULT_DEVICE_TREE": json.dumps(device_tree),
+    "RPI_EFI_NR_SPIN_PAGES": "1",
     "BOOTCOMMAND": json.dumps(boot_command),
 }
 for symbol, value in values.items():
@@ -436,6 +455,7 @@ make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" ol
 for expected in \
     'CONFIG_CMD_BOOTEFI=y' \
     'CONFIG_EFI_LOADER=y' \
+    'CONFIG_RPI_EFI_NR_SPIN_PAGES=1' \\
     'CONFIG_CMD_FAT=y' \
     'CONFIG_CMD_MMC=y' \
     'CONFIG_USE_BOOTCOMMAND=y' \
