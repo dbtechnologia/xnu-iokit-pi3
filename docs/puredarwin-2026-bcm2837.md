@@ -10,7 +10,7 @@ CROSS_COMPILE=aarch64-linux-gnu- tools/build_puredarwin2026_rpi3_boot.sh
 
 O script atual constrói a imagem-base PureDarwin `image-arm64-bcm2837`, adiciona firmware Raspberry Pi e U-Boot ARM64. O perfil de U-Boot ainda é o da Pi 3B+; a seleção/validação para Pi 2 v1.2 e Pi 3B é uma etapa pendente, não uma compatibilidade já comprovada.
 
-A origem PureDarwin e os repositórios de firmware/bootloader são dependências fixadas por commit. Não são alvos de produto alternativos. Alterações de integração Raspberry Pi pertencem a este repositório.
+A origem do sistema é o upstream oficial `PureDarwin/PureDarwin`, fixado no commit `bc192982c6630fb340769a385f0df447b0c4cb60`. Firmware, U-Boot e xnu-loader também são dependências oficiais fixadas por commit. O único produto é Raspberry Pi 2 Model B v1.2, Pi 3 Model B e Pi 3 Model B+; todas as adaptações de hardware pertencem a este repositório.
 
 ## Perfil de hardware
 

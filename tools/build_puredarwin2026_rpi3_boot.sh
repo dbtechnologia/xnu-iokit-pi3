@@ -87,7 +87,7 @@ grep -Fq 'release = "2026.12.1";' "$PD_SRC/nix/version.nix" || {
     exit 1
 }
 
-# Pin the loader to the exact revision recorded in PureDarwin's flake.lock.
+# Pin the audited loader patch base; verify the upstream flake.lock revision separately below.
 # Its BCM2837 target previously emitted only an empty synthetic /arm-io node,
 # skipped the firmware FDT, and marked this physical board as a VM.
 clone_or_verify "$XNU_LOADER_REPO_URL" "$XNU_LOADER_REF" "$XNU_LOADER_COMMIT" "$XNU_LOADER_SRC"
