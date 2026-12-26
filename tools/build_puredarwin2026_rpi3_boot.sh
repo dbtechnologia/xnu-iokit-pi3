@@ -6,9 +6,9 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-PD_REPO_URL="${PD_REPO_URL:-https://github.com/dbtechnologia/PureDarwinXmas2026.git}"
-PD_REF="${PD_REF:-gpt/raspberrypi-bcm2837}"
-PD_COMMIT="${PD_COMMIT:-f9381a5a1258be237b2136ab8c2f010ec8d79b4d}"
+PD_REPO_URL="${PD_REPO_URL:-https://github.com/PureDarwin/PureDarwin.git}"
+PD_REF="${PD_REF:-main}"
+PD_COMMIT="${PD_COMMIT:-bc192982c6630fb340769a385f0df447b0c4cb60}"
 UBOOT_REPO_URL="${UBOOT_REPO_URL:-https://github.com/u-boot/u-boot.git}"
 UBOOT_REF="${UBOOT_REF:-v2026.10}"
 UBOOT_COMMIT="${UBOOT_COMMIT:-5508406582f6f7120dce0c4b3059819a41788db2}"
@@ -16,8 +16,8 @@ XNU_LOADER_REPO_URL="${XNU_LOADER_REPO_URL:-https://github.com/PureDarwin/xnu-lo
 XNU_LOADER_REF="${XNU_LOADER_REF:-xnu-12377}"
 XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"
 FIRMWARE_COMMIT="${FIRMWARE_COMMIT:-9e4cd2592a1012a79b70e1abe6ed71953c4a0c37}"
-UBOOT_DTB="${UBOOT_DTB:-bcm2837-rpi-3-b-plus}"
-PD_SRC="${PD_SRC:-$ROOT/third_party/PureDarwinXmas2026}"
+UBOOT_DTB="${UBOOT_DTB:-bcm2837-rpi-3-b}"
+PD_SRC="${PD_SRC:-$ROOT/third_party/PureDarwin}"
 UBOOT_SRC="${UBOOT_SRC:-$ROOT/third_party/u-boot}"
 XNU_LOADER_SRC="${XNU_LOADER_SRC:-$ROOT/third_party/xnu-loader}"
 OUT_DIR="${OUT_DIR:-$ROOT/build/puredarwin-2026-rpi3-boot}"
@@ -122,8 +122,12 @@ if ! git -C "$XNU_LOADER_SRC" grep -Fq 'XNU_LOADER_UART0_PHANDLE 0x7ff00001' "$X
     echo "error: pinned xnu-loader source does not contain the expected UART0 phandle anchor" >&2
     exit 1
 fi
-grep -Fq '"rev": "19a56ca33705887a1eadf74b2a63bbb2d5c83d4e"' "$PD_SRC/flake.lock" || {
+grep -Fq '"rev": "6571c6efb88341f5ddcf888654decc72352a71e8"' "$PD_SRC/flake.lock" || {
     echo "error: xnu-loader pin differs from PureDarwin's locked input" >&2
+    exit 1
+}
+[ "$XNU_LOADER_COMMIT" = "19a56ca33705887a1eadf74b2a63bbb2d5c83d4e" ] || {
+    echo "error: BCM2837 loader patch requires the audited upstream xnu-loader revision" >&2
     exit 1
 }
 
@@ -440,7 +444,7 @@ cp --reflink=auto --sparse=always "$IMAGE_SOURCE" "$IMAGE"
 # FAT population steps below must modify this private working copy.
 chmod u+w "$IMAGE"
 
-echo "+ building ARM64 U-Boot for the BCM2837 Raspberry Pi family (current profile: Pi 3B+)"
+echo "+ building ARM64 U-Boot with the shared BCM2837 Pi 3B control-DTB profile; firmware FDT selects the actual board"
 UBOOT_BUILD="$OUT_DIR/u-boot-build"
 mkdir -p "$UBOOT_BUILD"
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" rpi_arm64_defconfig
@@ -595,7 +599,7 @@ PureDarwin 2026.12.1 — Raspberry Pi BCM2837 boot-chain image (experimental)
 =======================================================================
 Image: puredarwin-rpi3.img
 Target family: Pi 2 Model B v1.2, Pi 3 Model B, Pi 3 Model B+ (BCM2837/BCM2837B0, ARM64)
-Current U-Boot profile: Raspberry Pi 3 Model B+
+U-Boot control-DTB profile: BCM2837 Raspberry Pi 3 Model B (shared boot profile; firmware FDT identifies the actual board)
 Kernel: XNU 12377.121.6 BCM2837 RELEASE
 Kernel Collection: upstream PureDarwin BCM2837 boot KC
 EFI application: EFI/BOOT/BOOTAA64.EFI (PureDarwin xnu-loader)
@@ -613,16 +617,14 @@ PureDarwin XNU 12377 Kernel Collection. Driver API/ABI porting, build
 registration, matching and runtime validation remain required. No physical
 Raspberry Pi boot test is performed by this workflow.
 
-The product target is Pi 2 Model B v1.2, Pi 3 Model B and Pi 3 Model B+. This artifact still uses the Pi 3B+ U-Boot profile; the other two boards are not yet validated.
+The product target is exclusively Pi 2 Model B v1.2, Pi 3 Model B and Pi 3 Model B+. U-Boot uses a shared BCM2837 control-DTB profile and passes the firmware-provided board FDT to EFI/XNU. Physical boot validation remains pending on each model.
 EOF
 
 cat > "$OUT_DIR/RELEASE_NOTES.md" <<EOF
 ## PureDarwin 2026.12.1 — Raspberry Pi BCM2837 boot-chain image (experimental)
 
 This artifact packages the pinned PureDarwin `image-arm64-bcm2837`
-Nix output with Raspberry Pi firmware and ARM64 U-Boot. The current
-U-Boot configuration is the Pi 3B+ profile; Pi 2 v1.2 and Pi 3B still
-require board-specific boot validation.
+Nix output with Raspberry Pi firmware and ARM64 U-Boot. U-Boot uses the shared BCM2837 Pi 3B control-DTB profile and passes the firmware-provided FDT for the actual board. Pi 2 v1.2, Pi 3B and Pi 3B+ each still require physical boot validation.
 
 ### Scope and limitations
 This is a boot-chain/bootstrap artifact, not the completed repository-
