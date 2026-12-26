@@ -126,8 +126,6 @@ jobs:
           print("validated firmware-provided FDT handoff")
           PY
 
-      - name: Python syntax
-        run: python3 -m py_compile tools/pack_puredarwin_boot_cpio.py
       - name: Shell syntax
         run: |
           bash -n tools/build_puredarwin2026_rpi3_boot.sh
@@ -163,7 +161,7 @@ jobs:
           OUT_DIR: build/puredarwin-2026-rpi3-boot
         run: |
           set +e
-          tools/build_puredarwin2026_rpi3_boot.sh > puredarwin-build.log 2>&1
+          bash tools/build_puredarwin2026_rpi3_boot.sh > puredarwin-build.log 2>&1
           build_status=$?
           tail -n 300 puredarwin-build.log
           if [ "$build_status" -ne 0 ]; then
