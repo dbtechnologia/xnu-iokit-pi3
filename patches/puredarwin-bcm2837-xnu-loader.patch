@@ -1,6 +1,11 @@
 diff --git a/src/devtree.c b/src/devtree.c
 --- a/src/devtree.c
 +++ b/src/devtree.c
+@@ -10,3 +10,4 @@
+ // /defaults serial-device points at /arm-io/uart0, kept far above dtc's phandles
+ // an imported board tree brings its own and the kernel takes the first match
+ #define XNU_LOADER_UART0_PHANDLE 0x7ff00001
++#define XNU_LOADER_UART1_PHANDLE 0x7ff00002
 @@ -1743,12 +1743,22 @@
        CHAR8 name[8] = { 'c', 'p', 'u', '@', 0, 0, 0, 0 };
        DeviceTreeNode *cpu = dt_create_node(ctx);
