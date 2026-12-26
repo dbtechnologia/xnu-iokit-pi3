@@ -494,13 +494,22 @@ cp "$UBOOT_BUILD/u-boot.bin" "$OUT_DIR/u-boot.bin"
 
 echo "+ fetching pinned Raspberry Pi firmware"
 for asset in bootcode.bin start.elf fixup.dat; do
-    curl --fail --location --silent --show-error \
-        "https://raw.githubusercontent.com/raspberrypi/firmware/$FIRMWARE_COMMIT/boot/$asset" \
-        --output "$FIRMWARE_DIR/$asset"
-    [ -s "$FIRMWARE_DIR/$asset" ] || {
+    firmware_url="https://raw.githubusercontent.com/raspberrypi/firmware/$FIRMWARE_COMMIT/boot/$asset"
+    firmware_tmp="$FIRMWARE_DIR/.$asset.download"
+    rm -f "$firmware_tmp"
+    if ! curl --fail --location --silent --show-error \
+        --retry 6 --retry-all-errors --retry-delay 5 --retry-max-time 240 \
+        "$firmware_url" --output "$firmware_tmp"; then
+        rm -f "$firmware_tmp"
+        echo "error: unable to fetch pinned Raspberry Pi firmware asset after retries: $asset ($FIRMWARE_COMMIT)" >&2
+        exit 1
+    fi
+    [ -s "$firmware_tmp" ] || {
+        rm -f "$firmware_tmp"
         echo "error: firmware asset is empty: $asset" >&2
         exit 1
     }
+    mv "$firmware_tmp" "$FIRMWARE_DIR/$asset"
 done
 
 cat > "$OUT_DIR/config.txt" <<'CONFIG'
