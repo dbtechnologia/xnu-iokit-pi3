@@ -527,9 +527,6 @@ BCM2837RegisterBuiltinPersonalities(void)
 	// live under (devicetrees/rpi3.dts) - see BCM2837ArmIO.h for why a
 	// driver for it is needed at all before its children can be published.
 	OSDictionary *armio = makePersonality("IOPlatformDevice", "BCM2837ArmIO", "arm-io", -1);
-	// U-Boot's BCM2837 FDT calls the peripheral bus "soc"; the loader
-	// imports it alongside the static /arm-io base node.
-	OSDictionary *soc = makePersonality("IOPlatformDevice", "BCM2837ArmIO", "soc", -1);
 	OSDictionary *intc = makePersonality("IOPlatformDevice", "BCM2837InterruptController", "intc", -1);
 	OSDictionary *sdhci = makePersonality("IOPlatformDevice", "BCM2837SDHCI", "sdhci", -1);
 	// "sdhost" - the second SD controller. BCM2837SDHost::probe() declines
@@ -717,10 +714,6 @@ BCM2837RegisterBuiltinPersonalities(void)
 	if (armio != NULL) {
 		personalities->setObject(armio);
 		armio->release();
-	}
-	if (soc != NULL) {
-		personalities->setObject(soc);
-		soc->release();
 	}
 	if (intc != NULL) {
 		personalities->setObject(intc);
