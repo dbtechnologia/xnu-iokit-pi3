@@ -545,40 +545,25 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	registerService();
  	return true;
  }
-@@ -604,9 +656,50 @@
+@@ -604,6 +656,69 @@
  OSDefineMetaClassAndStructors(PDArmCPUInterruptController, IOCPUInterruptController);
  
  IOReturn
 +PDArmCPUInterruptController::registerInterrupt(IOService *nub, int source,
 +    void *target, IOInterruptHandler handler, void *refCon)
 +{
-+	if (!pd_platform_is_bcm2837()) {
-+		return IOCPUInterruptController::registerInterrupt(nub, source, target, handler, refCon);
-+	}
-+
-+	/*
-+	 * IOCPUInterruptController::registerInterrupt waits for enabledCPUs == numCPUs.
-+	 * BCM2837 secondaries are started later by XNU's processor_boot path, after
-+	 * this platform expert has published its device-tree interrupt controllers.
-+	 * Register the per-core vectors now; each CPU installs its own IRQ handler
-+	 * in PDArmCPU::initCPU before it unmasks interrupts.
-+	 */
++	if (!pd_platform_is_bcm2837()) return IOCPUInterruptController::registerInterrupt(nub, source, target, handler, refCon);
 +	assert(ml_get_interrupts_enabled() == TRUE);
-+	if (source < 0 || source >= numSources) {
-+		return kIOReturnNoResources;
-+	}
-+
++	if (source < 0 || source >= numSources) return kIOReturnNoResources;
 +	IOInterruptVector *vector = &vectors[source];
 +	IOTakeLock(vector->interruptLock);
-+	if (vector->interruptRegistered) {
-+		IOUnlock(vector->interruptLock);
-+		return kIOReturnNoResources;
-+	}
++	if (vector->interruptRegistered) { IOUnlock(vector->interruptLock); return kIOReturnNoResources; }
 +	vector->handler = handler;
 +	vector->nub = nub;
 +	vector->source = source;
 +	vector->target = target;
 +	vector->refCon = refCon;
++	vector->interruptActive = 0;
 +	vector->interruptDisabledHard = 1;
 +	vector->interruptDisabledSoft = 1;
 +	vector->interruptRegistered = 1;
@@ -587,16 +572,50 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 +}
 +
 +IOReturn
++PDArmCPUInterruptController::unregisterInterrupt(IOService *nub, int source)
++{
++	if (source < 0 || source >= numSources) return kIOReturnBadArgument;
++	IOInterruptVector *vector = &vectors[source];
++	IOTakeLock(vector->interruptLock);
++	if (!vector->interruptRegistered || vector->nub != nub) { IOUnlock(vector->interruptLock); return kIOReturnSuccess; }
++	vector->interruptRegistered = 0;
++	OSMemoryBarrier();
++	IOUnlock(vector->interruptLock);
++	while (vector->interruptActive) OSMemoryBarrier();
++	IOTakeLock(vector->interruptLock);
++	vector->handler = NULL;
++	vector->nub = NULL;
++	vector->source = 0;
++	vector->target = NULL;
++	vector->refCon = NULL;
++	vector->interruptDisabledHard = 0;
++	vector->interruptDisabledSoft = 0;
++	vector->interruptActive = 0;
++	IOUnlock(vector->interruptLock);
++	return kIOReturnSuccess;
++}
++
++IOReturn
  PDArmCPUInterruptController::handleInterrupt(void *refCon, IOService *nub, int source)
  {
 -	IOInterruptVector *vector = &vectors[0];
-+	if (source < 0 || (unsigned int)source >= gPDCpuCount) {
-+		return kIOReturnBadArgument;
-+	}
++	if (source < 0 || (unsigned int)source >= gPDCpuCount || source >= numSources) return kIOReturnBadArgument;
 +	IOInterruptVector *vector = &vectors[source];
- 	if (!vector->interruptRegistered) {
- 		return kIOReturnInvalid;
- 	}
++	IOTakeLock(vector->interruptLock);
++	if (!vector->interruptRegistered || vector->handler == NULL) { IOUnlock(vector->interruptLock); return kIOReturnInvalid; }
++	vector->interruptActive = 1;
++	OSMemoryBarrier();
++	IOInterruptHandler handler = vector->handler;
++	void *target = vector->target;
++	void *vectorRefCon = vector->refCon;
++	IOService *vectorNub = vector->nub;
++	int vectorSource = vector->source;
++	IOUnlock(vector->interruptLock);
++	handler(target, vectorRefCon, vectorNub, vectorSource);
++	IOTakeLock(vector->interruptLock);
++	vector->interruptActive = 0;
++	IOUnlock(vector->interruptLock);
++	return kIOReturnSuccess;
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt
@@ -747,9 +766,10 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExp
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
-@@ -38,3 +38,4 @@
+@@ -38,3 +38,5 @@
  public:
 +	virtual IOReturn registerInterrupt(IOService *nub, int source, void *target, IOInterruptHandler handler, void *refCon) APPLE_KEXT_OVERRIDE;
++	virtual IOReturn unregisterInterrupt(IOService *nub, int source) APPLE_KEXT_OVERRIDE;
  	virtual IOReturn handleInterrupt(void *refCon, IOService *nub, int source) APPLE_KEXT_OVERRIDE;
  };
 diff --git a/src/Kernel/xnu/osfmk/vm/vm_compressor.c b/src/Kernel/xnu/osfmk/vm/vm_compressor.c
