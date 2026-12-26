@@ -55,7 +55,7 @@ jobs:
           required_fragments = (
               "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
               "src/Kernel/xnu/config/MASTER.arm64",
-              "pexpert/arm64/BCM2837.h",
+              "ARM64_BOARD_CONFIG_BCM2837",
               "__ARM_COHERENT_CACHE__",
               "ARM_ARCH_TIMER",
               "NO_MONITOR",
