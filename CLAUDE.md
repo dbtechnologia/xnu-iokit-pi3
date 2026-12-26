@@ -11,7 +11,7 @@ O Pi 2 Model B v1.0/v1.1 (BCM2836/ARMv7 de 32 bits) está fora do alvo ARM64; a 
 - Repositório de integração: `dbtechnologia/xnu-iokit-pi3`.
 - Branch autorizada: `gpt/puredarwin-2026-migration`.
 - Preservar `master` e `main`; não fazer merge sem autorização explícita.
-- O repositório PureDarwin de origem é somente uma entrada de build versionada; não é um segundo alvo de produto nem local para alterações de integração Raspberry Pi.
+- A única origem upstream do sistema é `PureDarwin/PureDarwin`, fixada por commit no script de build. Ela fornece a base Darwin/XNU; não é um segundo alvo de produto nem local para alterações de integração Raspberry Pi. Toda integração específica das três placas pertence a este repositório.
 - Entrada de imagem atual: `tools/build_puredarwin2026_rpi3_boot.sh`.
 - CI: `.github/workflows/puredarwin-2026-boot.yml`.
 - Contratos e matriz de placas: `architecture.md`, `docs/device-support.md` e `docs/puredarwin-2026-migration.md`.
