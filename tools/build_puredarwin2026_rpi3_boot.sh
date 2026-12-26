@@ -87,6 +87,10 @@ clone_or_verify "$XNU_LOADER_REPO_URL" "$XNU_LOADER_REF" "$XNU_LOADER_COMMIT" "$
 XNU_LOADER_DEVTREE_BLOB="$(git -C "$XNU_LOADER_SRC" rev-parse "$XNU_LOADER_COMMIT:src/devtree.c")"
 echo "xnu-loader pinned src/devtree.c blob: $XNU_LOADER_DEVTREE_BLOB"
 git -C "$XNU_LOADER_SRC" show "$XNU_LOADER_COMMIT:src/devtree.c" | sed -n '10,18p'
+if [ "$XNU_LOADER_DEVTREE_BLOB" != "5e6f1107a0629f6604490e161ac004df235a470e" ]; then
+    echo "error: xnu-loader devtree.c blob differs from the audited patch base" >&2
+    exit 1
+fi
 if ! git -C "$XNU_LOADER_SRC" grep -Fq 'XNU_LOADER_UART0_PHANDLE 0x7ff00001' "$XNU_LOADER_COMMIT" -- src/devtree.c; then
     echo "error: pinned xnu-loader source does not contain the expected UART0 phandle anchor" >&2
     exit 1
@@ -143,8 +147,8 @@ expect_pinned_blob "src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.
 git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply --ignore-space-change "$XNU_BOARD_PATCH"
 XNU_BOARD_PATCH_APPLIED=1
-git -C "$XNU_LOADER_SRC" apply --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"
-git -C "$XNU_LOADER_SRC" apply --ignore-whitespace "$XNU_LOADER_PATCH"
+git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"
+git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"
 XNU_LOADER_PATCH_APPLIED=1
 
 # Reuse the audited BCM2837 QA7 and ARMCTRL IOKit providers from this repository.
