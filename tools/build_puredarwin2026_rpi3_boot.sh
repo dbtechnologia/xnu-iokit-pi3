@@ -522,21 +522,26 @@ cp "$UBOOT_BUILD/u-boot.bin" "$OUT_DIR/u-boot.bin"
 
 echo "+ fetching pinned Raspberry Pi firmware"
 for asset in bootcode.bin start.elf fixup.dat; do
-    firmware_url="https://raw.githubusercontent.com/raspberrypi/firmware/$FIRMWARE_COMMIT/boot/$asset"
     firmware_tmp="$FIRMWARE_DIR/.$asset.download"
-    rm -f "$firmware_tmp"
-    if ! curl --fail --location --silent --show-error \
-        --retry 6 --retry-all-errors --retry-delay 5 --retry-max-time 240 \
-        "$firmware_url" --output "$firmware_tmp"; then
+    downloaded=0
+    # Both URLs address the same immutable upstream firmware commit. The CDN
+    # fallback avoids making a transient raw.githubusercontent.com 503 fatal.
+    for firmware_url in \
+        "https://raw.githubusercontent.com/raspberrypi/firmware/$FIRMWARE_COMMIT/boot/$asset" \
+        "https://cdn.jsdelivr.net/gh/raspberrypi/firmware@$FIRMWARE_COMMIT/boot/$asset"; do
         rm -f "$firmware_tmp"
-        echo "error: unable to fetch pinned Raspberry Pi firmware asset after retries: $asset ($FIRMWARE_COMMIT)" >&2
+        if curl --fail --location --silent --show-error \
+            --retry 2 --retry-all-errors --retry-delay 3 --retry-max-time 60 \
+            "$firmware_url" --output "$firmware_tmp" && [ -s "$firmware_tmp" ]; then
+            downloaded=1
+            break
+        fi
+    done
+    if [ "$downloaded" -ne 1 ]; then
+        rm -f "$firmware_tmp"
+        echo "error: unable to fetch pinned Raspberry Pi firmware asset from upstream and CDN: $asset ($FIRMWARE_COMMIT)" >&2
         exit 1
     fi
-    [ -s "$firmware_tmp" ] || {
-        rm -f "$firmware_tmp"
-        echo "error: firmware asset is empty: $asset" >&2
-        exit 1
-    }
     mv "$firmware_tmp" "$FIRMWARE_DIR/$asset"
 done
 
@@ -594,17 +599,32 @@ mcopy -o -i "$ESP_SPEC" "$OUT_DIR/config.txt" ::/config.txt
 mdir -i "$ESP_SPEC" ::/ | tee "$OUT_DIR/efi-partition.txt"
 mdir -i "$ESP_SPEC" ::/EFI/BOOT/ | tee "$OUT_DIR/efi-boot-directory.txt"
 
+# mdir may render 8.3 aliases with a space instead of a dot (for example,
+# "u-boot bin"). Verify the actual long-name entries by reading them back.
 for required in u-boot.bin bootcode.bin start.elf fixup.dat config.txt; do
-    grep -Fqi "$required" "$OUT_DIR/efi-partition.txt" || {
-        echo "error: FAT partition is missing $required" >&2
+    case "$required" in
+        u-boot.bin) expected="$OUT_DIR/u-boot.bin" ;;
+        bootcode.bin|start.elf|fixup.dat) expected="$FIRMWARE_DIR/$required" ;;
+        config.txt) expected="$OUT_DIR/config.txt" ;;
+    esac
+    verify="$OUT_DIR/.fat-verify-$required"
+    mcopy -o -i "$ESP_SPEC" "::/$required" "$verify"
+    cmp -s "$expected" "$verify" || {
+        rm -f "$verify"
+        echo "error: FAT contents differ from the expected file: $required" >&2
         exit 1
     }
+    rm -f "$verify"
 done
 for required in BOOTAA64.EFI kernel boot-args.txt; do
-    grep -Fqi "$required" "$OUT_DIR/efi-boot-directory.txt" || {
-        echo "error: EFI/BOOT is missing $required" >&2
+    verify="$OUT_DIR/.fat-verify-$required"
+    mcopy -o -i "$ESP_SPEC" "::/EFI/BOOT/$required" "$verify"
+    [ -s "$verify" ] || {
+        rm -f "$verify"
+        echo "error: EFI/BOOT is missing or has an empty file: $required" >&2
         exit 1
     }
+    rm -f "$verify"
 done
 
 sgdisk -v "$IMAGE"
