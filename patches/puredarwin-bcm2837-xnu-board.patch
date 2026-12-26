@@ -206,7 +206,7 @@ diff --git a/src/Kernel/xnu/pexpert/pexpert/arm/protos.h b/src/Kernel/xnu/pexper
 diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm/pe_serial.c
 --- a/src/Kernel/xnu/pexpert/arm/pe_serial.c
 +++ b/src/Kernel/xnu/pexpert/arm/pe_serial.c
-@@ -732,3 +732,140 @@
+@@ -732,7 +732,144 @@
  #endif /* PL011_UART */
  
  #ifdef DW_APB_UART
@@ -222,7 +222,7 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +#define BCM2837_AUX_MU_BAUD       0x68
 +#define BCM2837_AUX_LSR_DATA_READY (1u << 0)
 +#define BCM2837_AUX_LSR_TX_EMPTY   (1u << 5)
-+
+ 
 +static vm_offset_t bcm2837_miniuart_base;
 +static uint32_t bcm2837_miniuart_clock_hz = 250000000u;
 +static uint32_t bcm2837_miniuart_baud = 115200u;
@@ -347,13 +347,20 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +}
 +#endif
 +
-@@ -1244,3 +1381,6 @@
++
+ // Synopsys DesignWare APB UART (Allwinner H6/H616/H618), 16550-compatible plus USR busy-detect.
+ // Indices are 16550 register numbers, shifted left by the devicetree's "reg-shift"
+ 
+@@ -1244,6 +1381,9 @@
  #ifdef PL011_UART
  	{ .compatible = "arm,pl011", .setup = pl011_uart_setup },
  #endif // PL011_UART
 +#if defined(BCM2837)
 +	{ .compatible = "brcm,bcm2835-aux-uart", .setup = bcm2837_miniuart_setup },
 +#endif
+ #ifdef DW_APB_UART
+ 	{ .compatible = "snps,dw-apb-uart", .setup = dw_apb_uart_setup },
+ 	{ .compatible = "nvidia,tegra210-uart", .setup = tegra_uart_setup },
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
@@ -421,15 +428,19 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		PD_LOG("PD-CPU: cpu %u not started, PSCI_VERSION failed\n", pdCpuNumber);
  		return KERN_FAILURE;
  	}
-@@ -458,4 +483,6 @@
+@@ -456,8 +481,10 @@
+ 	lit[1] = (uint64_t)arg_paddr;
+ 	lit[2] = (uint64_t)start_paddr;
  	lit[3] = tramp_pa + PD_TRAMP_MARKER_OFF;
 -	// a VHE host kernel (EL2) keeps its secondaries at EL2 too: HCR_EL2 E2H | TGE | RW
+-	lit[4] = (__builtin_arm_rsr64("CurrentEL") >> 2) == 2 ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
 +	// Cortex-A53 reports VH=0; only VHE-capable non-BCM2837 CPUs remain at EL2.
 +	uint64_t mmfr1 = __builtin_arm_rsr64("ID_AA64MMFR1_EL1");
 +	bool vhe_supported = ((mmfr1 >> 8) & 0xf) != 0;
--	lit[4] = (__builtin_arm_rsr64("CurrentEL") >> 2) == 2 ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
 +	lit[4] = (!bcm2837 && vhe_supported && (__builtin_arm_rsr64("CurrentEL") >> 2) == 2) ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
  	*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) = 0;
+ 
+ 	// by VA: a phys-mode flush panics for any PA outside the kernel's single physical window
 @@ -470,14 +497,27 @@
  	flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_diag[0]),
  	    sizeof(pd_smp_diag), 1);
@@ -519,7 +530,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 @@ -604,9 +656,50 @@
  OSDefineMetaClassAndStructors(PDArmCPUInterruptController, IOCPUInterruptController);
  
-+IOReturn
+ IOReturn
 +PDArmCPUInterruptController::registerInterrupt(IOService *nub, int source,
 +    void *target, IOInterruptHandler handler, void *refCon)
 +{
@@ -557,7 +568,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 +	return kIOReturnSuccess;
 +}
 +
- IOReturn
++IOReturn
  PDArmCPUInterruptController::handleInterrupt(void *refCon, IOService *nub, int source)
  {
 -	IOInterruptVector *vector = &vectors[0];
