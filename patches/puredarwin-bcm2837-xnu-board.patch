@@ -929,6 +929,11 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		PD_LOG("PD-CPU: cpu %u not started, PSCI_VERSION failed\n", pdCpuNumber);
  		return KERN_FAILURE;
  	}
+@@ -458,3 +483,3 @@
+ 	lit[3] = tramp_pa + PD_TRAMP_MARKER_OFF;
+-	lit[4] = (__builtin_arm_rsr64("CurrentEL") >> 2) == 2 ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
++	lit[4] = (!bcm2837 && (__builtin_arm_rsr64("CurrentEL") >> 2) == 2) ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
+ 	*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) = 0;
 @@ -470,14 +495,26 @@
  	flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_diag[0]),
  	    sizeof(pd_smp_diag), 1);
