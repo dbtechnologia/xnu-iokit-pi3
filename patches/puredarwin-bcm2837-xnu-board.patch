@@ -209,7 +209,6 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 @@ -732,7 +732,144 @@
  #endif /* PL011_UART */
  
- #ifdef DW_APB_UART
 +#if defined(BCM2837)
 +#define BCM2837_AUX_ENABLES       0x04
 +#define BCM2837_AUX_MU_IO         0x40
@@ -222,7 +221,6 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +#define BCM2837_AUX_MU_BAUD       0x68
 +#define BCM2837_AUX_LSR_DATA_READY (1u << 0)
 +#define BCM2837_AUX_LSR_TX_EMPTY   (1u << 5)
- 
 +static vm_offset_t bcm2837_miniuart_base;
 +static uint32_t bcm2837_miniuart_clock_hz = 250000000u;
 +static uint32_t bcm2837_miniuart_baud = 115200u;
@@ -348,6 +346,8 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +#endif
 +
 +
+ #ifdef DW_APB_UART
+ 
  // Synopsys DesignWare APB UART (Allwinner H6/H616/H618), 16550-compatible plus USR busy-detect.
  // Indices are 16550 register numbers, shifted left by the devicetree's "reg-shift"
  
