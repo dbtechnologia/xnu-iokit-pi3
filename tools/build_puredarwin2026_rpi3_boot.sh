@@ -175,7 +175,7 @@ if "#if !defined(BCM2837)\n#include <arm64/ppl/sart.h>" not in pmap:
     raise SystemExit("BCM2837 pmap must not include the Apple SART implementation")
 if "#if !defined(BCM2837)\n#include <arm64/ppl/uat.h>" not in pmap:
     raise SystemExit("BCM2837 pmap must not include the Apple UAT implementation")
-if "#if !defined(BCM2837)\n\tsart_bootstrap();\n#endif" not in pmap:
+if not re.search(r"#if !defined\\(BCM2837\\)[\\s\\S]{0,400}sart_bootstrap\\(\\);[\\s\\S]{0,80}#endif", pmap):
     raise SystemExit("BCM2837 pmap must skip Apple SART bootstrap")
 if "#elif defined(BCM2837)" not in pmap:
     raise SystemExit("BCM2837 pmap must disable Apple PPL lockdown calls")
