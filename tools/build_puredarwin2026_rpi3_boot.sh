@@ -133,8 +133,8 @@ expect_pinned_blob() {
 }
 expect_pinned_blob "src/Kernel/xnu/pexpert/arm/pe_serial.c" "f7b9616b953faa04fe3b31285311e6330e5766d7"
 expect_pinned_blob "src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp" "0857f8b0e07d8b6dcd20f3f579d8ad5fdbc84045"
-git -C "$PD_SRC" apply --verbose --check "$XNU_BOARD_PATCH"
-git -C "$PD_SRC" apply "$XNU_BOARD_PATCH"
+git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"
+git -C "$PD_SRC" apply --ignore-space-change "$XNU_BOARD_PATCH"
 XNU_BOARD_PATCH_APPLIED=1
 git -C "$XNU_LOADER_SRC" apply --check "$XNU_LOADER_PATCH"
 git -C "$XNU_LOADER_SRC" apply "$XNU_LOADER_PATCH"
