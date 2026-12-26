@@ -339,7 +339,8 @@ grep -Fq '#  ARM_EXTRAS_BASE = [ nos_arm_pmap nos_arm_asm ]' "$BCM_KERNEL_PROFIL
 grep -Fq '#  PERF_DBG_BASE =  [ mach_kdp config_serial_kdp kperf kpc ]' "$BCM_KERNEL_PROFILE"
 grep -Fq 'options   NOS_ARM_PMAP' "$PD_SRC/src/Kernel/xnu/config/MASTER"
 grep -Fq 'options   NOS_ARM_ASM' "$PD_SRC/src/Kernel/xnu/config/MASTER"
-grep -Fq -- '-DSOC_CONFIG_${SOC_CONFIG}' "$PD_SRC/src/Kernel/xnu/SETUP/config/doconf"
+# XNU 12377 selects the BCM2837 board through MACHINE_FLAGS_ARM64_BCM2837;
+# doconf does not use the obsolete SOC_CONFIG compiler define.
 grep -Fq 'defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
 
 echo "+ checking out pinned U-Boot source"
