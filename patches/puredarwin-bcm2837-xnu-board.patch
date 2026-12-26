@@ -346,11 +346,10 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +#endif
 +
  #ifdef DW_APB_UART
-@@ -1244,4 +1381,7 @@
+@@ -1244,3 +1381,6 @@
  #ifdef PL011_UART
  	{ .compatible = "arm,pl011", .setup = pl011_uart_setup },
  #endif // PL011_UART
 +#if defined(BCM2837)
 +	{ .compatible = "brcm,bcm2835-aux-uart", .setup = bcm2837_miniuart_setup },
 +#endif
- #ifdef DW_APB_UART
