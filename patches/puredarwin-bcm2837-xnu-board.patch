@@ -451,45 +451,29 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExp
  
  #if defined(__arm64__)
  // without a handler reboot(2) returned to a torn-down userland and the board sat there,
-@@ -658,7 +659,48 @@
+@@ -658,7 +659,32 @@
  	return isBcm;
  }
  
-+/* Pi 2 v1.2, Pi 3B and Pi 3B+ use BCM2837 QA7 local mailboxes and ARMCTRL, not a GIC. */
++/* Only the three supported Raspberry Pi boards use this BCM2837 path. */
  bool
 +pd_platform_is_bcm2837(void)
 +{
 +	IORegistryEntry *root = IORegistryEntry::fromPath("/", gIODTPlane);
-+	bool isBcm2837 = false;
-+
 +	if (root == NULL) return false;
 +	OSData *compat = OSDynamicCast(OSData, root->getProperty("compatible"));
++	bool isBcm2837 = false;
 +	if (compat != NULL) {
-+		static const char *const socs[] = {
-+			"brcm,bcm2837", "brcm,bcm2710", "bcm2837", "bcm2710"
-+		};
 +		static const char *const boards[] = {
 +			"raspberrypi,2-model-b-rev2",
 +			"raspberrypi,3-model-b",
-+			"raspberrypi,3-model-b-plus",
-+			"raspberrypi,3-model-a-plus"
++			"raspberrypi,3-model-b-plus"
 +		};
-+		for (unsigned int i = 0; i < sizeof(socs) / sizeof(socs[0]); i++) {
-+			if (pd_compat_has(compat, socs[i])) {
++		for (unsigned int i = 0; i < sizeof(boards) / sizeof(boards[0]); i++) {
++			if (pd_compat_has(compat, boards[i])) {
 +				isBcm2837 = true;
 +				break;
 +			}
-+		}
-+		for (unsigned int i = 0; !isBcm2837 && i < sizeof(boards) / sizeof(boards[0]); i++) {
-+			isBcm2837 = pd_compat_has(compat, boards[i]);
-+		}
-+	}
-+	if (!isBcm2837) {
-+		OSData *model = OSDynamicCast(OSData, root->getProperty("model"));
-+		if (model != NULL) {
-+			const char *name = (const char *)model->getBytesNoCopy();
-+			isBcm2837 = (model->getLength() == sizeof("BCM2837") &&
-+			    memcmp(name, "BCM2837", sizeof("BCM2837")) == 0);
 +		}
 +	}
 +	root->release();

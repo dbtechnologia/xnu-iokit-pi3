@@ -176,6 +176,8 @@ jobs:
               raise SystemExit("BCM2837 patch must disable Apple SMP in the existing upstream SoC header")
           if "bcm2837_arm" in patch_text or "BCM2837_ARM" in patch_text:
               raise SystemExit("non-upstream BCM2837_ARM source group must not be introduced")
+          if "raspberrypi,3-model-a-plus" in patch_text or '"brcm,bcm2837"' in patch_text:
+              raise SystemExit("BCM2837 platform detection must be limited to Pi 2 v1.2, Pi 3B and Pi 3B+")
           lines = patch_text.splitlines()
           header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
           i = 0
