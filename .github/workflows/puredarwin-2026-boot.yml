@@ -72,6 +72,9 @@ jobs:
               "-mcpu=cortex-a53",
               "#elif defined (BCM2837)",
               "ARM_EXTRAS_BASE = [ nos_arm_pmap nos_arm_asm ]",
+              "SERIAL_BCM2837_MINIUART",
+              "AUX_MU_BAUD",
+              "bcm2837_miniuart_setup",
           )
           for fragment in required_fragments:
               if fragment not in patch_text:
@@ -191,6 +194,12 @@ jobs:
               "BCM2837_IRQ_KIND_LOCAL",
               "local-intc",
               "bt-uart",
+              "uart1",
+              "brcm,bcm2835-aux-uart",
+              "0x7ff00002",
+              "0x215040",
+              "clock-frequency",
+              "current-speed",
               "vmm-present",
           ):
               if fragment not in patch:
@@ -254,6 +263,13 @@ jobs:
               raise SystemExit("EFI boot must fail closed when the firmware FDT is missing")
           print("validated firmware-provided FDT handoff")
           PY
+
+      - name: Verify Pi 3B+ mini-UART clock and device-tree handoff
+        run: |
+          grep -Fq 'enable_uart=1' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'core_freq=250' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq '0x7ff00002' patches/puredarwin-bcm2837-xnu-loader.patch
+          grep -Fq 'brcm,bcm2835-aux-uart' patches/puredarwin-bcm2837-xnu-loader.patch
 
       - name: Shell syntax
         run: |
