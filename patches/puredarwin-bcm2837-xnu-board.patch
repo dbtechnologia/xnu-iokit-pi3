@@ -191,7 +191,6 @@ diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/Makefile b/src/Kernel/xnu/pexp
  	apple_arm64_common.h \
  	apple_arm64_cpu.h \
  	apple_arm64_regs.h \
-
 diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h b/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h
 new file mode 100644
 --- /dev/null
