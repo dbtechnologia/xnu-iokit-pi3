@@ -1,7 +1,7 @@
 /*
- * Real-hardware variant of rpi3.dts, for booting via the real
- * FlorentRevest/u-boot `bootxnu` command on an actual Pi 3 rather than
- * QEMU.
+ * Legacy real-hardware bring-up fixture for a Pi 3, used by manual
+ * `bootxnu` tests. Production image boot uses the firmware-provided FDT
+ * through U-Boot and EFI; this fixture is not installed by the image builder.
  *
  * This file used to be a full hand-maintained copy of rpi3.dts that
  * differed only in `dram-size`. That arrangement drifted and went stale

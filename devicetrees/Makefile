@@ -1,4 +1,4 @@
-# Builds both device trees.
+# Builds four legacy BCM2837 Apple DeviceTree bring-up/test fixtures.
 #
 # CRITICAL: `dtc` here MUST be third_party/dtc-AppleDeviceTree's patched
 # build, NOT a stock/homebrew dtc. XNU does not read flattened device tree

@@ -11,8 +11,8 @@
  * ROOT CAUSE FOUND AND FIXED (2026-08-13): the <bank irq> 2-cell interrupt
  * encoding this file used to carry over raw from the Linux DT was flagged
  * above as UNVERIFIED, and was in fact wrong - this is very likely why
- * BCM2837SDHCI never observed a real hardware interrupt despite BCM2837CPU's
- * IRQ cascade being otherwise correctly wired (see iokit/BCM2837SDHCI's own
+ * BCM2837SDHCI never observed a real hardware interrupt despite the BCM2837
+ * interrupt cascade being otherwise correctly wired (see iokit/BCM2837SDHCI's own
  * "fRealInterruptHits stayed at 0" finding). Traced the real mechanism
  * directly in xnu source (iokit/Kernel/IODeviceTreeSupport.cpp's
  * IODTMapOneInterrupt() + iokit/Kernel/IOInterruptController.cpp's
@@ -57,8 +57,9 @@
 	 * logic -- when it's absent, which is exactly what
 	 * bsd/kern/kern_mib.c's real HW_MACHINE sysctl handler treats as a
 	 * hard EINVAL (this board takes that file's non-XNU_TARGET_OS_OSX
-	 * branch, since BCM2837 builds embedded/iPhoneOS, not macOS -- see
-	 * CLAUDE.md). Found via a real QEMU boot-test: `uname`'s real,
+	 * branch selected by the pinned BCM2837 XNU build configuration.
+	 * This legacy fixture does not define the product's userland or
+	 * framework target. Found via a real QEMU boot-test: `uname`'s real,
 	 * unmodified Apple source (third_party/shell_cmds/uname/uname.c)
 	 * calls uname(2)'s real sysctl(CTL_HW, HW_MACHINE, ...) path and
 	 * got a genuine EINVAL back, confirmed via a scratch sysctl_probe
@@ -80,15 +81,12 @@
 		 * phys_id (osfmk/arm64/machine_routines.c ml_parse_cpu_topology)
 		 * and the reset vector finds a waking core's cpu_data by
 		 * comparing MPIDR & 0xff against it (osfmk/arm64/start.s).
-		 * cpu0's reg used to be 0xf00 (a BCM2836/Cortex-A7 MPIDR); it was
-		 * never consumed: the node had no device_type, so createNubs()
-		 * never looked it up, and BCM2837CPU hard-coded phys_id 0.
-		 *
-		 * device_type = "cpu" makes IODTPlatformExpert::createNubs()
-		 * attach "logical-cpu-id" to each nub the kernel's topology kept
-		 * (iokit/Kernel/IOPlatformExpert.cpp). On BCM2837 the kernel
-		 * keeps only cpu0 unless booted with cpus=N, so cpu1-3 are inert
-		 * by default.
+		 * Earlier test trees used reg = <0xf00> and omitted device_type, so XNU
+		 * did not publish CPU nubs for those nodes. This fixture now uses
+		 * MPIDR Aff0 values and device_type = "cpu", allowing the current
+		 * PDArmCPU/XNU topology path to correlate the four Cortex-A53 cores.
+		 * Actual secondary-core activation must be confirmed from XNU boot
+		 * logs on each physical board.
 		 */
 		/*
 		 * Listed cpu3 -> cpu0 ON PURPOSE: dtc-AppleDeviceTree emits a
