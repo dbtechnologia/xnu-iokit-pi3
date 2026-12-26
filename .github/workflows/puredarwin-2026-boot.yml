@@ -75,9 +75,13 @@ jobs:
           for fragment in required_fragments:
               if fragment not in patch_text:
                   raise SystemExit(f"BCM2837 patch is missing required platform correlation: {fragment}")
-          bcm_header = patch_text.split(
-              "diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h", 1
-          )[1]
+          board_config_diff = patch_text.split(
+              "diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h", 1
+          )[1].split("diff --git ", 1)[0]
+          bcm_added = "\n".join(
+              line[1:] for line in board_config_diff.splitlines()
+              if line.startswith("+") and not line.startswith("+++")
+          )
           for forbidden in (
               "apple_arm64_common.h",
               "APPLE_ARM64_ARCH_FAMILY",
@@ -85,10 +89,17 @@ jobs:
               "__ARM_V8_CRYPTO_EXTENSIONS__",
               "AIC.h",
           ):
-              if forbidden in bcm_header:
+              if forbidden in bcm_added:
                   raise SystemExit(f"generic BCM2837 Cortex-A53 profile must not advertise {forbidden}")
-          for required in ("__ARM_COHERENT_CACHE__", "ARM_ARCH_TIMER", "__ARM_DEBUG__"):
-              if required not in bcm_header:
+          for required in (
+              "BCM2837",
+              "__ARM_COHERENT_CACHE__",
+              "ARM_ARCH_TIMER",
+              "__ARM_DEBUG__",
+              "MAX_CPUS",
+              "MAX_CPU_CLUSTERS",
+          ):
+              if required not in bcm_added:
                   raise SystemExit(f"generic BCM2837 Cortex-A53 profile is missing {required}")
           lines = patch_text.splitlines()
           header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
