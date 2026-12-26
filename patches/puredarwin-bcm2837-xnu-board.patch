@@ -389,12 +389,10 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
-@@ -20,61 +20,105 @@
+@@ -20,61 +20,102 @@
  	<string>1</string>
  	<key>IOKitPersonalities</key>
  	<dict>
-+
-+
 +		<key>PureDarwin Raspberry Pi 3 platform</key>
 -		<key>PureDarwin Apple ARM platform</key>
  		<dict>
@@ -410,8 +408,8 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src
  			<string>10000</string>
  			<key>IOProviderClass</key>
  			<string>IOPlatformExpertDevice</string>
-+		</dict>		<key>PureDarwin Raspberry Pi 2 Model B v1.2 platform</key>
--		</dict>
+ 		</dict>
++		<key>PureDarwin Raspberry Pi 2 Model B v1.2 platform</key>
 -		<key>PureDarwin ARM platform</key>
  		<dict>
  			<key>CFBundleIdentifier</key>
@@ -497,8 +495,6 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src
 +			<string>IOPlatformDevice</string>
 -			<string>IOPlatformExpertDevice</string>
  		</dict>
-+
-+
  	</dict>
  	<key>OSBundleLibraries</key>
  	<dict>
