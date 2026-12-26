@@ -23,7 +23,7 @@ Pi 2 Model B v1.0/v1.1 é BCM2836/ARMv7 de 32 bits e não integra este alvo ARM6
 - EFI: xnu-loader ARM64, com FDT de firmware preservado.
 - Saída: `build/puredarwin-2026-rpi3-boot/`.
 
-O artefato atual é experimental e usa a configuração de U-Boot da Pi 3B+. A compatibilidade com Pi 2 v1.2 e Pi 3B precisa ser explicitamente configurada e testada. O build atual ainda não incorpora todos os drivers locais `iokit/` ao Kernel Collection XNU 12377; não é o sistema completo.
+O artefato atual é experimental e usa `rpi_arm64_defconfig` com o control-DTB `bcm2837-rpi-3-b` compartilhado. O firmware deve fornecer o FDT real da Pi 2 v1.2, Pi 3B ou Pi 3B+; a identificação e os drivers devem seguir esse FDT. Cada modelo ainda exige validação física independente. O build atual ainda não incorpora todos os drivers locais `iokit/` ao Kernel Collection XNU 12377; não é o sistema completo.
 
 ## Contratos entre camadas
 
