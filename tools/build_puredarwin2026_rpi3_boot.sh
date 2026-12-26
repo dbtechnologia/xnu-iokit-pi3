@@ -208,8 +208,8 @@ BCM_MACHINE_FLAGS="$PD_SRC/src/Kernel/xnu/cmake/MakeInc.def.in"
 BCM_KERNEL_PROFILE="$PD_SRC/src/Kernel/xnu/config/MASTER.arm64.bcm2837"
 BCM_GLOBAL_MASTER="$PD_SRC/src/Kernel/xnu/config/MASTER"
 BCM_ARM64_FILES="$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64"
-# Use the same ARM64 source groups as the existing XNU sun50i platform.
-# These groups provide the generic ARM pmap and ARM64 assembly required by XNU.
+# Use XNU's existing ARM64 common source groups for the BCM2837 kernel.
+# Do not add a separate SoC source group for code already covered by ARM64.
 python3 - "$BCM_KERNEL_PROFILE" "$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64" "$PD_SRC/src/Kernel/xnu/config/MASTER" "$PD_SRC/src/Kernel/xnu/pexpert/arm/pe_serial.c" "$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm/protos.h" "$PD_SRC/src/Kernel/xnu/osfmk/arm64/start.s" "$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp" <<'PYARM'
 import pathlib
 import re
@@ -399,7 +399,7 @@ IMAGE_SOURCE="$IMAGE_OUT/puredarwin-rpi3.img"
 IMAGE="$OUT_DIR/puredarwin-rpi3.img"
 cp --reflink=auto --sparse=always "$IMAGE_SOURCE" "$IMAGE"
 
-echo "+ building ARM64 U-Boot for the Raspberry Pi 3B+"
+echo "+ building ARM64 U-Boot for the BCM2837 Raspberry Pi family (current profile: Pi 3B+)"
 UBOOT_BUILD="$OUT_DIR/u-boot-build"
 mkdir -p "$UBOOT_BUILD"
 make -C "$UBOOT_SRC" O="$UBOOT_BUILD" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" rpi_arm64_defconfig
@@ -548,10 +548,11 @@ PD_SOURCE_REVISION="$(git -C "$PD_SRC" rev-parse HEAD)"
 UBOOT_SOURCE_REVISION="$(git -C "$UBOOT_SRC" rev-parse HEAD)"
 
 cat > "$OUT_DIR/README.txt" <<EOF
-PureDarwin 2026.12.1 — Raspberry Pi 3B+ boot-chain image (experimental)
+PureDarwin 2026.12.1 — Raspberry Pi BCM2837 boot-chain image (experimental)
 =======================================================================
 Image: puredarwin-rpi3.img
-Target: Raspberry Pi 3 Model B+ (BCM2837B0, ARM64)
+Target family: Pi 2 Model B v1.2, Pi 3 Model B, Pi 3 Model B+ (BCM2837/BCM2837B0, ARM64)
+Current U-Boot profile: Raspberry Pi 3 Model B+
 Kernel: XNU 12377.121.6 BCM2837 RELEASE
 Kernel Collection: upstream PureDarwin BCM2837 boot KC
 EFI application: EFI/BOOT/BOOTAA64.EFI (PureDarwin xnu-loader)
@@ -569,14 +570,16 @@ PureDarwin XNU 12377 Kernel Collection. Driver API/ABI porting, build
 registration, matching and runtime validation remain required. No physical
 Raspberry Pi boot test is performed by this workflow.
 
-Only Raspberry Pi 3B+ / BCM2837B0 is in scope for this image.
+The product target is Pi 2 Model B v1.2, Pi 3 Model B and Pi 3 Model B+. This artifact still uses the Pi 3B+ U-Boot profile; the other two boards are not yet validated.
 EOF
 
 cat > "$OUT_DIR/RELEASE_NOTES.md" <<EOF
-## PureDarwin 2026.12.1 — Raspberry Pi 3B+ boot-chain image (experimental)
+## PureDarwin 2026.12.1 — Raspberry Pi BCM2837 boot-chain image (experimental)
 
 This artifact packages the pinned PureDarwin `image-arm64-bcm2837`
-Nix output with Raspberry Pi 3B+ firmware and ARM64 U-Boot.
+Nix output with Raspberry Pi firmware and ARM64 U-Boot. The current
+U-Boot configuration is the Pi 3B+ profile; Pi 2 v1.2 and Pi 3B still
+require board-specific boot validation.
 
 ### Scope and limitations
 This is a boot-chain/bootstrap artifact, not the completed repository-
@@ -595,5 +598,5 @@ echo "+ compressing the image for the GitHub Release"
 xz -T0 -z -k "$IMAGE"
 sha256sum "$IMAGE" "$IMAGE.xz" "$OUT_DIR/u-boot.bin" > "$OUT_DIR/SHA256SUMS"
 
-echo "PureDarwin 2026.12.1 Raspberry Pi 3B+ image ready:"
+echo "PureDarwin 2026.12.1 Raspberry Pi BCM2837 image ready:"
 ls -lh "$IMAGE" "$IMAGE.xz" "$OUT_DIR/SHA256SUMS"

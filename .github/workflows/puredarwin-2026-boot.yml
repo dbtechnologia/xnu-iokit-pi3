@@ -1,5 +1,5 @@
 # Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: NOASSERTION
-name: PureDarwin 2026 Raspberry Pi 3B+ bootstrap image
+name: PureDarwin 2026 Raspberry Pi BCM2837 bootstrap image
 
 on:
   pull_request:
@@ -20,11 +20,16 @@ on:
       - ".github/workflows/puredarwin-2026-boot.yml"
       - "docs/puredarwin-2026-migration.md"
       - "docs/puredarwin-2026-bcm2837.md"
+      - "docs/device-support.md"
+      - "docs/backlog.md"
+      - "docs/roadmap.md"
+      - "architecture.md"
+      - "README.md"
   workflow_dispatch:
 
 # Keep only the newest full image build for this PR branch.
 concurrency:
-  group: puredarwin-rpi3-${{ github.head_ref || github.ref_name }}
+  group: puredarwin-bcm2837-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
@@ -159,7 +164,7 @@ jobs:
           jetsam_option = master_diff.find("CONFIG_JETSAM", jetsam_start)
           jetsam_end = master_diff.find("+#endif /* !SOC_CONFIG_bcm2837 */", jetsam_option)
           if not (0 <= jetsam_start < jetsam_option < jetsam_end):
-              raise SystemExit("BCM2837 macOS profile must exclude embedded CONFIG_JETSAM")
+              raise SystemExit("BCM2837 PureDarwin profile must exclude embedded CONFIG_JETSAM")
           if "bcm2837_arm" in bcm_master_diff or "BCM2837_ARM" in patch_text:
               raise SystemExit("non-upstream BCM2837_ARM source group must not be introduced")
           board_config_diff = patch_text.split(
@@ -352,7 +357,7 @@ jobs:
           print("validated firmware-provided FDT handoff")
           PY
 
-      - name: Verify Pi 3B+ mini-UART clock and device-tree handoff
+      - name: Verify BCM2837 mini-UART clock and device-tree handoff
         run: |
           grep -Fq 'enable_uart=1' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq 'core_freq=250' tools/build_puredarwin2026_rpi3_boot.sh
@@ -368,7 +373,7 @@ jobs:
 
   bcm2837-bootstrap-build:
     needs: static-contracts
-    name: Build PureDarwin 2026 Raspberry Pi 3B+ bootstrap image
+    name: Build PureDarwin 2026 Raspberry Pi BCM2837 bootstrap image
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
