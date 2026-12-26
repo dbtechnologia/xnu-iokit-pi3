@@ -98,7 +98,6 @@ jobs:
               "spin_table[core]",
               "sendIPI(t->pdPhysId & 0x3)",
               "pd_platform_is_bcm2837",
-              "#undef USE_APPLEARMSMP",
               "!bcm2837",
               "BCM2837LocalIntc::setIPIHandler",
               "BCM2837LocalIntc::sendIPI",
