@@ -207,9 +207,9 @@ if "SERIAL_BCM2837_MINIUART" not in serial or "SERIAL_BCM2837_MINIUART" not in a
     raise SystemExit("BCM2837 mini-UART serial device ID is missing from ARM pexpert headers")
 if "PD_BCM2837_ENABLE_TIMER_FIQ" not in start or "MOV64\tx10, 0x40000040" not in start:
     raise SystemExit("BCM2837 QA7 generic-timer FIQ route is missing from XNU early startup")
-if not re.search(r"LEXT\(_start\)[\\s\\S]{0,100}PD_BCM2837_ENABLE_TIMER_FIQ", start):
+if not re.search(r"LEXT\(_start\)[\s\S]{0,100}PD_BCM2837_ENABLE_TIMER_FIQ", start):
     raise SystemExit("BCM2837 timer FIQ must be routed before the primary CPU enters start_first_cpu")
-if not re.search(r"start_cpu:[\\s\\S]{0,100}PD_BCM2837_ENABLE_TIMER_FIQ", start):
+if not re.search(r"start_cpu:[\s\S]{0,100}PD_BCM2837_ENABLE_TIMER_FIQ", start):
     raise SystemExit("BCM2837 timer FIQ must be routed for secondary CPUs before arm_init_cpu")
 if "BCM2837_ARM" in master or "optional bcm2837_arm" in files:
     raise SystemExit("remove the non-upstream BCM2837_ARM source group; use XNU's existing ARM groups")
