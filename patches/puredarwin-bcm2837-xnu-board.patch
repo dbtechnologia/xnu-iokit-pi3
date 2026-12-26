@@ -1219,7 +1219,8 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExp
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp
-@@ -204,16 +204,6 @@
+@@ -203,18 +203,8 @@
+ 	write32(kDisableIRQs2, ~0u);
 -	/*
 -	 * Route the System Timer's channel 3 match to FIQ, which is the
 -	 * decrementer the scheduler runs on.
@@ -1242,3 +1243,4 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp 
 +	 * start.s enables the architected timer's QA7 FIQ route before CPU startup.
 +	 */
 +	write32(kFIQControl, 0);
++}
