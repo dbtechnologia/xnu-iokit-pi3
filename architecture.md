@@ -17,8 +17,9 @@ Pi 2 Model B v1.0/v1.1 é BCM2836/ARMv7 de 32 bits e não integra este alvo ARM6
 - Entrada: `tools/build_puredarwin2026_rpi3_boot.sh`.
 - Kernel: XNU 12377.121.6, configuração BCM2837 ARM64.
 - Imagem Nix de origem: `image-arm64-bcm2837`.
+- Origem do sistema: upstream oficial `PureDarwin/PureDarwin`, fixado por commit no script.
 - Firmware: firmware oficial Raspberry Pi, fixado por commit.
-- Bootloader: U-Boot upstream v2026.10 ARM64; perfil atual usa a árvore Pi 3B+ como fallback interno, mas o boot exige e passa o FDT real do firmware.
+- Bootloader: U-Boot upstream v2026.10 ARM64; usa o perfil de controle BCM2837 Pi 3B compartilhado, mas o boot exige e passa o FDT real do firmware de cada placa ao EFI loader.
 - EFI: xnu-loader ARM64, com FDT de firmware preservado.
 - Saída: `build/puredarwin-2026-rpi3-boot/`.
 
