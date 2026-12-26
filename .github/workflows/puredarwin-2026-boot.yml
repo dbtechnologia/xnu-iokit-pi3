@@ -34,7 +34,7 @@ on:
 
 # Keep only the newest full image build for this PR branch.
 concurrency:
-  group: puredarwin-rpi3-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  group: puredarwin-rpi3-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
