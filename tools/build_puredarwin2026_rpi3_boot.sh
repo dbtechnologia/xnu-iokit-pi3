@@ -229,6 +229,13 @@ grep -Fq 'BCM2837LocalIntc.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "er
 grep -Fq 'BCM2837InterruptController.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing BCM2837InterruptController.cpp" >&2; exit 1; }
 grep -Fq 'BCM2837LocalIntc' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837LocalIntc personality" >&2; exit 1; }
 grep -Fq 'BCM2837InterruptController' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837InterruptController personality" >&2; exit 1; }
+grep -Fq '<string>raspberrypi,2-model-b-rev2</string>' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist does not match Raspberry Pi 2 Model B v1.2" >&2; exit 1; }
+grep -Fq '<string>raspberrypi,3-model-b</string>' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist does not match Raspberry Pi 3 Model B" >&2; exit 1; }
+grep -Fq '<string>raspberrypi,3-model-b-plus</string>' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist does not match Raspberry Pi 3 Model B+" >&2; exit 1; }
+if grep -Fq 'raspberrypi,model-zero' "$BCM_PLATFORM_DIR/Info.plist"; then
+    echo "error: out-of-scope Raspberry Pi Zero platform match remains in Info.plist" >&2
+    exit 1
+fi
 grep -Fq 'BCM2837LocalIntc::sendIPI' "$BCM_PLATFORM_DIR/PDArmCPU.cpp"
 grep -Fq 'pd_bcm2837_spin_table' "$BCM_PLATFORM_DIR/PDArmCPU.cpp"
 
