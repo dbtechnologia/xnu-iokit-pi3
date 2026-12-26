@@ -193,11 +193,10 @@ diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
 +#endif /* !SOC_CONFIG_bcm2837 */
  
  options     CONFIG_IOTRACE          # Physical IO tracing    # <config_iotrace>
-
 diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
 --- a/src/Kernel/xnu/config/MASTER
 +++ b/src/Kernel/xnu/config/MASTER
-@@ -331,3 +331,4 @@
+@@ -331,4 +331,5 @@
  options   NOS_ARM_ASM			# <nos_arm_asm>
  options   NOS_ARM_PMAP			# <nos_arm_pmap>
 +options   BCM2837_ARM			# <bcm2837_arm>
@@ -206,7 +205,7 @@ diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
 diff --git a/src/Kernel/xnu/osfmk/conf/files.arm64 b/src/Kernel/xnu/osfmk/conf/files.arm64
 --- a/src/Kernel/xnu/osfmk/conf/files.arm64
 +++ b/src/Kernel/xnu/osfmk/conf/files.arm64
-@@ -126,4 +126,24 @@
+@@ -126,3 +126,23 @@
  osfmk/kern/ecc_logging.c	optional config_ecc_logging
  
  osfmk/kern/memory_error_logging.c	standard
@@ -233,7 +232,7 @@ diff --git a/src/Kernel/xnu/osfmk/conf/files.arm64 b/src/Kernel/xnu/osfmk/conf/f
 diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pmap/pmap.c
 --- a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c
 +++ b/src/Kernel/xnu/osfmk/arm/pmap/pmap.c
-@@ -85,5 +85,11 @@
+@@ -85,6 +85,12 @@
  #include <arm64/proc_reg.h>
  #include <pexpert/arm64/boot.h>
 +#if !defined(BCM2837)
@@ -246,8 +245,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
 +#endif
  
  #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR) || defined(KERNEL_INTEGRITY_PV_CTRR)
-
-@@ -2339,1 +2345,3 @@
+@@ -2337,6 +2343,8 @@
  	 * Bootstrap any necessary SART data structures and values needed from the device tree.
  	 */
 +#if !defined(BCM2837)
@@ -256,7 +254,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
  
  	/**
  	 * Don't make any assumptions about the alignment of avail_start before this
-@@ -11066,1 +11074,5 @@
+@@ -11063,6 +11071,10 @@
  				panic("%s: page is not managed; addr: 0x%016llx", __func__, paddr);
  			}
  
@@ -267,7 +265,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
 -
 +#endif
  			page_index++;
-@@ -12270,3 +12282,5 @@
+@@ -12268,7 +12280,9 @@
  pmap_cs_lockdown_pages(vm_address_t kva, vm_size_t size, bool ppl_writable)
  {
  #if XNU_MONITOR
@@ -277,7 +275,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
  #else
  	pmap_ppl_lockdown_pages(kva, size, 0, ppl_writable);
  #endif
-@@ -12280,3 +12294,5 @@
+@@ -12278,7 +12292,9 @@
  pmap_cs_unlockdown_pages(vm_address_t kva, vm_size_t size, bool ppl_writable)
  {
  #if XNU_MONITOR
