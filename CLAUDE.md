@@ -22,7 +22,7 @@ Rastrear cada dependência de ponta a ponta: API/ABI XNU 12377; inclusão no bui
 
 Para diferenças entre as três placas, preferir propriedades FDT e dados de board revision a condicionais duplicadas. Não introduzir um novo caminho genérico ou uma nova camada se o XNU/IOKit já oferece o contrato correto.
 
-Um arquivo presente ou compilado isoladamente não comprova integração. Verificar o artefato realmente consumido pela etapa seguinte.
+Um arquivo presente ou compilado isoladamente não comprova integração. Verificar o artefato realmente consumido pela etapa seguinte. Para interface gráfica, manter os contratos Darwin de Foundation/Objective-C/AppKit do upstream PureDarwin; não introduzir uma substituição paralela de AppKit.
 
 ## Fontes e ABI
 
