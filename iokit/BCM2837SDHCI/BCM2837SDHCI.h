@@ -547,11 +547,9 @@ public:
 	virtual void   stop(IOService *provider) APPLE_KEXT_OVERRIDE;
 	virtual void   free(void) APPLE_KEXT_OVERRIDE;
 
-	/* IOBlockStorageDevice pure-virtual methods (all 13; signatures
-	 * verified against the real header, third_party/IOStorageFamily's
-	 * IOBlockStorageDevice.h - see project memory for why that header
-	 * isn't part of the base xnu source tree and had to be pulled from
-	 * apple-oss-distributions separately). */
+	/* IOBlockStorageDevice pure-virtual methods. Keep these signatures
+	 * aligned with IOStorageFamily/IOBlockStorageDevice.h supplied by the
+	 * pinned PureDarwin build input and linked into this platform bundle. */
 	virtual IOReturn doEjectMedia(void) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn doFormatMedia(UInt64 byteCapacity) APPLE_KEXT_OVERRIDE;
 	virtual UInt32   doGetFormatCapacities(UInt64 *capacities, UInt32 capacitiesMaxCount) const APPLE_KEXT_OVERRIDE;
