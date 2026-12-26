@@ -387,13 +387,23 @@ jobs:
           python3 -m py_compile tools/apply_puredarwin_cpuic_patch.py
           python3 - <<'PY'
           import pathlib
-          import re
           script = pathlib.Path("tools/build_puredarwin2026_rpi3_boot.sh").read_text()
-          blocks = re.findall(r"cat > .*?<<EOF\\n(.*?)\\nEOF", script, re.S)
-          if not blocks:
-              raise SystemExit("generated README/release-note heredocs were not found")
-          if any(re.search(r"(?<!\\\\)`", block) for block in blocks):
-              raise SystemExit("unescaped backtick in an expanding heredoc would execute as a shell command")
+          in_expanding_heredoc = False
+          heredocs = 0
+          for line in script.splitlines():
+              if line.startswith('cat > "') and line.endswith("<<EOF"):
+                  in_expanding_heredoc = True
+                  heredocs += 1
+                  continue
+              if in_expanding_heredoc and line == "EOF":
+                  in_expanding_heredoc = False
+                  continue
+              if in_expanding_heredoc:
+                  for index, char in enumerate(line):
+                      if char == "`" and (index == 0 or line[index - 1] != "\\"):
+                          raise SystemExit("unescaped backtick in an expanding heredoc would execute as a shell command")
+          if in_expanding_heredoc or heredocs < 2:
+              raise SystemExit("generated README/release-note heredocs were not found or not closed")
           print("validated literal Markdown in generated release metadata")
           PY
           test -x tools/build_puredarwin2026_rpi3_boot.sh
