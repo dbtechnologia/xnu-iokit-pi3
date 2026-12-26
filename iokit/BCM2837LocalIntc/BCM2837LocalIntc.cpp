@@ -221,14 +221,24 @@ BCM2837LocalIntc::start(IOService *provider)
 	// expert publishes the interrupt controllers. Each core installs its own
 	// CPU IRQ handler in PDArmCPU::initCPU; mailbox IPIs remain latched until
 	// that core is online.
+	UInt32 registeredCPUs = 0;
 	for (UInt32 cpu = 0; cpu < fNumCores; cpu++) {
 		IOReturn err = cpuIC->registerInterrupt(provider, (int)cpu, this, cpuICHandler, NULL);
 		if (err != kIOReturnSuccess) {
-			IOLog("BCM2837LocalIntc: registerInterrupt(cpu%u) against IOPlatformInterruptController failed: %#x\n",
-			    (unsigned)cpu, err);
+			IOLog("BCM2837LocalIntc: registerInterrupt(cpu%u) against IOPlatformInterruptController failed: %#x; rolling back %u vector(s)\n",
+			    (unsigned)cpu, err, (unsigned)registeredCPUs);
+			while (registeredCPUs != 0) {
+				--registeredCPUs;
+				IOReturn rollback = cpuIC->unregisterInterrupt(provider, (int)registeredCPUs);
+				if (rollback != kIOReturnSuccess) {
+					IOLog("BCM2837LocalIntc: rollback unregister(cpu%u) failed: %#x\n",
+					    (unsigned)registeredCPUs, rollback);
+				}
+			}
 			controllerName->release();
 			return false;
 		}
+		registeredCPUs++;
 		cpuIC->enableInterrupt(provider, (int)cpu);
 	}
 
@@ -265,6 +275,21 @@ BCM2837LocalIntc::stop(IOService *provider)
 		}
 		sInstance = NULL;
 		OSMemoryBarrier();
+	}
+
+	// Remove every per-CPU callback before releasing this driver's state or
+	// MMIO mapping. PDArmCPUInterruptController::unregisterInterrupt() closes
+	// new dispatches and waits for an in-flight callback to leave.
+	IOInterruptController *cpuIC =
+	    getPlatform()->lookUpInterruptController((OSSymbol *)gPlatformInterruptControllerName);
+	if (cpuIC != NULL) {
+		for (UInt32 cpu = 0; cpu < fNumCores; cpu++) {
+			IOReturn err = cpuIC->unregisterInterrupt(provider, (int)cpu);
+			if (err != kIOReturnSuccess) {
+				IOLog("BCM2837LocalIntc: unregisterInterrupt(cpu%u) failed: %#x\n",
+				    (unsigned)cpu, err);
+			}
+		}
 	}
 	if (fRegMap != NULL) {
 		fRegMap->release();
