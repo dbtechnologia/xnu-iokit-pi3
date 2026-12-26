@@ -193,7 +193,6 @@ diff --git a/src/Kernel/xnu/config/MASTER b/src/Kernel/xnu/config/MASTER
 +#endif /* !SOC_CONFIG_bcm2837 */
  
  options     CONFIG_IOTRACE          # Physical IO tracing    # <config_iotrace>
-
 diff --git a/src/Kernel/xnu/pexpert/pexpert/arm/protos.h b/src/Kernel/xnu/pexpert/pexpert/arm/protos.h
 --- a/src/Kernel/xnu/pexpert/pexpert/arm/protos.h
 +++ b/src/Kernel/xnu/pexpert/pexpert/arm/protos.h
