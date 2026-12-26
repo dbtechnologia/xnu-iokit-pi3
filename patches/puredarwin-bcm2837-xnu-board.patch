@@ -379,7 +379,37 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/CMakeLists.txt b
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist
-@@ -61,15 +61,2 @@
+@@ -21,29 +21,3 @@
+ 	<key>IOKitPersonalities</key>
+ 	<dict>
+-		<key>PureDarwin Apple ARM platform</key>
+-		<dict>
+-			<key>CFBundleIdentifier</key>
+-			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
+-			<key>IOClass</key>
+-			<string>PDAppleARMPlatformExpert</string>
+-			<key>IONameMatch</key>
+-			<string>AppleARM</string>
+-			<key>IOProbeScore</key>
+-			<string>10000</string>
+-			<key>IOProviderClass</key>
+-			<string>IOPlatformExpertDevice</string>
+-		</dict>
+-		<key>PureDarwin ARM platform</key>
+-		<dict>
+-			<key>CFBundleIdentifier</key>
+-			<string>org.puredarwin.kext.PDArmPlatformExpert</string>
+-			<key>IOClass</key>
+-			<string>PDArmPlatformExpert</string>
+-			<key>IONameMatch</key>
+-			<string>ACPI</string>
+-			<key>IOProbeScore</key>
+-			<string>10000</string>
+-			<key>IOProviderClass</key>
+-			<string>IOPlatformExpertDevice</string>
+-		</dict>
+ 		<key>PureDarwin Raspberry Pi 3 platform</key>
+@@ -61,15 +35,2 @@
  		</dict>
 -		<key>PureDarwin Raspberry Pi Zero platform</key>
 -		<dict>
@@ -395,7 +425,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/Info.plist b/src
 -			<string>IOPlatformExpertDevice</string>
 -		</dict>
  	</dict>
-@@ -111,6 +111,58 @@
+@@ -111,6 +72,58 @@
  			<key>IOProviderClass</key>
  			<string>IOPlatformExpertDevice</string>
  		</dict>
