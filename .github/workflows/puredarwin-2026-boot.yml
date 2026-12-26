@@ -389,6 +389,10 @@ jobs:
           grep -Fq 'core_freq=250' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq '0x7ff00002' patches/puredarwin-bcm2837-xnu-loader.patch
           grep -Fq 'brcm,bcm2835-aux-uart' patches/puredarwin-bcm2837-xnu-loader.patch
+          grep -Fq 'UINT64 uart_reg[2] = { 0x215040, 0x40 };' patches/puredarwin-bcm2837-xnu-loader.patch
+          grep -Fq 'dt_prop(ctx, uart1, "reg", uart_reg, sizeof(uart_reg));' patches/puredarwin-bcm2837-xnu-loader.patch
+          grep -Fq 'reg_size == 2 * sizeof(uint64_t)' patches/puredarwin-bcm2837-xnu-board.patch
+          grep -Fq 'reg_size == 2 * sizeof(uint32_t)' patches/puredarwin-bcm2837-xnu-board.patch
 
       - name: Shell syntax
         run: |

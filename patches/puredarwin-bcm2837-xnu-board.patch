@@ -217,7 +217,7 @@ diff --git a/src/Kernel/xnu/pexpert/pexpert/arm/protos.h b/src/Kernel/xnu/pexper
 diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm/pe_serial.c
 --- a/src/Kernel/xnu/pexpert/arm/pe_serial.c
 +++ b/src/Kernel/xnu/pexpert/arm/pe_serial.c
-@@ -732,3 +732,150 @@
+@@ -732,3 +732,157 @@
  #endif /* PL011_UART */
  
 +#if defined(BCM2837)
@@ -316,9 +316,9 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +static void
 +bcm2837_miniuart_setup(const DeviceTreeNode *const devicetree_node)
 +{
-+    const uint32_t *reg;
++    const void *reg;
 +    unsigned int reg_size;
-+    uint64_t block_offset, block_size;
++    uint64_t block_offset, block_size, aux_phys_offset;
 +    const uint32_t *property;
 +    unsigned int property_size;
 +
@@ -326,17 +326,28 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +        &reg_size) != kSuccess) {
 +        panic("Unable to find the reg property on the BCM2837 mini-UART node");
 +    }
-+    /* Pi 3 /soc uses one address cell and one size cell; the loader
-+     * preserves those as two native-endian uint32_t values. */
-+    if (reg_size != 2 * sizeof(uint32_t)) {
-+        panic("BCM2837 mini-UART reg must contain one address and one size cell");
-+    }
-+    block_offset = reg[0];
-+    block_size = reg[1];
-+    /* The AUX block begins 0x40 bytes before the mini-UART window. */
-+    if (block_offset < BCM2837_PERIPHERAL_BUS_BASE + BCM2837_AUX_MU_IO ||
-+        block_size < 0x40) {
-+        panic("BCM2837 mini-UART has an invalid register window");
++    /* The loader's synthetic /arm-io/uart1 node uses two native-endian
++     * uint64_t cells. The raw firmware /soc node uses two uint32_t cells. */
++    if (reg_size == 2 * sizeof(uint64_t)) {
++        const uint64_t *reg64 = (const uint64_t *)reg;
++        block_offset = reg64[0];
++        block_size = reg64[1];
++        if (block_offset < BCM2837_AUX_MU_IO || block_size < 0x40) {
++            panic("BCM2837 mini-UART has an invalid /arm-io register window");
++        }
++        aux_phys_offset = block_offset - BCM2837_AUX_MU_IO;
++    } else if (reg_size == 2 * sizeof(uint32_t)) {
++        const uint32_t *reg32 = (const uint32_t *)reg;
++        block_offset = reg32[0];
++        block_size = reg32[1];
++        if (block_offset < BCM2837_PERIPHERAL_BUS_BASE + BCM2837_AUX_MU_IO ||
++            block_size < 0x40) {
++            panic("BCM2837 mini-UART has an invalid /soc register window");
++        }
++        aux_phys_offset = block_offset - BCM2837_PERIPHERAL_BUS_BASE -
++            BCM2837_AUX_MU_IO;
++    } else {
++        panic("BCM2837 mini-UART reg must be 64-bit /arm-io or 32-bit /soc cells");
 +    }
 +
 +    if (SecureDTGetProperty(devicetree_node, "clock-frequency",
@@ -351,10 +362,6 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +    }
 +
 +    const vm_offset_t soc_base_phys = pe_arm_get_soc_base_phys();
-+    /* Translate the FDT peripheral-bus address 0x7e... to the Pi 3
-+     * CPU physical window 0x3f... before adding the SoC base. */
-+    uint64_t aux_phys_offset = block_offset - BCM2837_PERIPHERAL_BUS_BASE -
-+        BCM2837_AUX_MU_IO;
 +    bcm2837_miniuart_base = ml_io_map(soc_base_phys +
 +        (vm_offset_t)aux_phys_offset,
 +        (vm_size_t)(block_size + BCM2837_AUX_MU_IO));
@@ -368,7 +375,7 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +
 +
  #ifdef DW_APB_UART
-@@ -1244,6 +1391,9 @@
+@@ -1244,6 +1398,9 @@
  #ifdef PL011_UART
  	{ .compatible = "arm,pl011", .setup = pl011_uart_setup },
  #endif // PL011_UART

@@ -266,8 +266,8 @@ if "brcm,bcm2835-aux-uart" not in serial or "bcm2837_miniuart_setup" not in seri
     raise SystemExit("BCM2837 pe_serial.c must initialize the AUX mini-UART console")
 if "AUX_MU_BAUD" not in serial or "clock-frequency" not in serial or "current-speed" not in serial:
     raise SystemExit("BCM2837 mini-UART clock/baud programming is incomplete")
-if "reg_size != 2 * sizeof(uint32_t)" not in serial or "BCM2837_PERIPHERAL_BUS_BASE" not in serial or "aux_phys_offset" not in serial:
-    raise SystemExit("BCM2837 mini-UART must decode the Pi 3 one-cell reg tuple and translate 0x7e bus to 0x3f physical")
+if "reg_size == 2 * sizeof(uint64_t)" not in serial or "reg_size == 2 * sizeof(uint32_t)" not in serial or "BCM2837_PERIPHERAL_BUS_BASE" not in serial or "aux_phys_offset" not in serial:
+    raise SystemExit("BCM2837 mini-UART must accept the loader's 64-bit /arm-io reg and raw FDT 32-bit bus tuple")
 if "SERIAL_BCM2837_MINIUART" not in serial or "SERIAL_BCM2837_MINIUART" not in arm_protos:
     raise SystemExit("BCM2837 mini-UART serial device ID is missing from ARM pexpert headers")
 if "PD_BCM2837_ENABLE_TIMER_FIQ" not in start or "MOV64\tx10, 0x40000040" not in start:
