@@ -1,7 +1,12 @@
 diff --git a/src/devtree.c b/src/devtree.c
 --- a/src/devtree.c
 +++ b/src/devtree.c
-@@ -1743,12 +1743,22 @@
+@@ -12,3 +12,4 @@
+ // /defaults serial-device points at /arm-io/uart0, kept far above dtc's phandles
+ // an imported board tree brings its own and the kernel takes the first match
+ #define XNU_LOADER_UART0_PHANDLE 0x7ff00001
++#define XNU_LOADER_UART1_PHANDLE 0x7ff00002
+@@ -1743,12 +1744,22 @@
        CHAR8 name[8] = { 'c', 'p', 'u', '@', 0, 0, 0, 0 };
        DeviceTreeNode *cpu = dt_create_node(ctx);
  
@@ -24,21 +29,23 @@ diff --git a/src/devtree.c b/src/devtree.c
        dt_prop_str(ctx, cpu, "name", name);
        dt_prop_str(ctx, cpu, "device_type", "cpu");
        dt_prop_str(ctx, cpu, "state", ci == boot_index ? "running" : "waiting");
-@@ -1867,7 +1877,20 @@
+@@ -1867,7 +1878,21 @@
      UINT64 ranges[3] = { 0, 0x3F000000ULL, 0x01000000ULL };
      dt_prop(ctx, armio, "ranges", ranges, sizeof(ranges));
    }
 +#if defined(XNU_LOADER_PLATFORM_BCM2837)
 +  {
-+    // pe_serial.c resolves /defaults/serial-device through /arm-io/ranges.
-+    // PL011 is also exposed separately as bt-uart by the firmware FDT.
-+    DeviceTreeNode *uart0 = dt_create_node(ctx);
-+    UINT64 uart_reg[2] = { 0x201000, 0x1000 };
-+    dt_prop_str(ctx, uart0, "name", "uart0");
-+    dt_prop_u32(ctx, uart0, "AAPL,phandle", XNU_LOADER_UART0_PHANDLE);
-+    dt_prop(ctx, uart0, "reg", uart_reg, sizeof(uart_reg));
-+    dt_prop_str(ctx, uart0, "compatible", "arm,pl011");
-+    dt_add_child(ctx, armio, uart0);
++    // GPIO14/15 carry the AUX mini-UART; PL011 remains assigned to Bluetooth.
++    // pe_serial.c maps back 0x40 bytes to AUX_ENABLES and uses core_freq=250.
++    DeviceTreeNode *uart1 = dt_create_node(ctx);
++    UINT64 uart_reg[2] = { 0x215040, 0x40 };
++    dt_prop_str(ctx, uart1, "name", "uart1");
++    dt_prop_u32(ctx, uart1, "AAPL,phandle", XNU_LOADER_UART1_PHANDLE);
++    dt_prop(ctx, uart1, "reg", uart_reg, sizeof(uart_reg));
++    dt_prop_str(ctx, uart1, "compatible", "brcm,bcm2835-aux-uart");
++    dt_prop_u32(ctx, uart1, "clock-frequency", 250000000);
++    dt_prop_u32(ctx, uart1, "current-speed", 115200);
++    dt_add_child(ctx, armio, uart1);
 +  }
  #endif
 +#endif
@@ -89,8 +96,8 @@ diff --git a/src/devtree.c b/src/devtree.c
        dt_prop_u32(ctx, defaults, "serial-device", XNU_LOADER_UART0_PHANDLE);
  #endif
 +#elif defined(XNU_LOADER_PLATFORM_BCM2837)
-+    // The physical Pi uses the PL011 console node created under /arm-io above.
-+    dt_prop_u32(ctx, defaults, "serial-device", XNU_LOADER_UART0_PHANDLE);
++    // The physical Pi uses the AUX mini-UART on GPIO14/15; PL011 stays with Bluetooth.
++    dt_prop_u32(ctx, defaults, "serial-device", XNU_LOADER_UART1_PHANDLE);
  #else
 -    dt_prop_u32(ctx, defaults, "vmm-present", 1);
 +    // Non-generic hardware targets are physical boards, not virtual machines.
