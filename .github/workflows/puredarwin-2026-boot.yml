@@ -334,7 +334,7 @@ jobs:
           grep -Fq 'splitBaseSystemArm64Bcm2837Minimal' patches/puredarwin-bcm2837-nix-image.patch
           grep -Fq 'kernel = kernelArm64Bcm2837Build;' patches/puredarwin-bcm2837-nix-image.patch
           grep -Fq 'baseSystem = splitBaseSystemArm64Bcm2837Minimal;' patches/puredarwin-bcm2837-nix-image.patch
-          if grep -E '^\\+.*(IOPCIFamily|IOVirtIO|RavynAHCI|IONVME|PDTegra|PDSun50i|PDQcom|PDPowerVR|PDSun60i|PDArmPCI|PDEcamPCI)' patches/puredarwin-bcm2837-nix-image.patch; then
+          if grep -E '^[+].*(IOPCIFamily|IOVirtIO|RavynAHCI|IONVME|PDTegra|PDSun50i|PDQcom|PDPowerVR|PDSun60i|PDArmPCI|PDEcamPCI)' patches/puredarwin-bcm2837-nix-image.patch; then
             echo "non-Raspberry KEXT added to the BCM2837 image patch" >&2
             exit 1
           fi
