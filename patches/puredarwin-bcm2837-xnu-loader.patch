@@ -140,8 +140,8 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
 +static const CHAR8 *bcm2837_node_name(const CHAR8 *name) {
 +  if (str_prefix(name, "gpio@")) return "gpio";
 +  if (str_prefix(name, "aux@")) return "aux";
-+  if (str_prefix(name, "local_intc@")) return "local-intc";
-+  if (str_prefix(name, "interrupt-controller@")) return "intc";
++  if (str_eq(name, "interrupt-controller@40000000")) return "local-intc";
++  if (str_eq(name, "interrupt-controller@7e00b200")) return "intc";
 +  if (str_prefix(name, "sdhci@")) return "sdhci";
 +  if (str_prefix(name, "mmc@")) return "sdhost";
 +  if (str_eq(name, "serial@7e201000")) return "bt-uart";
