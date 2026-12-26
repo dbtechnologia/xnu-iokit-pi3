@@ -353,3 +353,203 @@ diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm
 +#if defined(BCM2837)
 +	{ .compatible = "brcm,bcm2835-aux-uart", .setup = bcm2837_miniuart_setup },
 +#endif
+
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
+@@ -1,6 +1,7 @@
+ // Copyright (c) 2026 The PureDarwin Project, SPDX-License-Identifier: MPL-2.0 OR BSD-2-Clause
+ #include "PDArmCPU.h"
+ #include "PDArmGIC.h"
++#include "BCM2837LocalIntc.h"
+ #include "PDSun50iUSB.h"
+ #include <IOKit/IOLib.h>
+ #include <IOKit/IOBufferMemoryDescriptor.h>
+@@ -10,6 +11,9 @@
+ #include <arm/cpu_topology.h>
+ #include <pexpert/pexpert.h>
+ 
++bool pd_platform_is_bcm283x(void);
++extern "C" kern_return_t processor_start(processor_t processor);
++
+ #define PD_LOG(...) do { if (ml_get_interrupts_enabled()) { IOLog(__VA_ARGS__); } } while (0)
+ 
+ // PSCI 0.2+: CPU_ON takes the target MPIDR, a physical entry point and a context id.
+@@ -24,7 +28,21 @@
+ 
+ static IOCPUInterruptController *gPDCpuIC;
+ static unsigned int gPDCpuCount = 1;
++static volatile uint64_t *gPDBcm2837SpinTable;
+ 
++static volatile uint64_t *
++pd_bcm2837_spin_table(void)
++{
++	if (gPDBcm2837SpinTable == NULL) {
++		vm_offset_t va = ml_io_map(0, 0x1000);
++		if (va == 0) {
++			return NULL;
++		}
++		gPDBcm2837SpinTable = (volatile uint64_t *)(va + 0xd8);
++	}
++	return gPDBcm2837SpinTable;
++}
++
+ void
+ PDArmCPU::setCPUCount(unsigned int count)
+ {
+@@ -391,6 +409,17 @@
+ 		return;
+ 	}
+ 
++	if (pd_platform_is_bcm283x()) {
++		/* BCM2837 uses QA7 local interrupts, not an ARM GIC. */
++		pd_enable_cpu_interrupt(cpuIC, this, pdCpuNumber);
++		setCPUState(kIOCPUStateRunning);
++		if (!boot) {
++			OSMemoryBarrier();
++			pdSecondaryArrived = true;
++		}
++		return;
++	}
++
+ 	if (pdCpuNumber != 0) {
+ 		PDArmGIC_init_cpu(pdCpuNumber);
+ 		pd_enable_cpu_interrupt(cpuIC, this, pdCpuNumber);
+@@ -430,8 +459,9 @@
+ 		return KERN_FAILURE;
+ 	}
+ 	// at EL2 on an Apple SoC there is no EL3 monitor: start cores the way iBoot leaves them to be
++	bool bcm283x = pd_platform_is_bcm283x();
+ 	bool apple_direct = pd_is_apple_soc() && (__builtin_arm_rsr64("CurrentEL") >> 2) == 2;
+-	if (!apple_direct && !pd_psci_available()) {
++	if (!bcm283x && !apple_direct && !pd_psci_available()) {
+ 		PD_LOG("PD-CPU: cpu %u not started, PSCI_VERSION failed\n", pdCpuNumber);
+ 		return KERN_FAILURE;
+ 	}
+@@ -470,14 +500,26 @@
+ 	flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_diag[0]),
+ 	    sizeof(pd_smp_diag), 1);
+ 
+-	if (apple_direct) {
++	if (bcm283x) {
++		volatile uint64_t *spin_table = pd_bcm2837_spin_table();
++		if (pdPhysId == 0 || pdPhysId >= 4 || spin_table == NULL || spin_table[pdPhysId] != 0) {
++			ret = -1;
++		} else {
++			/* Raspberry Pi firmware parks secondary cores on the 64-bit spin table at PA 0xd8. */
++			spin_table[pdPhysId] = tramp_pa;
++			__asm__ volatile ("dsb sy" ::: "memory");
++			__asm__ volatile ("sev");
++			ret = 0;
++		}
++	} else if (apple_direct) {
+ 		ret = pd_apple_cpu_start(pdCpuNumber, pdPhysId, tramp_pa) ? 0 : -1;
+ 	} else {
+ 		ret = pd_psci_call(PSCI_FN64_CPU_ON, pdPhysId, tramp_pa, pdCpuNumber,
+ 		    pd_psci_use_smc);
+ 	}
+-	PD_LOG("PD-CPU: PSCI CPU_ON cpu %u mpidr 0x%x tramp 0x%llx entry 0x%llx args 0x%llx data 0x%llx -> %lld\n",
+-	    pdCpuNumber, pdPhysId, (unsigned long long)tramp_pa,
++	PD_LOG("PD-CPU: cpu %u start via %s mpidr 0x%x tramp 0x%llx entry 0x%llx args 0x%llx data 0x%llx -> %lld\n",
++	    pdCpuNumber, bcm283x ? "BCM2837 spin-table" : (apple_direct ? "Apple direct" : "PSCI"),
++	    pdPhysId, (unsigned long long)tramp_pa,
+ 	    (unsigned long long)start_paddr, (unsigned long long)lit[0],
+ 	    (unsigned long long)arg_paddr, (long long)ret);
+ 
+@@ -492,9 +534,12 @@
+ 			}
+ 			IOSleep(10);
+ 		}
++		bool marker_reached = (*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) == 0xd1);
+ 		PD_LOG("PD-CPU: cpu %u trampoline marker %s after %u ms\n", pdCpuNumber,
+-		    (*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) == 0xd1) ? "reached" : "NOT reached",
+-		    i * 10);
++		    marker_reached ? "reached" : "NOT reached", i * 10);
++		if (!marker_reached) {
++			ret = -1;
++		}
+ 
+ 		for (i = 0; i < 100; i++) {
+ 			flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_marker),
+@@ -531,7 +576,11 @@
+ 	PDArmCPU *t = OSDynamicCast(PDArmCPU, target);
+ 
+ 	if (t != NULL) {
+-		PDArmGIC_send_ipi(t->pdPhysId);
++		if (pd_platform_is_bcm283x()) {
++			(void)BCM2837LocalIntc::sendIPI(t->pdPhysId);
++		} else {
++			PDArmGIC_send_ipi(t->pdPhysId);
++		}
+ 	}
+ }
+ 
+@@ -549,10 +598,11 @@
+ 	pdPhysId = phys_id;
+ 	pdIsBoot = boot;
+ 	setCPUNumber(cpu);
++	pdSecondaryArrived = false;
+ 
+ 	// Map this CPU's redistributor frame here, on the boot CPU:
+ 	// the secondary reaches initCPU() with interrupts masked, where mapping is not safe
+-	if (PDArmGIC_present() && !PDArmGIC_map_cpu(cpu, phys_id)) {
++	if (!pd_platform_is_bcm283x() && PDArmGIC_present() && !PDArmGIC_map_cpu(cpu, phys_id)) {
+ 		PD_LOG("PD-CPU: no redistributor frame for cpu %u\n", cpu);
+ 		return false;
+ 	}
+@@ -577,10 +627,31 @@
+ 		PD_LOG("PD-CPU: ml_processor_register failed for cpu %u\n", cpu);
+ 		return false;
+ 	}
++	if (pd_platform_is_bcm283x()) {
++		BCM2837LocalIntc::setIPIHandler(ipi);
++	}
+ 	if (boot) {
+ 		return startCommon();
+ 	}
+ 
++	if (pd_platform_is_bcm283x()) {
++		setCPUState(kIOCPUStateStopped);
++		registerService();
++		kern_return_t kr = processor_start(proc);
++		if (kr != KERN_SUCCESS) {
++			PD_LOG("PD-CPU: processor_start failed for BCM2837 cpu %u: %d\n", cpu, kr);
++			return false;
++		}
++		for (unsigned int i = 0; i < 500; i++) {
++			OSMemoryBarrier();
++			if (pdSecondaryArrived) {
++				return true;
++			}
++			IOSleep(10);
++		}
++		PD_LOG("PD-CPU: BCM2837 cpu %u did not reach initCPU within 5 seconds\n", cpu);
++		return false;
++	}
+ 	setCPUState(kIOCPUStateUninitalized);
+ 	registerService();
+ 	return true;
+@@ -606,7 +677,10 @@
+ IOReturn
+ PDArmCPUInterruptController::handleInterrupt(void *refCon, IOService *nub, int source)
+ {
+-	IOInterruptVector *vector = &vectors[0];
++	if (source < 0 || (unsigned int)source >= gPDCpuCount) {
++		return kIOReturnBadArgument;
++	}
++	IOInterruptVector *vector = &vectors[source];
+ 	if (!vector->interruptRegistered) {
+ 		return kIOReturnInvalid;
+ 	}
+
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.h
+@@ -13,6 +13,7 @@
+ 	unsigned int pdCpuNumber;	// Logical cpu number from xnu's topology
+ 	uint32_t pdPhysId;		// MPIDR affinity, the PSCI target
+ 	bool pdIsBoot;
++	volatile bool pdSecondaryArrived;
+ 
+ public:
+ 	virtual IOService *probe(IOService *provider, SInt32 *score) APPLE_KEXT_OVERRIDE;
