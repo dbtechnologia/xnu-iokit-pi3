@@ -929,12 +929,14 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		PD_LOG("PD-CPU: cpu %u not started, PSCI_VERSION failed\n", pdCpuNumber);
  		return KERN_FAILURE;
  	}
-@@ -458,3 +483,3 @@
+@@ -458,3 +483,5 @@
  	lit[3] = tramp_pa + PD_TRAMP_MARKER_OFF;
++	uint64_t mmfr1 = __builtin_arm_rsr64("ID_AA64MMFR1_EL1");
++	bool vhe_supported = ((mmfr1 >> 8) & 0xf) != 0;
 -	lit[4] = (__builtin_arm_rsr64("CurrentEL") >> 2) == 2 ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
-+	lit[4] = (!bcm2837 && (__builtin_arm_rsr64("CurrentEL") >> 2) == 2) ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
++	lit[4] = (!bcm2837 && vhe_supported && (__builtin_arm_rsr64("CurrentEL") >> 2) == 2) ? ((1ULL << 34) | (1ULL << 27) | (1ULL << 31)) : 0;
  	*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) = 0;
-@@ -470,14 +495,26 @@
+@@ -470,14 +497,26 @@
  	flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_diag[0]),
  	    sizeof(pd_smp_diag), 1);
  
@@ -964,7 +966,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	    (unsigned long long)start_paddr, (unsigned long long)lit[0],
  	    (unsigned long long)arg_paddr, (long long)ret);
  
-@@ -492,9 +529,12 @@
+@@ -492,9 +531,12 @@
  			}
  			IOSleep(10);
  		}
@@ -979,7 +981,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  
  		for (i = 0; i < 100; i++) {
  			flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_marker),
-@@ -531,7 +571,11 @@
+@@ -531,7 +573,11 @@
  	PDArmCPU *t = OSDynamicCast(PDArmCPU, target);
  
  	if (t != NULL) {
@@ -992,7 +994,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	}
  }
  
-@@ -552,7 +596,7 @@
+@@ -552,7 +598,7 @@
  
  	// Map this CPU's redistributor frame here, on the boot CPU:
  	// the secondary reaches initCPU() with interrupts masked, where mapping is not safe
@@ -1001,7 +1003,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  		PD_LOG("PD-CPU: no redistributor frame for cpu %u\n", cpu);
  		return false;
  	}
-@@ -577,11 +621,16 @@
+@@ -577,11 +623,16 @@
  		PD_LOG("PD-CPU: ml_processor_register failed for cpu %u\n", cpu);
  		return false;
  	}
@@ -1019,7 +1021,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	registerService();
  	return true;
  }
-@@ -606,7 +655,10 @@
+@@ -606,7 +657,10 @@
  IOReturn
  PDArmCPUInterruptController::handleInterrupt(void *refCon, IOService *nub, int source)
  {
