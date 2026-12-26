@@ -42,8 +42,8 @@ coreaudio/
   org.puredarwin.coreaudiod.plist
 ```
 Build scripts live next to the sources (they follow the shape of
-`tools/userland_staging/build_audio_play.sh`: Xcode 12 iPhoneOS SDK, arm64-
-apple-ios14.4, fixup chains, `bind_target_audit.sh` as a hard gate, ad-hoc
+`tools/userland_staging/build_audio_play.sh`: Xcode 12 MacOSX SDK, arm64-
+apple-darwin20.4, fixup chains, `bind_target_audit.sh` as a hard gate, ad-hoc
 sign). `tools/init_binary/inject_into_sd_image.sh` gets copy-loop entries.
 The daemon and `ca_play` are dynamic; the library is a real dylib
 (`/usr/lib/libaudiohal.dylib`, install name matches), per the dylib-first rule.
