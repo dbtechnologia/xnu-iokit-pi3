@@ -1219,7 +1219,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExp
 diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp
 --- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp
 +++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp
-@@ -203,18 +203,8 @@
+@@ -202,18 +202,8 @@
  	write32(kDisableIRQs2, ~0u);
 -	/*
 -	 * Route the System Timer's channel 3 match to FIQ, which is the
