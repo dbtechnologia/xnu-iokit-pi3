@@ -207,9 +207,9 @@ diff --git a/src/Kernel/xnu/osfmk/conf/files.arm64 b/src/Kernel/xnu/osfmk/conf/f
 --- a/src/Kernel/xnu/osfmk/conf/files.arm64
 +++ b/src/Kernel/xnu/osfmk/conf/files.arm64
 @@ -126,4 +126,24 @@
- osfmk/kern/ecc_logging.c\toptional config_ecc_logging
+ osfmk/kern/ecc_logging.c	optional config_ecc_logging
  
- osfmk/kern/memory_error_logging.c\tstandard
+ osfmk/kern/memory_error_logging.c	standard
 +osfmk/arm/pmap/pmap.c			optional bcm2837_arm
 +osfmk/arm/pmap/pmap_cs.c		optional bcm2837_arm
 +osfmk/arm/pmap/pmap_data.c		optional bcm2837_arm
