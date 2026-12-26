@@ -123,7 +123,17 @@ cleanup_temporary_patches() {
 }
 trap cleanup_temporary_patches EXIT
 
-git -C "$PD_SRC" apply --check "$XNU_BOARD_PATCH"
+expect_pinned_blob() {
+    local path="$1" expected="$2" actual
+    actual="$(git -C "$PD_SRC" rev-parse "HEAD:$path")"
+    if [ "$actual" != "$expected" ]; then
+        echo "error: pinned source blob mismatch for $path: expected $expected, got $actual" >&2
+        return 1
+    fi
+}
+expect_pinned_blob "src/Kernel/xnu/pexpert/arm/pe_serial.c" "f7b9616b953faa04fe3b31285311e6330e5766d7"
+expect_pinned_blob "src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp" "0857f8b0e07d8b6dcd20f3f579d8ad5fdbc84045"
+git -C "$PD_SRC" apply --verbose --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply "$XNU_BOARD_PATCH"
 XNU_BOARD_PATCH_APPLIED=1
 git -C "$XNU_LOADER_SRC" apply --check "$XNU_LOADER_PATCH"
