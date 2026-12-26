@@ -62,6 +62,8 @@ jobs:
               'git -C "$PD_SRC" ls-files --error-unmatch',
               'apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"',
               'apply --ignore-space-change "$XNU_BOARD_PATCH"',
+              'apply --ignore-space-change --check "$XNU_LOADER_PATCH"',
+              'apply --ignore-space-change "$XNU_LOADER_PATCH"',
               '"src/Kernel/xnu/config/MASTER.arm64.bcm2837"',
               'reset --quiet --',
           ):
