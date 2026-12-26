@@ -370,7 +370,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  #include <IOKit/IOBufferMemoryDescriptor.h>
 @@ -10,6 +11,9 @@
  #include <arm/cpu_topology.h>
-+#include <arm/machine_routines.h>
++#include <IOKit/IOMemoryDescriptor.h>
  #include <pexpert/pexpert.h>
  
 +bool pd_platform_is_bcm2837(void);
@@ -378,21 +378,29 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  #define PD_LOG(...) do { if (ml_get_interrupts_enabled()) { IOLog(__VA_ARGS__); } } while (0)
  
  // PSCI 0.2+: CPU_ON takes the target MPIDR, a physical entry point and a context id.
-@@ -24,7 +27,21 @@
+@@ -24,7 +27,29 @@
  
  static IOCPUInterruptController *gPDCpuIC;
  static unsigned int gPDCpuCount = 1;
++static IOMemoryMap *gPDBcm2837SpinTableMap;
 +static volatile uint64_t *gPDBcm2837SpinTable;
  
 +static volatile uint64_t *
 +pd_bcm2837_spin_table(void)
 +{
 +	if (gPDBcm2837SpinTable == NULL) {
-+		vm_offset_t va = ml_io_map(0, 0x1000);
-+		if (va == 0) {
++		IOMemoryDescriptor *memory = IOMemoryDescriptor::withPhysicalAddress(
++		    0, 0x1000, kIODirectionInOut);
++		if (memory == NULL) {
 +			return NULL;
 +		}
-+		gPDBcm2837SpinTable = (volatile uint64_t *)(va + 0xd8);
++		gPDBcm2837SpinTableMap = memory->map(kIOMapCopybackCache);
++		memory->release();
++		if (gPDBcm2837SpinTableMap == NULL) {
++			return NULL;
++		}
++		gPDBcm2837SpinTable = (volatile uint64_t *)
++		    (gPDBcm2837SpinTableMap->getVirtualAddress() + 0xd8);
 +	}
 +	return gPDBcm2837SpinTable;
 +}
@@ -438,7 +446,7 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
  	*(volatile uint32_t *)(page + PD_TRAMP_MARKER_OFF) = 0;
  
  	// by VA: a phys-mode flush panics for any PA outside the kernel's single physical window
-@@ -470,14 +497,27 @@
+@@ -470,14 +497,29 @@
  	flush_dcache64((addr64_t)ml_static_vtop((vm_offset_t)&pd_smp_diag[0]),
  	    sizeof(pd_smp_diag), 1);
  
@@ -451,6 +459,8 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/s
 +		} else {
 +			/* FDT reg carries cluster Aff1; the firmware spin-table is indexed by Aff0. */
 +			spin_table[core] = tramp_pa;
++			/* The spin-table is normal RAM: clean the cache line before waking the core. */
++			flush_dcache64((addr64_t)(uintptr_t)&spin_table[core], sizeof(uint64_t), 0);
 +			__asm__ volatile ("dsb sy" ::: "memory");
 +			__asm__ volatile ("sev");
 +			ret = 0;
