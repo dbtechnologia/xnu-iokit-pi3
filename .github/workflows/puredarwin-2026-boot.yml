@@ -1,5 +1,5 @@
 # Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: NOASSERTION
-name: PureDarwin 2026 Raspberry Pi BCM2837 bootstrap image
+name: PureDarwin 2026 Raspberry Pi 2/3/3B+ BCM2837 bootstrap image
 
 on:
   pull_request:
@@ -18,7 +18,12 @@ on:
       - "iokit/BCM2837InterruptController/BCM2837InterruptController.cpp"
       - "iokit/BCM2837InterruptController/BCM2837InterruptController.h"
       - "iokit/BCM2837PWM/BCM2837PWM.cpp"
-      - "iokit/BCM2837PWM/BCM2837PWM.h"
+      - "iokit/**"
+      - "devicetrees/**"
+      - "patches/**"
+      - "docs/**"
+      - "README.md"
+      - "architecture.md"
       - ".github/workflows/puredarwin-2026-boot.yml"
   workflow_dispatch:
 
@@ -362,6 +367,9 @@ jobs:
 
       - name: Verify pinned loader override
         run: |
+          grep -Fq 'https://github.com/PureDarwin/PureDarwin.git' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'PD_COMMIT="${PD_COMMIT:-bc192982c6630fb340769a385f0df447b0c4cb60}"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq '"rev": "6571c6efb88341f5ddcf888654decc72352a71e8"' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq 'XNU_LOADER_COMMIT="${XNU_LOADER_COMMIT:-19a56ca33705887a1eadf74b2a63bbb2d5c83d4e}"' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq '5e6f1107a0629f6604490e161ac004df235a470e' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq -- '--override-input xnu-loader' tools/build_puredarwin2026_rpi3_boot.sh
@@ -399,7 +407,7 @@ jobs:
 
   bcm2837-bootstrap-build:
     needs: static-contracts
-    name: Build PureDarwin 2026 Raspberry Pi BCM2837 bootstrap image
+    name: Build PureDarwin 2026 Raspberry Pi 2/3/3B+ BCM2837 bootstrap image
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -449,7 +457,7 @@ jobs:
       - name: Upload reproducible build outputs
         uses: actions/upload-artifact@v4
         with:
-          name: puredarwin-2026-rpi3bplus-image
+          name: puredarwin-2026-rpi-bcm2837-image
           path: |
             build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img
             build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img.xz
