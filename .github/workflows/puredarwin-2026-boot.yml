@@ -100,7 +100,6 @@ jobs:
               "PDArmCPUInterruptController::registerInterrupt",
               "PDArmCPUInterruptController::unregisterInterrupt",
               "interruptActive",
-              "cpuIC->unregisterInterrupt",
               "IOCPUInterruptController::registerInterrupt",
               "IOUnlock(vector->interruptLock)",
               "#undef USE_APPLEARMSMP",
@@ -122,6 +121,9 @@ jobs:
               raise SystemExit("BCM2837 must use XNU 12377 processor_boot, not obsolete processor_start-from-kext")
           if "diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp" in patch_text:
               raise SystemExit("Do not disable the legacy System Timer FIQ for BCM2835/6; BCM2837 uses its own QA7/ARMCTRL path")
+          local_intc = pathlib.Path("iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp").read_text()
+          if "cpuIC->unregisterInterrupt" not in local_intc:
+              raise SystemExit("BCM2837LocalIntc must unregister every per-core CPUIC vector during rollback and stop")
           local_armctrl = pathlib.Path("iokit/BCM2837InterruptController/BCM2837InterruptController.cpp").read_text()
           if "fRegBase[kRegFIQControl] = 0;" not in local_armctrl:
               raise SystemExit("BCM2837 ARMCTRL controller must clear the legacy system-timer FIQ locally")
