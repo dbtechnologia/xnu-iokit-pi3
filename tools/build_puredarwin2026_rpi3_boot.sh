@@ -151,15 +151,32 @@ XNU_BOARD_PATCH_APPLIED=0
 XNU_CPUIC_PATCH_APPLIED=0
 XNU_LOADER_PATCH_APPLIED=0
 BCM2837_IokitCopied=0
+BCM_PLATFORM_DIR="$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert"
+BCM2837_IOKIT_SOURCES=(
+    iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp
+    iokit/BCM2837LocalIntc/BCM2837LocalIntc.h
+    iokit/BCM2837InterruptController/BCM2837InterruptController.cpp
+    iokit/BCM2837InterruptController/BCM2837InterruptController.h
+    iokit/BCM2837ArmIO/BCM2837ArmIO.cpp
+    iokit/BCM2837ArmIO/BCM2837ArmIO.h
+    iokit/BCM2837ArmIO/BCM2837GPIO.h
+    iokit/BCM2837ArmIO/BCM2837SDCardOwner.h
+    iokit/BCM2837Mailbox/BCM2837Mailbox.cpp
+    iokit/BCM2837Mailbox/BCM2837Mailbox.h
+    iokit/BCM2837SDHCI/BCM2837SDHCI.cpp
+    iokit/BCM2837SDHCI/BCM2837SDHCI.h
+    iokit/BCM2837SDHCI/BCM2837SDHCIDivider.h
+    iokit/BCM2837SDHCI/BCM2837SDIODevice.cpp
+    iokit/BCM2837SDHCI/BCM2837SDIODevice.h
+)
+BCM2837_IOKIT_DESTS=()
+for source in "${BCM2837_IOKIT_SOURCES[@]}"; do
+    BCM2837_IOKIT_DESTS+=("$BCM_PLATFORM_DIR/${source##*/}")
+done
 cleanup_temporary_patches() {
     if [ "$BCM2837_IokitCopied" -eq 1 ]; then
-        BCM_PLATFORM_DIR="$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert"
-        git -C "$PD_SRC" reset --quiet -- \
-            "$BCM_PLATFORM_DIR/BCM2837LocalIntc.cpp" "$BCM_PLATFORM_DIR/BCM2837LocalIntc.h" \
-            "$BCM_PLATFORM_DIR/BCM2837InterruptController.cpp" "$BCM_PLATFORM_DIR/BCM2837InterruptController.h" \
-            >/dev/null 2>&1 || true
-        rm -f "$BCM_PLATFORM_DIR/BCM2837LocalIntc.cpp" "$BCM_PLATFORM_DIR/BCM2837LocalIntc.h" \
-            "$BCM_PLATFORM_DIR/BCM2837InterruptController.cpp" "$BCM_PLATFORM_DIR/BCM2837InterruptController.h"
+        git -C "$PD_SRC" reset --quiet -- "${BCM2837_IOKIT_DESTS[@]}" >/dev/null 2>&1 || true
+        rm -f "${BCM2837_IOKIT_DESTS[@]}"
     fi
     if [ "$XNU_LOADER_PATCH_APPLIED" -eq 1 ]; then
         git -C "$XNU_LOADER_SRC" apply --reverse "$XNU_LOADER_PATCH" >/dev/null 2>&1 || true
@@ -199,36 +216,35 @@ git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_P
 echo "+ xnu-loader patch applied"
 XNU_LOADER_PATCH_APPLIED=1
 
-# Reuse the audited BCM2837 QA7 and ARMCTRL IOKit providers from this repository.
-# They are compiled into the existing PDArmPlatformExpert bundle; no duplicate
-# platform expert or CPU class is installed.
-BCM_PLATFORM_DIR="$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert"
-for source in \
-    iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp \
-    iokit/BCM2837LocalIntc/BCM2837LocalIntc.h \
-    iokit/BCM2837InterruptController/BCM2837InterruptController.cpp \
-    iokit/BCM2837InterruptController/BCM2837InterruptController.h; do
+# Reuse the BCM2837 platform bus, QA7/ARMCTRL controllers, mailbox and
+# Arasan SDHCI root-storage path inside the existing PureDarwin platform kext.
+for source in "${BCM2837_IOKIT_SOURCES[@]}"; do
     [ -s "$ROOT/$source" ] || {
         echo "error: missing BCM2837 IOKit source: $source" >&2
         exit 1
     }
 done
 BCM2837_IokitCopied=1
-cp iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp "$BCM_PLATFORM_DIR/"
-cp iokit/BCM2837LocalIntc/BCM2837LocalIntc.h "$BCM_PLATFORM_DIR/"
-cp iokit/BCM2837InterruptController/BCM2837InterruptController.cpp "$BCM_PLATFORM_DIR/"
-cp iokit/BCM2837InterruptController/BCM2837InterruptController.h "$BCM_PLATFORM_DIR/"
+for source in "${BCM2837_IOKIT_SOURCES[@]}"; do
+    cp "$ROOT/$source" "$BCM_PLATFORM_DIR/${source##*/}"
+done
 # Nix's git flake source only includes files known to the index; stage these
 # temporary copied sources so CMake can see them during the build.
-git -C "$PD_SRC" add -f \
-    "$BCM_PLATFORM_DIR/BCM2837LocalIntc.cpp" "$BCM_PLATFORM_DIR/BCM2837LocalIntc.h" \
-    "$BCM_PLATFORM_DIR/BCM2837InterruptController.cpp" "$BCM_PLATFORM_DIR/BCM2837InterruptController.h"
+git -C "$PD_SRC" add -f "${BCM2837_IOKIT_DESTS[@]}"
 git -C "$PD_SRC" ls-files --error-unmatch "src/Kernel/xnu/config/MASTER.arm64.bcm2837" >/dev/null
 echo "+ verified upstream BCM2837 kernel profile"
 grep -Fq 'BCM2837LocalIntc.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing BCM2837LocalIntc.cpp" >&2; exit 1; }
 grep -Fq 'BCM2837InterruptController.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing BCM2837InterruptController.cpp" >&2; exit 1; }
+grep -Fq 'BCM2837ArmIO.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing BCM2837ArmIO.cpp" >&2; exit 1; }
+grep -Fq 'BCM2837Mailbox.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing BCM2837Mailbox.cpp" >&2; exit 1; }
+grep -Fq 'BCM2837SDHCI.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing BCM2837SDHCI.cpp" >&2; exit 1; }
+grep -Fq 'BCM2837SDIODevice.cpp' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing BCM2837SDIODevice.cpp" >&2; exit 1; }
+grep -Fq 'IOStorageFamily/include' "$BCM_PLATFORM_DIR/CMakeLists.txt" || { echo "error: CMakeLists missing IOStorageFamily headers" >&2; exit 1; }
 grep -Fq 'BCM2837LocalIntc' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837LocalIntc personality" >&2; exit 1; }
 grep -Fq 'BCM2837InterruptController' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837InterruptController personality" >&2; exit 1; }
+grep -Fq 'BCM2837ArmIO' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837ArmIO personalities" >&2; exit 1; }
+grep -Fq 'BCM2837SDHCI' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing BCM2837SDHCI personality" >&2; exit 1; }
+grep -Fq 'com.apple.iokit.IOStorageFamily' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist missing IOStorageFamily dependency" >&2; exit 1; }
 grep -Fq '<string>raspberrypi,2-model-b-rev2</string>' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist does not match Raspberry Pi 2 Model B v1.2" >&2; exit 1; }
 grep -Fq '<string>raspberrypi,3-model-b</string>' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist does not match Raspberry Pi 3 Model B" >&2; exit 1; }
 grep -Fq '<string>raspberrypi,3-model-b-plus</string>' "$BCM_PLATFORM_DIR/Info.plist" || { echo "error: Info.plist does not match Raspberry Pi 3 Model B+" >&2; exit 1; }
