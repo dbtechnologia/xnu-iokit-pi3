@@ -97,6 +97,11 @@ jobs:
           for fragment in required_fragments:
               if fragment not in patch_text:
                   raise SystemExit(f"BCM2837 patch is missing required platform correlation: {fragment}")
+          if "diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp" in patch_text:
+              raise SystemExit("Do not disable the legacy System Timer FIQ for BCM2835/6; BCM2837 uses its own QA7/ARMCTRL path")
+          local_armctrl = pathlib.Path("iokit/BCM2837InterruptController/BCM2837InterruptController.cpp").read_text()
+          if "fRegBase[kRegFIQControl] = 0;" not in local_armctrl:
+              raise SystemExit("BCM2837 ARMCTRL controller must clear the legacy system-timer FIQ locally")
           bcm_master_diff = patch_text.split(
               "diff --git a/src/Kernel/xnu/config/MASTER.arm64.bcm2837", 1
           )[1].split("diff --git ", 1)[0]

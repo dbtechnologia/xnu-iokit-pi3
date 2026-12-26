@@ -1216,31 +1216,3 @@ diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmPlatformExp
  	if (pd_platform_is_bcm283x()) {
  		if (!PDBcm2835IC_init()) {
  			IOLog("PDArmPlatformExpert: BCM2835 interrupt controller unavailable; "
-diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp
---- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp
-+++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp
-@@ -202,17 +202,8 @@
- 	write32(kDisableIRQs2, ~0u);
--	/*
--	 * Route the System Timer's channel 3 match to FIQ, which is the
--	 * decrementer the scheduler runs on.
--	 *
--	 * pe_arm_init_timer already writes this during early boot, but that write
--	 * goes through the bootstrap V=P peripheral section, which start.s creates
--	 * with CACHE_ATTRINDX_DEFAULT - write-back cacheable rather than device
--	 * memory - so it lands in the D-cache instead of the peripheral. This
--	 * mapping is kIOMapInhibitCache, so the write takes effect here. Until the
--	 * bootstrap mapping is corrected this is what actually starts the clock.
--	 *
--	 * FIQ delivery is separate from the IRQ enables cleared above; per the
--	 * datasheet the FIQ source must have its ordinary IRQ enable clear, which
--	 * the blanket disable above guarantees.
--	 */
--	write32(kFIQControl, kFIQEnable | kFIQSrcSystemTimer3);
-+	/*
-+	 * BCM2837 uses the ARM generic timer, routed through the QA7 local
-+	 * interrupt controller. Keep the legacy BCM System Timer FIQ disabled;
-+	 * start.s enables the architected timer's QA7 FIQ route before CPU startup.
-+	 */
-+	write32(kFIQControl, 0);
- }
