@@ -16,16 +16,15 @@ The repository's active product is exclusively the PureDarwin 2026 Raspberry Pi 
 The implementation repository is `dbtechnologia/xnu-iokit-pi3`.
 The migration work is being isolated on `gpt/puredarwin-2026-migration`; keep `master` unchanged until the migration has passed its build and boot gates.
 
-## Audit findings (2026-12-25)
+## Audit findings (2026-12-26)
 
-1. The former XNU 7195 / Darwin 20.3 build and boot scripts have been retired from the active project. Remaining XNU 7195 driver sources are references only and must not be compiled into the Darwin 25 kernel without a verified port.
-2. The PureDarwin 2026.12.1 source/build branch is `dbtechnologia/PureDarwinXmas2026:gpt/raspberrypi-bcm2837`. This is an upstream build input for this integration repository, not the repository in which Raspberry Pi integration changes are being made. No changes are to be committed to that source repository as part of this task.
-3. That PureDarwin branch exposes a complete `image-arm64-bcm2837` Nix output. Its EFI System Partition already contains the ARM64 `BOOTAA64.EFI` xnu-loader, the matching Kernel Collection at `EFI/BOOT/kernel`, and `EFI/BOOT/boot-args.txt`; the ext4 Darwin root filesystem is in the same disk image. The integration script consumes that image, adds the Pi firmware and dedicated ARM64 U-Boot, and configures U-Boot to launch the existing EFI application. It does not create or consume a CPIO initrd. `tools/pack_puredarwin_boot_cpio.py` is currently a standalone newc archive utility and its self-test is not evidence that CPIO participates in this disk-image boot chain.
-4. `tools/build_xnu_latest.sh` is a separate direct-XNU experiment; it is not the source of the PureDarwin Kernel Collection or the complete boot bundle. It publishes to `build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped`.
-5. The legacy driver synchronization and Apple-family vendoring helpers (`sync_iokit_drivers.sh`, `vendor_usb_into_xnu.sh`, `vendor_iographics_into_xnu.sh`, `vendor_iohid_into_xnu.sh`, `vendor_ioaudio_into_xnu.sh`, and `vendor_netbt_into_xnu.sh`) are explicitly hard-coded to `third_party/xnu-7195`; they do not port those drivers to XNU 12377.
-6. The standalone IOKit compile path, `tools/build_kexts.sh`, uses the Xcode 12 / iPhoneOS SDK vintage associated with XNU 7195. It is not evidence that those sources compile against XNU 12377.
-7. The userland build and image provisioning contain assumptions about the older kernel's syscall, IOKit, storage, and boot contracts. They require a compatibility audit against Darwin 25 before the newer kernel can be treated as the system kernel.
-8. The existing device-support document describes Pi 3B and 3B+ as supported in the legacy XNU-7195 path. That is the current legacy status, not the final PureDarwin 2026 board-support matrix.
+1. The active project is the PureDarwin 2026 image for Raspberry Pi 3B+ only. Former XNU 7195 build, QEMU boot and HFS+ image entry points have been retired.
+2. The PureDarwin source repository `dbtechnologia/PureDarwinXmas2026`, pinned to commit `f9381a5a1258be237b2136ab8c2f010ec8d79b4d`, is an upstream build input. Raspberry Pi integration changes belong in this repository.
+3. The pinned PureDarwin source exposes the `image-arm64-bcm2837` Nix output. The integration script adds the pinned Pi firmware and ARM64 U-Boot, then boots the existing EFI loader and Kernel Collection. It does not use a CPIO initrd.
+4. The single supported image entry point is `tools/build_puredarwin2026_rpi3_boot.sh`. The image build, not an isolated XNU build or standalone IOKit compile, is the acceptance path.
+5. Historical XNU 7195 driver sources may inform ports, but old vendor/synchronization scripts and their Xcode 12 build path were retired because they targeted the wrong kernel ABI.
+6. The remaining IOKit, compatibility, generated-header and userland sources are not presumed to be Darwin 25 compatible. Each component must be reconciled with XNU 12377, included in the actual kernel collection or root image, and checked at its consumer boundary.
+7. The image build has not yet passed end-to-end CI. Physical Pi 3B+ boot and peripheral operation remain unverified.
 
 ## Migration gates
 
@@ -33,7 +32,7 @@ Do not label the PureDarwin 2026 image as production-ready until all applicable 
 
 ### Gate A — source and build reproducibility
 
-- Verify the exact `third_party/xnu-latest` fork/ref resolves to XNU 12377.121.6 and contains the BCM2837 board configuration.
+- Verify the pinned PureDarwin source repository/ref/commit and confirm the applied BCM2837 board/configuration changes are present in the generated build.
 - Build the RELEASE ARM64 BCM2837 kernel and its matching Kernel Collection from a clean dependency state.
 - Build the complete `image-arm64-bcm2837` disk image, including the XNU/KC, EFI `BOOTAA64.EFI` loader and ext4 Darwin root filesystem.
 - Build pinned ARM64 U-Boot for the Pi 3B+ and configure its EFI boot command; install pinned Raspberry Pi firmware.
@@ -61,11 +60,10 @@ Do not label the PureDarwin 2026 image as production-ready until all applicable 
 - Verify the serial console and interactive shell before moving to higher-level services.
 - Test on a physical Pi 3B+; QEMU success alone does not verify board-specific peripherals.
 
-### Gate E — board expansion
+### Gate E — release integrity
 
-- Reuse the BCM2837 platform only where the hardware contract is genuinely shared.
-- Add a distinct BCM2711 platform profile and required drivers for Pi 4; do not assume BCM2837 peripherals or addresses apply.
-- Evaluate Pi 2 by exact board revision and CPU architecture. Pi 2 v1.0/v1.1 is 32-bit-only; Pi 2 v1.2 is BCM2837/ARM64-capable. Do not promise one image for all Pi 2 revisions without a validated boot path.
+- Verify image checksums, partition layout, firmware files, EFI loader, Kernel Collection and root filesystem all originate from the same pinned build.
+- Publish only artifacts produced by the current successful build; never reuse outputs from a previous run.
 
 ## Raspberry Pi 3B+ image status
 
