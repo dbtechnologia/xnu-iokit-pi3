@@ -262,7 +262,7 @@ diff --git a/src/Kernel/xnu/osfmk/arm/pmap/pmap.c b/src/Kernel/xnu/osfmk/arm/pma
 +			CleanPoC_DcacheRegion_Force(phystokv(paddr), PAGE_SIZE);
 +#else
  			CleanPoC_DcacheRegion_Force_nopreempt_nohid(phystokv(paddr), PAGE_SIZE);
--
+ 
 +#endif
  			page_index++;
 @@ -12268,7 +12280,9 @@
