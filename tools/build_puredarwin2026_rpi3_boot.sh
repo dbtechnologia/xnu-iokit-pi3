@@ -168,12 +168,12 @@ BCM_GLOBAL_MASTER="$PD_SRC/src/Kernel/xnu/config/MASTER"
 BCM_ARM64_FILES="$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64"
 # Use the same ARM64 source groups as the existing XNU sun50i platform.
 # These groups provide the generic ARM pmap and ARM64 assembly required by XNU.
-python3 - "$BCM_KERNEL_PROFILE" "$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64" "$PD_SRC/src/Kernel/xnu/config/MASTER" "$PD_SRC/src/Kernel/xnu/pexpert/arm/pe_serial.c" "$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm/protos.h" "$PD_SRC/src/Kernel/xnu/osfmk/arm64/start.s" <<'PYARM'
+python3 - "$BCM_KERNEL_PROFILE" "$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64" "$PD_SRC/src/Kernel/xnu/config/MASTER" "$PD_SRC/src/Kernel/xnu/pexpert/arm/pe_serial.c" "$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm/protos.h" "$PD_SRC/src/Kernel/xnu/osfmk/arm64/start.s" "$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp" <<'PYARM'
 import pathlib
 import re
 import sys
 
-profile, files, master, serial, arm_protos, start = (pathlib.Path(p).read_text() for p in sys.argv[1:])
+profile, files, master, serial, arm_protos, start, cpu = (pathlib.Path(p).read_text() for p in sys.argv[1:])
 if not re.search(r"^#\s*ARM_EXTRAS_BASE\s*=\s*\[\s*nos_arm_pmap\s+nos_arm_asm\s*\]\s*$", profile, re.M):
     raise SystemExit("BCM2837 must use the established XNU nos_arm_pmap/nos_arm_asm source groups")
 required = {
@@ -211,6 +211,10 @@ if not re.search(r"LEXT\(_start\)[\s\S]{0,100}PD_BCM2837_ENABLE_TIMER_FIQ", star
     raise SystemExit("BCM2837 timer FIQ must be routed before the primary CPU enters start_first_cpu")
 if not re.search(r"start_cpu:[\s\S]{0,100}PD_BCM2837_ENABLE_TIMER_FIQ", start):
     raise SystemExit("BCM2837 timer FIQ must be routed for secondary CPUs before arm_init_cpu")
+if "PDArmCPUInterruptController::registerInterrupt" not in cpu or "IOCPUInterruptController::registerInterrupt" not in cpu:
+    raise SystemExit("BCM2837 CPUIC must register QA7 vectors without the stock all-CPUs boot barrier")
+if "pd_platform_is_bcm2837()" not in cpu or "IOUnlock(vector->interruptLock)" not in cpu:
+    raise SystemExit("BCM2837 nonblocking CPUIC registration is missing its guarded vector-lock path")
 if "BCM2837_ARM" in master or "optional bcm2837_arm" in files:
     raise SystemExit("remove the non-upstream BCM2837_ARM source group; use XNU's existing ARM groups")
 PYARM
