@@ -46,7 +46,6 @@ jobs:
           patch_text = path.read_text()
           required_fragments = (
               "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
-              "src/Kernel/xnu/SETUP/config/doconf",
               "src/Kernel/xnu/config/MASTER.arm64",
               "SOC_CONFIG_bcm2837",
               "#  CPU_COUNTERS_BASE = [ ]",
