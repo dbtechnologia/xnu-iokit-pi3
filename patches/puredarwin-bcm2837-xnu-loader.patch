@@ -259,7 +259,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
  // interrupts-extended on a device becomes interrupts plus one interrupt-parent per interrupt,
  // the form IODTFindInterruptParent indexes, since iokit never reads interrupts-extended
  static BOOLEAN split_interrupts_extended(AppContext *ctx, DeviceTreeNode *node, const UINT8 *v,
-@@ -346,8 +426,18 @@
+@@ -346,10 +426,22 @@
    specs = parents + ncells;
    for (UINT32 at = 0; at < ncells;) {
 -    UINT32 phandle = be32(v + 4 * at), cells;
@@ -285,7 +285,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
      at += 1 + cells;
    }
 
-@@ -428,6 +518,9 @@
+@@ -428,6 +520,9 @@
        lv->size_cells = 1;
        UINT32 phandle = 0, icells = 0;
        scan_node(st, strings, lv, &phandle, &icells);
@@ -295,7 +295,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
        lv->parent_addr_cells = up ? up->addr_cells : 2;
        lv->parent_size_cells = up ? up->size_cells : 1;
        if (!lv->own_irq_parent && up)
-@@ -452,8 +545,21 @@
+@@ -452,8 +547,21 @@
          lv->node = dt_create_node(ctx);
          if (!lv->node)
            return EFI_OUT_OF_RESOURCES;
@@ -319,7 +319,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          nodes++;
        }
        // iokit's address resolution assumes 1 size cell where a bus says nothing
-@@ -502,8 +608,13 @@
+@@ -502,8 +610,13 @@
        // the root keeps the loader's compatible and model, the platform expert matches on them,
        // the board's own identity goes under pd,board-* names
        if (depth == 1 && (str_eq(pname, "compatible") || str_eq(pname, "model"))) {
@@ -333,7 +333,7 @@ diff --git a/src/devtree-fdt.c b/src/devtree-fdt.c
          continue;
        }
  #endif
-@@ -514,6 +625,18 @@
+@@ -514,6 +627,18 @@
          continue;
        if (split && (str_eq(pname, "interrupts") || str_eq(pname, "interrupt-parent")))
          continue;
