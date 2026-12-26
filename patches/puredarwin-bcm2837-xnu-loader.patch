@@ -29,7 +29,7 @@ diff --git a/src/devtree.c b/src/devtree.c
        dt_prop_str(ctx, cpu, "name", name);
        dt_prop_str(ctx, cpu, "device_type", "cpu");
        dt_prop_str(ctx, cpu, "state", ci == boot_index ? "running" : "waiting");
-@@ -1867,7 +1878,21 @@
+@@ -1867,7 +1878,22 @@
      UINT64 ranges[3] = { 0, 0x3F000000ULL, 0x01000000ULL };
      dt_prop(ctx, armio, "ranges", ranges, sizeof(ranges));
    }
@@ -52,7 +52,7 @@ diff --git a/src/devtree.c b/src/devtree.c
  
  #if defined(XNU_LOADER_PLATFORM_GENERIC)
    // only boards whose tree has a generic ecam host bridge, qemu virt's
-@@ -1914,6 +1937,7 @@
+@@ -1914,6 +1938,7 @@
      return status;
    }
  #else
@@ -60,7 +60,7 @@ diff --git a/src/devtree.c b/src/devtree.c
    // AppleI386GenericPlatform matches on these two root properties
    // without them no IOKit driver starts and XNU hangs waiting for root
    dt_prop_str(ctx, root, "compatible", "ACPI");
-@@ -1927,6 +1951,7 @@
+@@ -1927,6 +1952,7 @@
  #else
    dt_prop_str(ctx, root, "model", "ACPI");
  #endif
@@ -68,7 +68,7 @@ diff --git a/src/devtree.c b/src/devtree.c
  #if defined(__aarch64__) && defined(XNU_LOADER_PLATFORM_GENERIC)
    // a real board's enabled devices come over from its tree so the platform expert publishes nubs
    // for them, QEMU virt keeps the tree it always had
-@@ -1934,8 +1959,22 @@
+@@ -1934,8 +1960,22 @@
    if (g_board.from_fdt && !g_board.is_qemu_virt)
      dt_import_fdt(ctx, root, chosen, idle_states);
  #endif
@@ -91,7 +91,7 @@ diff --git a/src/devtree.c b/src/devtree.c
    dt_add_child(ctx, root, chosen);
  
    // XNU's IODTPlatformExpert requires the standard NVRAM options node
-@@ -1995,8 +2034,11 @@
+@@ -1995,8 +2035,11 @@
      if (g_board.uart_kind != FDT_UART_NONE)
        dt_prop_u32(ctx, defaults, "serial-device", XNU_LOADER_UART0_PHANDLE);
  #endif
