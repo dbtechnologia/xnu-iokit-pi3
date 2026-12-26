@@ -201,3 +201,22 @@ new file mode 100644
 +#endif
 +
 +#endif /* _PEXPERT_ARM_BCM2837_H */
+diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/Makefile b/src/Kernel/xnu/pexpert/pexpert/arm64/Makefile
+--- a/src/Kernel/xnu/pexpert/pexpert/arm64/Makefile
++++ b/src/Kernel/xnu/pexpert/pexpert/arm64/Makefile
+@@ -11,6 +11,7 @@
+ # architecture(s) that it's mocking out).
+ PRIVATE_DATAFILES = \
+ 	AIC.h \
++	BCM2837.h \
+ 	apple_arm64_common.h \
+ 	apple_arm64_cpu.h \
+ 	apple_arm64_regs.h \
+@@ -22,6 +23,7 @@
+ 
+ PRIVATE_KERNELFILES = \
+ 	AIC.h \
++	BCM2837.h \
+ 	apple_arm64_common.h \
+ 	apple_arm64_cpu.h \
+ 	apple_arm64_regs.h \
