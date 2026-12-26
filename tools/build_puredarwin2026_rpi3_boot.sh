@@ -155,7 +155,6 @@ cleanup_temporary_patches() {
     if [ "$BCM2837_IokitCopied" -eq 1 ]; then
         BCM_PLATFORM_DIR="$PD_SRC/src/Kernel/Extensions/Platform/PDArmPlatformExpert"
         git -C "$PD_SRC" reset --quiet -- \
-            "src/Kernel/xnu/config/MASTER.arm64.bcm2837" \
             "$BCM_PLATFORM_DIR/BCM2837LocalIntc.cpp" "$BCM_PLATFORM_DIR/BCM2837LocalIntc.h" \
             "$BCM_PLATFORM_DIR/BCM2837InterruptController.cpp" "$BCM_PLATFORM_DIR/BCM2837InterruptController.h" \
             >/dev/null 2>&1 || true
@@ -185,6 +184,7 @@ expect_pinned_blob() {
 expect_pinned_blob "src/Kernel/xnu/pexpert/arm/pe_serial.c" "f7b9616b953faa04fe3b31285311e6330e5766d7"
 expect_pinned_blob "src/Kernel/xnu/osfmk/vm/vm_compressor.c" "e9a562ad13e2482abd92ed4c125cdf21fabe5039"
 expect_pinned_blob "src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp" "0857f8b0e07d8b6dcd20f3f579d8ad5fdbc84045"
+expect_pinned_blob "src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h" "36f32f7a2b686732c49094dc79583d49b5fea1cf"
 git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply --ignore-space-change "$XNU_BOARD_PATCH"
 XNU_BOARD_PATCH_APPLIED=1
@@ -216,7 +216,6 @@ cp iokit/BCM2837InterruptController/BCM2837InterruptController.h "$BCM_PLATFORM_
 # Nix's git flake source only includes files known to the index; stage these
 # temporary copied sources so CMake can see them during the build.
 git -C "$PD_SRC" add -f \
-    "src/Kernel/xnu/config/MASTER.arm64.bcm2837" \
     "$BCM_PLATFORM_DIR/BCM2837LocalIntc.cpp" "$BCM_PLATFORM_DIR/BCM2837LocalIntc.h" \
     "$BCM_PLATFORM_DIR/BCM2837InterruptController.cpp" "$BCM_PLATFORM_DIR/BCM2837InterruptController.h"
 git -C "$PD_SRC" ls-files --error-unmatch "src/Kernel/xnu/config/MASTER.arm64.bcm2837" >/dev/null
@@ -229,9 +228,9 @@ grep -Fq 'pd_bcm2837_spin_table' "$BCM_PLATFORM_DIR/PDArmCPU.cpp"
 
 # Verify the board, compiler, and kernel-config profiles agree on BCM2837.
 BCM_BOARD_CONFIG="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h"
+BCM_BOARD_HEADER="$PD_SRC/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h"
 BCM_MACHINE_FLAGS="$PD_SRC/src/Kernel/xnu/cmake/MakeInc.def.in"
 BCM_KERNEL_PROFILE="$PD_SRC/src/Kernel/xnu/config/MASTER.arm64.bcm2837"
-BCM_GLOBAL_MASTER="$PD_SRC/src/Kernel/xnu/config/MASTER"
 BCM_ARM64_FILES="$PD_SRC/src/Kernel/xnu/osfmk/conf/files.arm64"
 # Use XNU's existing ARM64 common source groups for the BCM2837 kernel.
 # Do not add a separate SoC source group for code already covered by ARM64.
@@ -287,80 +286,51 @@ if "pd_platform_is_bcm2837()" not in cpu or "IOUnlock(vector->interruptLock)" no
 if "BCM2837_ARM" in master or "optional bcm2837_arm" in files:
     raise SystemExit("remove the non-upstream BCM2837_ARM source group; use XNU's existing ARM groups")
 PYARM
-python3 - "$BCM_BOARD_CONFIG" <<'PYBCM'
+python3 - "$BCM_BOARD_CONFIG" "$BCM_BOARD_HEADER" <<'PYBCM'
 import pathlib
 import sys
 
-source = pathlib.Path(sys.argv[1]).read_text()
-start = source.index("#ifdef ARM64_BOARD_CONFIG_BCM2837")
+board_config, board_header = (pathlib.Path(p).read_text() for p in sys.argv[1:])
+start = board_config.index("#ifdef ARM64_BOARD_CONFIG_BCM2837")
 end_marker = "#endif  /* ARM64_BOARD_CONFIG_BCM2837 */"
-end = source.index(end_marker, start) + len(end_marker)
-profile = source[start:end]
-required = (
-    "#define BCM2837                       1",
-    "#define ARM_ARCH_TIMER",
-    "#define __ARM_ARCH__                  8",
-    "#define __ARM_COHERENT_CACHE__        1",
-    "#define __ARM_DEBUG__                 7",
-    "#define MAX_CPUS                      4",
-    "#define MAX_CPU_CLUSTERS              1",
-)
-for item in required:
-    if item not in profile:
-        raise SystemExit(f"BCM2837 board_config profile is missing {item}")
+end = board_config.index(end_marker, start) + len(end_marker)
+profile = board_config[start:end]
 for item in (
-    "apple_arm64_common",
+    "#include <pexpert/arm64/BCM2837.h>",
+    "#define MAX_L2_CLINE",
+    "#define MAX_CPUS",
+    "#define MAX_CPU_CLUSTERS",
+):
+    if item not in profile:
+        raise SystemExit(f"upstream BCM2837 board profile is missing {item}")
+for item in (
+    "#undef USE_APPLEARMSMP",
+    "#define BCM2837",
+    "#define ARM_ARCH_TIMER",
+    "#define __ARM_ARCH__",
+    "#define __ARM_VMSA__",
+    "#define __ARM_VFP__",
+    "#define __ARM_COHERENT_CACHE__",
+    "#define __ARM_DEBUG__",
+):
+    if item not in board_header:
+        raise SystemExit(f"BCM2837 Cortex-A53 header is missing {item}")
+for item in (
+    "apple_arm64_common.h",
     "APPLE_ARM64_ARCH_FAMILY",
     "__ARM_COHERENT_IO__",
     "__ARM_V8_CRYPTO_EXTENSIONS__",
     "AIC.h",
 ):
-    if item in profile:
-        raise SystemExit(f"BCM2837 Cortex-A53 profile must not advertise {item}")
+    if item in board_header:
+        raise SystemExit(f"BCM2837 Cortex-A53 header must not advertise {item}")
 PYBCM
 grep -Fq 'MACHINE_FLAGS_ARM64_BCM2837 = -DARM64_BOARD_CONFIG_BCM2837 -DCURRENT_MACHINE_CONFIG_LC=$(CURRENT_MACHINE_CONFIG_LC) -mcpu=cortex-a53' "$BCM_MACHINE_FLAGS"
 grep -Fq 'PERF_DBG_BASE =  [ mach_kdp config_serial_kdp CPU_COUNTERS_BASE kperf ]' "$BCM_KERNEL_PROFILE"
 grep -Fq '#elif SOC_CONFIG_bcm2837' "$BCM_KERNEL_PROFILE"
 grep -Fq '#  CPU_COUNTERS_BASE = [ ]' "$BCM_KERNEL_PROFILE"
-grep -Fq '#elif SOC_CONFIG_bcm2837' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
 grep -Fq -- '-DSOC_CONFIG_${SOC_CONFIG}' "$PD_SRC/src/Kernel/xnu/SETUP/config/doconf"
-grep -Fq '#  CPU_COUNTERS_BASE = [ ]' "$PD_SRC/src/Kernel/xnu/config/MASTER.arm64"
-# The generic MASTER enables CPU counters globally unless these SoC-specific
-# options are filtered out. BCM2837 has no Apple CPMU register definition.
-BCM_GLOBAL_MASTER="$PD_SRC/src/Kernel/xnu/config/MASTER"
-python3 - "$BCM_GLOBAL_MASTER" <<'PYMASTER'
-import pathlib
-import sys
-
-lines = pathlib.Path(sys.argv[1]).read_text().splitlines()
-guard_blocks = []
-for start, line in enumerate(lines):
-    if line != "#if !SOC_CONFIG_bcm2837":
-        continue
-    try:
-        end = lines.index("#endif /* !SOC_CONFIG_bcm2837 */", start + 1)
-    except ValueError:
-        continue
-    guard_blocks.append("\\n".join(lines[start + 1:end]))
-
-def has_option(block, option):
-    return any(
-        line.lstrip().startswith("options") and option in line
-        for line in block.splitlines()
-    )
-
-cpu_counter_options = (
-    "CONFIG_CPU_COUNTERS",
-    "CONFIG_PERVASIVE_CPI",
-    "CONFIG_PERVASIVE_ENERGY",
-)
-if not any(all(has_option(block, option) for option in cpu_counter_options)
-           for block in guard_blocks):
-    raise SystemExit("global XNU MASTER does not gate all CPU counter options for BCM2837")
-if not any(has_option(block, "CONFIG_JETSAM") for block in guard_blocks):
-    raise SystemExit("global XNU MASTER does not gate embedded CONFIG_JETSAM for BCM2837")
-PYMASTER
-grep -Fq '#elif defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
+grep -Fq 'defined (BCM2837)' "$PD_SRC/src/Kernel/xnu/osfmk/arm64/proc_reg.h"
 
 echo "+ checking out pinned U-Boot source"
 clone_or_verify "$UBOOT_REPO_URL" "$UBOOT_REF" "$UBOOT_COMMIT" "$UBOOT_SRC"

@@ -61,7 +61,6 @@ jobs:
               'python3 "$ROOT/tools/apply_puredarwin_cpuic_patch.py" --reverse "$PD_SRC" "$XNU_CPUIC_PATCH"',
               'apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"',
               'apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"',
-              '"src/Kernel/xnu/config/MASTER.arm64.bcm2837"',
               'reset --quiet --',
           ):
               if fragment not in build_script:
@@ -88,25 +87,9 @@ jobs:
           if "anurodhp/u-boot" in build_script or "bootxnu.c" in build_script:
               raise SystemExit("obsolete XNU bootxnu U-Boot fork must not be used by the EFI boot path")
           required_fragments = (
-              "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
-              "src/Kernel/xnu/config/MASTER.arm64",
-              "ARM64_BOARD_CONFIG_BCM2837",
-              "__ARM_COHERENT_CACHE__",
-              "ARM_ARCH_TIMER",
-              "NO_MONITOR",
-              "NO_ECORE",
-              "src/Kernel/xnu/config/MASTER",
-              "SOC_CONFIG_bcm2837",
-              "#if !SOC_CONFIG_bcm2837",
-              "CONFIG_CPU_COUNTERS",
-              "CONFIG_PERVASIVE_CPI",
-              "CONFIG_PERVASIVE_ENERGY",
-              "#  CPU_COUNTERS_BASE = [ ]",
-              "PERF_DBG_BASE =  [ mach_kdp config_serial_kdp CPU_COUNTERS_BASE kperf ]",
-              "MACHINE_FLAGS_ARM64_BCM2837",
-              "-mcpu=cortex-a53",
-              "#elif defined (BCM2837)",
-              "ARM_EXTRAS_BASE = [ nos_arm_pmap nos_arm_asm ]",
+              "src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h",
+              "#undef USE_APPLEARMSMP",
+              "raspberrypi,2-model-b-rev2",
               "SERIAL_BCM2837_MINIUART",
               "AUX_MU_BAUD",
               "bcm2837_miniuart_setup",
@@ -169,61 +152,20 @@ jobs:
           local_armctrl = pathlib.Path("iokit/BCM2837InterruptController/BCM2837InterruptController.cpp").read_text()
           if "fRegBase[kRegFIQControl] = 0;" not in local_armctrl:
               raise SystemExit("BCM2837 ARMCTRL controller must clear the legacy system-timer FIQ locally")
-          bcm_master_diff = patch_text.split(
-              "diff --git a/src/Kernel/xnu/config/MASTER.arm64.bcm2837", 1
-          )[1].split("diff --git ", 1)[0]
-          for required in (
-              "config_pmap_ppl",
-              "config_enforce_signed_code",
-              "config_code_signature_reconstitution",
-              "config_darkboot",
-              "config_embedded",
-              "config_requires_u32_munging",
-              "config_csr",
-              "config_csr_from_dt",
-              "quota",
-              "#elif SOC_CONFIG_bcm2837",
+          for redundant_path in (
+              "src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h",
+              "src/Kernel/xnu/osfmk/arm64/proc_reg.h",
+              "src/Kernel/xnu/cmake/MakeInc.def.in",
+              "src/Kernel/xnu/config/MASTER.arm64.bcm2837",
+              "src/Kernel/xnu/config/MASTER.arm64",
+              "src/Kernel/xnu/config/MASTER",
           ):
-              if required not in bcm_master_diff:
-                  raise SystemExit(f"BCM2837 master is missing current ARM64 configuration: {required}")
-          if "ARM_EXTRAS_BASE = [ nos_arm_pmap nos_arm_asm ]" not in bcm_master_diff:
-              raise SystemExit("BCM2837 must reuse the established XNU ARM64 source groups")
-          master_diff = patch_text.split(
-              "diff --git a/src/Kernel/xnu/config/MASTER ", 1
-          )[1].split("diff --git ", 1)[0]
-          jetsam_start = master_diff.find("+#if !SOC_CONFIG_bcm2837")
-          jetsam_option = master_diff.find("CONFIG_JETSAM", jetsam_start)
-          jetsam_end = master_diff.find("+#endif /* !SOC_CONFIG_bcm2837 */", jetsam_option)
-          if not (0 <= jetsam_start < jetsam_option < jetsam_end):
-              raise SystemExit("BCM2837 PureDarwin profile must exclude embedded CONFIG_JETSAM")
-          if "bcm2837_arm" in bcm_master_diff or "BCM2837_ARM" in patch_text:
+              if f"diff --git a/{redundant_path} " in patch_text:
+                  raise SystemExit(f"BCM2837 patch must reuse upstream support, not duplicate {redundant_path}")
+          if "diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/BCM2837.h " not in patch_text:
+              raise SystemExit("BCM2837 patch must disable Apple SMP in the existing upstream SoC header")
+          if "bcm2837_arm" in patch_text or "BCM2837_ARM" in patch_text:
               raise SystemExit("non-upstream BCM2837_ARM source group must not be introduced")
-          board_config_diff = patch_text.split(
-              "diff --git a/src/Kernel/xnu/pexpert/pexpert/arm64/board_config.h", 1
-          )[1].split("diff --git ", 1)[0]
-          bcm_added = "\n".join(
-              line[1:] for line in board_config_diff.splitlines()
-              if line.startswith("+") and not line.startswith("+++")
-          )
-          for forbidden in (
-              "apple_arm64_common.h",
-              "APPLE_ARM64_ARCH_FAMILY",
-              "__ARM_COHERENT_IO__",
-              "__ARM_V8_CRYPTO_EXTENSIONS__",
-              "AIC.h",
-          ):
-              if forbidden in bcm_added:
-                  raise SystemExit(f"generic BCM2837 Cortex-A53 profile must not advertise {forbidden}")
-          for required in (
-              "BCM2837",
-              "__ARM_COHERENT_CACHE__",
-              "ARM_ARCH_TIMER",
-              "__ARM_DEBUG__",
-              "MAX_CPUS",
-              "MAX_CPU_CLUSTERS",
-          ):
-              if required not in bcm_added:
-                  raise SystemExit(f"generic BCM2837 Cortex-A53 profile is missing {required}")
           lines = patch_text.splitlines()
           header = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
           i = 0
