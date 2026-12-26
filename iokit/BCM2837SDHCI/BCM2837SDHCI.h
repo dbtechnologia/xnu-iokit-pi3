@@ -3,9 +3,9 @@
  * "brcm,bcm2835-sdhci" entry, `bcm2835_data`; DT node "sdhci" in
  * devicetrees/rpi3.dts). This is the *Arasan/eMMC-style* controller at VC
  * offset 0x300000, not the Broadcom-proprietary "sdhost" controller - see
- * devicetrees/rpi3.dts and project memory for why (sdhost has no public
- * register reference outside Linux's own driver; this one is close to
- * standard SDHCI). GPIO48-53 pinmux to ALT3 (routing this controller to
+ * devicetrees/rpi3.dts and the hardware distinction documented here
+ * (sdhost has no public register reference outside Linux's own driver;
+ * this controller is close to standard SDHCI). GPIO48-53 pinmux to ALT3 (routing this controller to
  * the physical SD slot) AND GPIO34-39 pinmux to input (explicitly
  * disconnecting the onboard SDIO WiFi from this same controller - the
  * firmware's power-on default leaves it at ALT3 too, which would otherwise
@@ -329,8 +329,8 @@ private:
 		// confused with kCmdRespShort by the CRC/index-enable decision.
 		// Getting this wrong makes real hardware flag CMD_CRC_ERR/
 		// CMD_INDEX_ERR on every ACMD41 (QEMU's SDHCI model doesn't check
-		// either, so this was invisible in emulation) - see project memory/
-		// docs/roadmap.md for the adversarial-review finding this fixes.
+		// either, so this was invisible in emulation) - see sendCommand()'s
+		// response-flag handling and the SDHCI response-format notes above.
 		kCmdRespShortNoChecks = 0x02 | (1U << 6),
 		kCmdCRCCheckEn    = 1U << 3,
 		kCmdIndexCheckEn  = 1U << 4,
