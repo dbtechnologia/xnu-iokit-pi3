@@ -2,11 +2,12 @@
 name: PureDarwin 2026 Raspberry Pi 3B+ bootstrap image
 
 on:
-  push:
-    branches: [gpt/puredarwin-2026-migration]
+  pull_request:
+    branches: [master]
     paths:
       - "tools/build_puredarwin2026_rpi3_boot.sh"
       - "patches/puredarwin-bcm2837-xnu-board.patch"
+      - "patches/puredarwin-bcm2837-xnu-cpuic.patch"
       - "patches/puredarwin-bcm2837-xnu-loader.patch"
       - "iokit/BCM2837ArmIO/BCM2837ArmIO.cpp"
       - "iokit/BCM2837ArmIO/BCM2837ArmIO.h"
@@ -15,18 +16,6 @@ on:
       - "iokit/BCM2837LocalIntc/BCM2837LocalIntc.h"
       - "iokit/BCM2837InterruptController/BCM2837InterruptController.cpp"
       - "iokit/BCM2837InterruptController/BCM2837InterruptController.h"
-      - ".github/workflows/puredarwin-2026-boot.yml"
-      - "docs/puredarwin-2026-migration.md"
-      - "docs/puredarwin-2026-bcm2837.md"
-  pull_request:
-    branches: [master]
-    paths:
-      - "tools/build_puredarwin2026_rpi3_boot.sh"
-      - "patches/puredarwin-bcm2837-xnu-board.patch"
-      - "patches/puredarwin-bcm2837-xnu-loader.patch"
-      - "iokit/BCM2837ArmIO/BCM2837ArmIO.cpp"
-      - "iokit/BCM2837ArmIO/BCM2837ArmIO.h"
-      - "iokit/BCM2837ArmIO/BCM2837Personalities.cpp"
       - ".github/workflows/puredarwin-2026-boot.yml"
       - "docs/puredarwin-2026-migration.md"
       - "docs/puredarwin-2026-bcm2837.md"
@@ -62,6 +51,8 @@ jobs:
               'git -C "$PD_SRC" ls-files --error-unmatch',
               'apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"',
               'apply --ignore-space-change "$XNU_BOARD_PATCH"',
+              'apply --ignore-space-change --verbose --check "$XNU_CPUIC_PATCH"',
+              'apply --ignore-space-change "$XNU_CPUIC_PATCH"',
               'apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"',
               'apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"',
               '"src/Kernel/xnu/config/MASTER.arm64.bcm2837"',
@@ -97,11 +88,6 @@ jobs:
               "spin_table[core]",
               "sendIPI(t->pdPhysId & 0x3)",
               "pd_platform_is_bcm2837",
-              "PDArmCPUInterruptController::registerInterrupt",
-              "PDArmCPUInterruptController::unregisterInterrupt",
-              "interruptActive",
-              "IOCPUInterruptController::registerInterrupt",
-              "IOUnlock(vector->interruptLock)",
               "#undef USE_APPLEARMSMP",
               "!bcm2837",
               "BCM2837LocalIntc::setIPIHandler",
@@ -121,6 +107,17 @@ jobs:
               raise SystemExit("BCM2837 must use XNU 12377 processor_boot, not obsolete processor_start-from-kext")
           if "diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDBcm2835IC.cpp" in patch_text:
               raise SystemExit("Do not disable the legacy System Timer FIQ for BCM2835/6; BCM2837 uses its own QA7/ARMCTRL path")
+          cpuic_patch = pathlib.Path("patches/puredarwin-bcm2837-xnu-cpuic.patch").read_text()
+          for fragment in (
+              "PDArmCPUInterruptController::registerInterrupt",
+              "PDArmCPUInterruptController::unregisterInterrupt",
+              "IOCPUInterruptController::unregisterInterrupt(nub, source)",
+              "IOInterruptVector *vector = &vectors[0]",
+              "IOInterruptVector *vector = &vectors[source]",
+              "interruptActive",
+          ):
+              if fragment not in cpuic_patch:
+                  raise SystemExit(f"CPUIC patch is missing XNU-compatible lifecycle behavior: {fragment}")
           local_intc = pathlib.Path("iokit/BCM2837LocalIntc/BCM2837LocalIntc.cpp").read_text()
           if "cpuIC->unregisterInterrupt" not in local_intc:
               raise SystemExit("BCM2837LocalIntc must unregister every per-core CPUIC vector during rollback and stop")

@@ -107,6 +107,7 @@ grep -Fq '"rev": "19a56ca33705887a1eadf74b2a63bbb2d5c83d4e"' "$PD_SRC/flake.lock
 }
 
 XNU_BOARD_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-board.patch"
+XNU_CPUIC_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-cpuic.patch"
 XNU_LOADER_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-loader.patch"
 [ -s "$XNU_BOARD_PATCH" ] || {
     echo "error: missing BCM2837 XNU board patch: $XNU_BOARD_PATCH" >&2
@@ -116,8 +117,13 @@ XNU_LOADER_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-loader.patch"
     echo "error: missing BCM2837 xnu-loader patch: $XNU_LOADER_PATCH" >&2
     exit 1
 }
+[ -s "$XNU_CPUIC_PATCH" ] || {
+    echo "error: missing BCM2837 XNU CPU interrupt-controller patch: $XNU_CPUIC_PATCH" >&2
+    exit 1
+}
 
 XNU_BOARD_PATCH_APPLIED=0
+XNU_CPUIC_PATCH_APPLIED=0
 XNU_LOADER_PATCH_APPLIED=0
 BCM2837_IokitCopied=0
 cleanup_temporary_patches() {
@@ -133,6 +139,9 @@ cleanup_temporary_patches() {
     fi
     if [ "$XNU_LOADER_PATCH_APPLIED" -eq 1 ]; then
         git -C "$XNU_LOADER_SRC" apply --reverse "$XNU_LOADER_PATCH" >/dev/null 2>&1 || true
+    fi
+    if [ "$XNU_CPUIC_PATCH_APPLIED" -eq 1 ]; then
+        git -C "$PD_SRC" apply --reverse "$XNU_CPUIC_PATCH" >/dev/null 2>&1 || true
     fi
     if [ "$XNU_BOARD_PATCH_APPLIED" -eq 1 ]; then
         git -C "$PD_SRC" apply --reverse "$XNU_BOARD_PATCH" >/dev/null 2>&1 || true
@@ -154,6 +163,9 @@ expect_pinned_blob "src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.
 git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply --ignore-space-change "$XNU_BOARD_PATCH"
 XNU_BOARD_PATCH_APPLIED=1
+git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_CPUIC_PATCH"
+git -C "$PD_SRC" apply --ignore-space-change "$XNU_CPUIC_PATCH"
+XNU_CPUIC_PATCH_APPLIED=1
 git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace --verbose --check "$XNU_LOADER_PATCH"
 git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"
 XNU_LOADER_PATCH_APPLIED=1

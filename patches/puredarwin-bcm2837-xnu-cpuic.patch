@@ -1,0 +1,86 @@
+diff --git a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
+--- a/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
++++ b/src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp
+@@ -604,6 +667,81 @@
+ OSDefineMetaClassAndStructors(PDArmCPUInterruptController, IOCPUInterruptController);
+ 
+ IOReturn
++PDArmCPUInterruptController::registerInterrupt(IOService *nub, int source,
++    void *target, IOInterruptHandler handler, void *refCon)
++{
++	if (!pd_platform_is_bcm2837()) return IOCPUInterruptController::registerInterrupt(nub, source, target, handler, refCon);
++	assert(ml_get_interrupts_enabled() == TRUE);
++	if (source < 0 || source >= numSources) return kIOReturnNoResources;
++	IOInterruptVector *vector = &vectors[source];
++	IOTakeLock(vector->interruptLock);
++	if (vector->interruptRegistered) { IOUnlock(vector->interruptLock); return kIOReturnNoResources; }
++	vector->handler = handler;
++	vector->nub = nub;
++	vector->source = source;
++	vector->target = target;
++	vector->refCon = refCon;
++	vector->interruptActive = 0;
++	vector->interruptDisabledHard = 1;
++	vector->interruptDisabledSoft = 1;
++	vector->interruptRegistered = 1;
++	IOUnlock(vector->interruptLock);
++	return kIOReturnSuccess;
++}
++
++IOReturn
++PDArmCPUInterruptController::unregisterInterrupt(IOService *nub, int source)
++{
++	if (!pd_platform_is_bcm2837()) return IOCPUInterruptController::unregisterInterrupt(nub, source);
++	if (source < 0 || source >= numSources) return kIOReturnBadArgument;
++	IOInterruptVector *vector = &vectors[source];
++	IOTakeLock(vector->interruptLock);
++	if (!vector->interruptRegistered || vector->nub != nub) { IOUnlock(vector->interruptLock); return kIOReturnSuccess; }
++	vector->interruptRegistered = 0;
++	OSMemoryBarrier();
++	IOUnlock(vector->interruptLock);
++	for (;;) {
++		IOTakeLock(vector->interruptLock);
++		bool active = vector->interruptActive;
++		IOUnlock(vector->interruptLock);
++		if (!active) break;
++	}
++	IOTakeLock(vector->interruptLock);
++	vector->handler = NULL;
++	vector->nub = NULL;
++	vector->source = 0;
++	vector->target = NULL;
++	vector->refCon = NULL;
++	vector->interruptDisabledHard = 0;
++	vector->interruptDisabledSoft = 0;
++	vector->interruptActive = 0;
++	IOUnlock(vector->interruptLock);
++	return kIOReturnSuccess;
++}
++
++IOReturn
+ PDArmCPUInterruptController::handleInterrupt(void *refCon, IOService *nub, int source)
+ {
++	if (!pd_platform_is_bcm2837()) {
++		IOInterruptVector *vector = &vectors[0];
++		if (!vector->interruptRegistered) return kIOReturnInvalid;
++		vector->handler(vector->target, refCon, vector->nub, source);
++		return kIOReturnSuccess;
++	}
+-	IOInterruptVector *vector = &vectors[0];
++	if (source < 0 || (unsigned int)source >= gPDCpuCount || source >= numSources) return kIOReturnBadArgument;
++	IOInterruptVector *vector = &vectors[source];
++	IOTakeLock(vector->interruptLock);
++	if (!vector->interruptRegistered || vector->handler == NULL) { IOUnlock(vector->interruptLock); return kIOReturnInvalid; }
++	vector->interruptActive = 1;
++	OSMemoryBarrier();
++	IOInterruptHandler handler = vector->handler;
++	void *target = vector->target;
++	void *vectorRefCon = vector->refCon;
++	IOService *vectorNub = vector->nub;
++	int vectorSource = vector->source;
++	IOUnlock(vector->interruptLock);
++	handler(target, vectorRefCon, vectorNub, vectorSource);
++	IOTakeLock(vector->interruptLock);
++	vector->interruptActive = 0;
++	IOUnlock(vector->interruptLock);
++	return kIOReturnSuccess;
