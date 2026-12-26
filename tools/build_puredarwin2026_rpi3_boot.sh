@@ -143,6 +143,7 @@ expect_pinned_blob() {
     fi
 }
 expect_pinned_blob "src/Kernel/xnu/pexpert/arm/pe_serial.c" "f7b9616b953faa04fe3b31285311e6330e5766d7"
+expect_pinned_blob "src/Kernel/xnu/osfmk/vm/vm_compressor.c" "e9a562ad13e2482abd92ed4c125cdf21fabe5039"
 expect_pinned_blob "src/Kernel/Extensions/Platform/PDArmPlatformExpert/PDArmCPU.cpp" "0857f8b0e07d8b6dcd20f3f579d8ad5fdbc84045"
 git -C "$PD_SRC" apply --ignore-space-change --verbose --check "$XNU_BOARD_PATCH"
 git -C "$PD_SRC" apply --ignore-space-change "$XNU_BOARD_PATCH"
