@@ -328,11 +328,19 @@ jobs:
           grep -Fq '5e6f1107a0629f6604490e161ac004df235a470e' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq -- '--override-input xnu-loader' tools/build_puredarwin2026_rpi3_boot.sh
 
-      - name: Verify pinned firmware download retry policy
+      - name: Verify pinned firmware fallback and FAT round-trip checks
         run: |
-          grep -Fq -- '--retry 6 --retry-all-errors --retry-delay 5 --retry-max-time 240' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'https://raw.githubusercontent.com/raspberrypi/firmware/$FIRMWARE_COMMIT/boot/$asset' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'https://cdn.jsdelivr.net/gh/raspberrypi/firmware@$FIRMWARE_COMMIT/boot/$asset' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq -- '--retry 2 --retry-all-errors --retry-delay 3 --retry-max-time 60' tools/build_puredarwin2026_rpi3_boot.sh
           grep -Fq 'firmware_tmp="$FIRMWARE_DIR/.$asset.download"' tools/build_puredarwin2026_rpi3_boot.sh
-          grep -Fq 'mv "$firmware_tmp" "$FIRMWARE_DIR/$asset"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'mcopy -o -i "$ESP_SPEC" "::/$required" "$verify"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'cmp -s "$expected" "$verify"' tools/build_puredarwin2026_rpi3_boot.sh
+          grep -Fq 'mcopy -o -i "$ESP_SPEC" "::/EFI/BOOT/$required" "$verify"' tools/build_puredarwin2026_rpi3_boot.sh
+          if grep -Fq 'grep -Fqi "$required" "$OUT_DIR/efi-partition.txt"' tools/build_puredarwin2026_rpi3_boot.sh; then
+            echo "FAT file verification must not depend on mdir's 8.3 display names" >&2
+            exit 1
+          fi
 
       - name: Verify Raspberry Pi firmware FDT handoff
         run: |
