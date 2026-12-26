@@ -9,7 +9,7 @@
 - Initial hardware family: BCM2837 / BCM2837B0
 - Follow-on board targets: Raspberry Pi 3, Raspberry Pi 4 (BCM2711), and Raspberry Pi 2 where the CPU revision supports the selected kernel architecture.
 
-The migration is an in-place evolution of this repository. Do not replace the existing Raspberry Pi work with an unrelated upstream tree, and do not implement Giannini Lab as part of this project.
+The repository's active product is exclusively the PureDarwin 2026 Raspberry Pi 3B+ system. The legacy XNU 7195 build/boot path is retired; its driver source may remain only as porting reference where technically useful. Do not implement Giannini Lab or add unrelated board targets.
 
 ## Repository and branch
 
@@ -18,10 +18,7 @@ The migration work is being isolated on `gpt/puredarwin-2026-migration`; keep `m
 
 ## Audit findings (2026-12-25)
 
-1. The repository's established, end-to-end build path is still XNU 7195 / Darwin 20.3:
-   - `build_everything.sh` invokes `tools/build_xnu_7195.sh`.
-   - `runvm.sh` boots `kernel.development.bcm2837-7195.unstripped`.
-   - `tools/make_realhw_sd_image.sh` packages that same 7195 kernel.
+1. The former XNU 7195 / Darwin 20.3 build and boot scripts have been retired from the active project. Remaining XNU 7195 driver sources are references only and must not be compiled into the Darwin 25 kernel without a verified port.
 2. The PureDarwin 2026.12.1 source/build branch is `dbtechnologia/PureDarwinXmas2026:gpt/raspberrypi-bcm2837`. This is an upstream build input for this integration repository, not the repository in which Raspberry Pi integration changes are being made. No changes are to be committed to that source repository as part of this task.
 3. That PureDarwin branch exposes a complete `image-arm64-bcm2837` Nix output. Its EFI System Partition already contains the ARM64 `BOOTAA64.EFI` xnu-loader, the matching Kernel Collection at `EFI/BOOT/kernel`, and `EFI/BOOT/boot-args.txt`; the ext4 Darwin root filesystem is in the same disk image. The integration script consumes that image, adds the Pi firmware and dedicated ARM64 U-Boot, and configures U-Boot to launch the existing EFI application. It does not create or consume a CPIO initrd. `tools/pack_puredarwin_boot_cpio.py` is currently a standalone newc archive utility and its self-test is not evidence that CPIO participates in this disk-image boot chain.
 4. `tools/build_xnu_latest.sh` is a separate direct-XNU experiment; it is not the source of the PureDarwin Kernel Collection or the complete boot bundle. It publishes to `build/xnu-latest-build/out/kernel.development.bcm2837-12377.unstripped`.
@@ -32,7 +29,7 @@ The migration work is being isolated on `gpt/puredarwin-2026-migration`; keep `m
 
 ## Migration gates
 
-Do not switch the default build, QEMU boot, or real-hardware SD image to XNU 12377 until all applicable gates below are closed.
+Do not label the PureDarwin 2026 image as production-ready until all applicable gates below are closed.
 
 ### Gate A — source and build reproducibility
 
@@ -85,7 +82,7 @@ driver and peripheral support still require hardware validation.
 
 ## Safety rules for the migration branch
 
-- Keep the known 7195 boot/image path available as a comparison baseline until the Darwin 25 path is complete.
+- Treat XNU 7195 sources only as porting references; never invoke an old build or image path as the project deliverable.
 - Never label a kernel, image, board, or peripheral as working unless the relevant build, QEMU, or physical-hardware test actually passed.
 - Prefer one integrated verification pass after source and dependency audits; avoid repeating boot tests while known compile/link integration gaps remain.
 - Do not merge the migration branch into `master` until the build and hardware gates are documented with evidence.

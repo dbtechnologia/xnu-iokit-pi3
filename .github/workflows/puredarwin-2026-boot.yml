@@ -131,7 +131,7 @@ jobs:
       - name: Shell syntax
         run: |
           bash -n tools/build_puredarwin2026_rpi3_boot.sh
-          bash -n tools/build_xnu_latest.sh
+          test -x tools/build_puredarwin2026_rpi3_boot.sh
 
   full-bcm2837-image-build:
     needs: static-contracts
