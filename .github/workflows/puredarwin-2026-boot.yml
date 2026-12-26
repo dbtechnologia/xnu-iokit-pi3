@@ -80,6 +80,7 @@ jobs:
               "AUX_MU_BAUD",
               "bcm2837_miniuart_setup",
               "pd_bcm2837_spin_table",
+              "pd_platform_is_bcm2837",
               "processor_start(proc)",
               "BCM2837LocalIntc::setIPIHandler",
               "BCM2837LocalIntc::sendIPI",
