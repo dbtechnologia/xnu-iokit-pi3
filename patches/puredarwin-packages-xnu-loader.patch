@@ -1,0 +1,654 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 28c7b93..287e4dc 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -86,6 +86,7 @@ set(SOURCES
+   src/fdt_board.c
+   src/devtree-fdt.c
+   src/fileio.c
++  src/grow.c
+   src/jump.S
+   src/lowmem.c
+   src/macho.c
+diff --git a/include/devtree.h b/include/devtree.h
+index 7781892..2053f8f 100644
+--- a/include/devtree.h
++++ b/include/devtree.h
+@@ -45,4 +45,7 @@ BOOLEAN dt_riscv_fdt_is_qemu(AppContext *ctx);
+ UINT32 dt_flat_size(DeviceTreeNode *node);
+ #endif
+ 
++// the system partition and its file system to the end of the card, a second at most and only once per card
++VOID card_grow(AppContext *ctx);
++
+ #endif
+diff --git a/include/grow.h b/include/grow.h
+new file mode 100644
+index 0000000..9fff7ff
+--- /dev/null
++++ b/include/grow.h
+@@ -0,0 +1,40 @@
++#ifndef GROW_H
++#define GROW_H
++
++#include <stddef.h>
++#include <stdint.h>
++
++// The system partition and its ext4 grow to the end of the card before the kernel starts, while nothing
++// has them open. Plain C with no firmware in it, so the same code runs in the host test (grow_test.c).
++
++#define GROW_SECTOR 512u
++
++typedef struct GrowDisk {
++  void *arg;
++  uint64_t sectors;                        // of the whole card
++  // 0 on success, count is in sectors
++  int (*read)(void *arg, uint64_t lba, uint32_t count, void *buf);
++  int (*write)(void *arg, uint64_t lba, uint32_t count, const void *buf);
++  int (*flush)(void *arg);
++  uint8_t *mem;                            // GROW_MEM bytes to work in, aligned to a page
++} GrowDisk;
++
++#define GROW_MEM (32u * 1024u)
++
++enum {
++  GROW_DONE = 0,                           // it is larger now
++  GROW_FULL,                               // it already reaches the end
++  GROW_BUSY,                               // the file system was not closed, it waits for a clean start
++  GROW_FOREIGN,                            // not laid out as this grows it, left alone
++  GROW_ERROR,                              // the card refused a read or a write
++};
++
++typedef struct GrowResult {
++  int partition, filesystem;
++  uint64_t start, end;                     // the partition, in sectors, end not included
++  uint32_t groups_before, groups_after;
++} GrowResult;
++
++void grow_card(const GrowDisk *d, GrowResult *r);
++
++#endif
+diff --git a/src/devtree.c b/src/devtree.c
+index 7db0392..668b412 100644
+--- a/src/devtree.c
++++ b/src/devtree.c
+@@ -1,3 +1,4 @@
++#include "grow.h"
+ #include "devtree.h"
+ #include "console.h"
+ #include "app.h"
+@@ -1079,6 +1080,60 @@ static BOOLEAN read_apfs_uuid_from_blockio(XnuBlockIoProtocol *bio, CHAR8 uuid_s
+   return FALSE;
+ }
+ 
++#if defined(XNU_LOADER_PLATFORM_BCM2837)
++// the whole card the loader came from, through its block protocol
++static int card_read(void *arg, uint64_t lba, uint32_t count, void *buf) {
++  XnuBlockIoProtocol *bio = arg;
++  return EFI_ERROR(uefi_call_wrapper(bio->ReadBlocks, 5, bio, bio->MediaInfo->MediaId, lba,
++                                     (UINTN)count * GROW_SECTOR, buf)) ? -1 : 0;
++}
++static int card_write(void *arg, uint64_t lba, uint32_t count, const void *buf) {
++  XnuBlockIoProtocol *bio = arg;
++  return EFI_ERROR(uefi_call_wrapper(bio->WriteBlocks, 5, bio, bio->MediaInfo->MediaId, lba,
++                                     (UINTN)count * GROW_SECTOR, (VOID *)(UINTN)buf)) ? -1 : 0;
++}
++static int card_flush(void *arg) {
++  XnuBlockIoProtocol *bio = arg;
++  return EFI_ERROR(uefi_call_wrapper(bio->FlushBlocks, 1, bio)) ? -1 : 0;
++}
++
++VOID card_grow(AppContext *ctx) {
++  static EFI_GUID block_io_guid =
++      { 0x964e5b21, 0x6459, 0x11d2, { 0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b } };
++  static CONST CHAR8 *said[] = { "grown", "full size", "not closed, next clean start", "not touched", "card error" };
++  EFI_PHYSICAL_ADDRESS mem = 0;
++  EFI_HANDLE *handles = NULL;
++  UINTN count = 0;
++
++  if (EFI_ERROR(uefi_call_wrapper(ctx->bs->LocateHandleBuffer, 5,
++                                  ByProtocol, &block_io_guid, NULL, &count, &handles)))
++    return;
++  for (UINTN i = 0; i < count; i++) {
++    XnuBlockIoProtocol *bio = NULL;
++    GrowDisk disk;
++    GrowResult r;
++
++    if (!dp_is_boot_disk(ctx, handles[i]) ||
++        EFI_ERROR(uefi_call_wrapper(ctx->bs->HandleProtocol, 3, handles[i], &block_io_guid, (VOID **)&bio)) ||
++        !bio->MediaInfo || bio->MediaInfo->LogicalPartition || bio->MediaInfo->ReadOnly ||
++        bio->MediaInfo->BlockSize != GROW_SECTOR)
++      continue;
++    if (EFI_ERROR(uefi_call_wrapper(ctx->bs->AllocatePages, 4, AllocateAnyPages, EfiLoaderData,
++                                    GROW_MEM / EFI_PAGE_SIZE, &mem)))
++      break;
++    disk = (GrowDisk){ bio, (uint64_t)bio->MediaInfo->LastBlock + 1, card_read, card_write, card_flush,
++                       (uint8_t *)(UINTN)mem };
++    grow_card(&disk, &r);
++    log_info(L"card: %lu MiB, system partition %a (%lu MiB), file system %a (groups %u to %u)\r\n",
++             (UINT64)(disk.sectors >> 11), said[r.partition], (UINT64)((r.end - r.start) >> 11),
++             said[r.filesystem], r.groups_before, r.groups_after);
++    uefi_call_wrapper(ctx->bs->FreePages, 2, mem, GROW_MEM / EFI_PAGE_SIZE);
++    break;
++  }
++  uefi_call_wrapper(ctx->bs->FreePool, 1, handles);
++}
++#endif
++
+ static BOOLEAN uuid_str_is_zero(const CHAR8 *uuid_str) {
+   for (UINTN i = 0; uuid_str[i]; i++) {
+     if (uuid_str[i] != '0' && uuid_str[i] != '-')
+diff --git a/src/grow.c b/src/grow.c
+new file mode 100644
+index 0000000..2f26119
+--- /dev/null
++++ b/src/grow.c
+@@ -0,0 +1,386 @@
++#include "grow.h"
++
++// Order is what makes a power cut harmless at any point. The partition: the copy of the table at the end
++// of the card first, then a new array of entries beside the one in use, then the one sector that names it.
++// The file system: everything beyond its present end first, which nothing refers to yet, then the
++// superblock, whose two sectors are kept in a note so that half of them can be told from all of them.
++
++#define BS 4096u
++#define SPB (BS / GROW_SECTOR)
++#define ENTRIES_A 2u
++#define ENTRIES_B 40u
++#define NOTE_LBA 80u                       // two sectors of superblock follow the note's own
++#define FIRST_USABLE 2048u
++#define GPT_ENTRIES 128u
++#define GPT_ENTRY 128u
++#define ENTRY_SECTORS (GPT_ENTRIES * GPT_ENTRY / GROW_SECTOR)
++
++#define ERR(x) do { if (x) return GROW_ERROR; } while (0)
++
++static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
++static uint32_t rd32(const uint8_t *p) { return (uint32_t)rd16(p) | (uint32_t)rd16(p + 2) << 16; }
++static uint64_t rd64(const uint8_t *p) { return (uint64_t)rd32(p) | (uint64_t)rd32(p + 4) << 32; }
++static void wr16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
++static void wr32(uint8_t *p, uint32_t v) { wr16(p, v & 0xffff), wr16(p + 2, v >> 16); }
++static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v), wr32(p + 4, (uint32_t)(v >> 32)); }
++
++static void copy(uint8_t *d, const uint8_t *s, uint32_t n) { while (n--) *d++ = *s++; }
++static void fill(uint8_t *d, uint8_t v, uint32_t n) { while (n--) *d++ = v; }
++static int same(const uint8_t *a, const uint8_t *b, uint32_t n) {
++  while (n--)
++    if (*a++ != *b++)
++      return 0;
++  return 1;
++}
++
++// poly 0xedb88320 is the GPT's crc32, 0x82f63b78 ext4's crc32c, neither inverted here
++static uint32_t crc(uint32_t c, uint32_t poly, const uint8_t *p, uint32_t n) {
++  while (n--) {
++    c ^= *p++;
++    for (int i = 0; i < 8; i++)
++      c = (c >> 1) ^ (poly & (0u - (c & 1)));
++  }
++  return c;
++}
++static uint32_t crc32_gpt(const uint8_t *p, uint32_t n) { return ~crc(~0u, 0xedb88320u, p, n); }
++static uint32_t crc32c(uint32_t c, const uint8_t *p, uint32_t n) { return crc(c, 0x82f63b78u, p, n); }
++
++// ---- partition table
++
++static int gpt_header_ok(const GrowDisk *d, uint8_t *h, uint64_t lba) {
++  static const uint8_t magic[8] = { 'E', 'F', 'I', ' ', 'P', 'A', 'R', 'T' };
++  uint32_t size = rd32(h + 12), want = rd32(h + 16), got;
++
++  if (!same(h, magic, 8) || size < 92 || size > GROW_SECTOR || rd64(h + 24) != lba)
++    return 0;
++  wr32(h + 16, 0);
++  got = crc32_gpt(h, size);
++  wr32(h + 16, want);
++  return got == want && rd32(h + 80) == GPT_ENTRIES && rd32(h + 84) == GPT_ENTRY &&
++      rd64(h + 72) + ENTRY_SECTORS <= d->sectors;
++}
++
++// a valid header into h and its entries into e, from the start of the card or else from its end
++static int gpt_read(const GrowDisk *d, uint8_t *h, uint8_t *e, int *from_end) {
++  uint64_t at[2] = { 1, d->sectors - 1 };
++
++  for (int i = 0; i < 2; i++) {
++    ERR(d->read(d->arg, at[i], 1, h));
++    if (!gpt_header_ok(d, h, at[i]))
++      continue;
++    ERR(d->read(d->arg, rd64(h + 72), ENTRY_SECTORS, e));
++    if (crc32_gpt(e, GPT_ENTRIES * GPT_ENTRY) != rd32(h + 88))
++      continue;
++    *from_end = i;
++    return GROW_DONE;
++  }
++  return GROW_FOREIGN;
++}
++
++static void gpt_seal(uint8_t *h, const uint8_t *e, uint64_t self, uint64_t other, uint64_t entries) {
++  wr64(h + 24, self), wr64(h + 32, other), wr64(h + 72, entries);
++  wr32(h + 88, crc32_gpt(e, GPT_ENTRIES * GPT_ENTRY));
++  wr32(h + 16, 0);
++  wr32(h + 16, crc32_gpt(h, rd32(h + 12)));
++}
++
++static int grow_partition(const GrowDisk *d, GrowResult *r) {
++  // Linux file system data, as the image's root is typed
++  static const uint8_t root_type[16] = { 0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47,
++      0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4 };
++  uint8_t *h = d->mem, *e = d->mem + BS, *root = NULL;
++  uint64_t last = d->sectors - 1, usable = last - ENTRY_SECTORS - 1, old, entries;
++  int from_end = 0, status;
++
++  if (d->sectors < 65536)
++    return GROW_FOREIGN;
++  status = gpt_read(d, h, e, &from_end);
++  if (status != GROW_DONE)
++    return status;
++  for (uint32_t i = 0; i < GPT_ENTRIES; i++) {
++    uint8_t *p = e + i * GPT_ENTRY;
++    static const uint8_t none[16];
++
++    if (same(p, none, 16))
++      continue;
++    // the root has to be the last thing on the card, and the gap before the first partition free
++    if (rd64(p + 32) < FIRST_USABLE || (root != NULL && rd64(p + 32) > rd64(root + 32)))
++      return GROW_FOREIGN;
++    if (same(p, root_type, 16)) {
++      if (root != NULL)
++        return GROW_FOREIGN;
++      for (uint32_t k = 0; k < i; k++)
++        if (!same(e + k * GPT_ENTRY, none, 16) && rd64(e + k * GPT_ENTRY + 32) > rd64(p + 32))
++          return GROW_FOREIGN;
++      root = p;
++    }
++  }
++  if (root == NULL)
++    return GROW_FOREIGN;
++  r->start = rd64(root + 32);
++  old = rd64(root + 40);
++  r->end = old + 1;
++  if (old > usable)
++    return GROW_FOREIGN;                   // a card smaller than its own table says
++  if (!from_end && rd64(h + 32) == last && (old + 1) / 2048 == (usable + 1) / 2048)
++    return GROW_FULL;
++  // whole MiB, as the partition was made
++  if ((usable + 1) / 2048 * 2048 > old + 1)
++    wr64(root + 40, (usable + 1) / 2048 * 2048 - 1);
++
++  // the array the header at the start does not name, that header may be the damaged one
++  entries = !from_end && rd64(h + 72) == ENTRIES_A ? ENTRIES_B : ENTRIES_A;
++  wr64(h + 40, FIRST_USABLE), wr64(h + 48, usable);
++  gpt_seal(h, e, last, 1, last - ENTRY_SECTORS);
++  if (!from_end) {
++    ERR(d->write(d->arg, last - ENTRY_SECTORS, ENTRY_SECTORS, e));
++    ERR(d->write(d->arg, last, 1, h));
++    ERR(d->flush(d->arg));
++  }
++  gpt_seal(h, e, 1, last, entries);
++  ERR(d->write(d->arg, entries, ENTRY_SECTORS, e));
++  ERR(d->flush(d->arg));
++  ERR(d->write(d->arg, 1, 1, h));
++  ERR(d->flush(d->arg));
++  r->end = rd64(root + 40) + 1;
++  return GROW_DONE;
++}
++
++// ---- file system
++
++#define SB_INODES 0x00
++#define SB_BLOCKS_LO 0x04
++#define SB_FREE_BLOCKS_LO 0x0c
++#define SB_FREE_INODES 0x10
++#define SB_FIRST_BLOCK 0x14
++#define SB_LOG_BS 0x18
++#define SB_BPG 0x20
++#define SB_IPG 0x28
++#define SB_MAGIC 0x38
++#define SB_STATE 0x3a
++#define SB_INODE_SIZE 0x58
++#define SB_GROUP_NR 0x5a
++#define SB_COMPAT 0x5c
++#define SB_INCOMPAT 0x60
++#define SB_RO_COMPAT 0x64
++#define SB_UUID 0x68
++#define SB_RESERVED_GDT 0xce
++#define SB_DESC_SIZE 0xfe
++#define SB_FIRST_META_BG 0x104
++#define SB_BLOCKS_HI 0x150
++#define SB_FREE_BLOCKS_HI 0x158
++#define SB_OVERHEAD 0x248
++#define SB_CSUM_SEED 0x270
++#define SB_CSUM 0x3fc
++
++#define COMPAT_RESIZE_INODE 0x0010u
++#define INCOMPAT_RECOVER 0x0004u
++#define INCOMPAT_META_BG 0x0010u
++#define INCOMPAT_64BIT 0x0080u
++#define INCOMPAT_FLEX_BG 0x0200u
++#define INCOMPAT_CSUM_SEED 0x2000u
++#define INCOMPAT_KNOWN (0x0002u | INCOMPAT_META_BG | 0x0040u | INCOMPAT_64BIT | INCOMPAT_FLEX_BG | INCOMPAT_CSUM_SEED)
++#define RO_SPARSE_SUPER 0x0001u
++#define RO_METADATA_CSUM 0x0400u
++#define RO_KNOWN (RO_SPARSE_SUPER | 0x0002u | 0x0008u | 0x0020u | 0x0040u | RO_METADATA_CSUM)
++#define BG_INODE_UNINIT 1u
++#define BG_BLOCK_UNINIT 2u
++
++#define BPG (BS * 8)
++#define DESC 64u
++#define DPB (BS / DESC)                    // groups one descriptor block describes, a meta group
++#define GROUPS_MAX 16384u                  // 2 TiB, all a card can address
++
++typedef struct {
++  const GrowDisk *d;
++  uint64_t start;
++  uint32_t seed, itable, ipg;
++} Fs;
++
++static int fs_read(const Fs *f, uint64_t block, void *buf) {
++  return f->d->read(f->d->arg, f->start + block * SPB, SPB, buf);
++}
++static int fs_write(const Fs *f, uint64_t block, const void *buf) {
++  return f->d->write(f->d->arg, f->start + block * SPB, SPB, buf);
++}
++
++static int has_super(uint32_t g) {
++  if (g <= 1)
++    return 1;
++  for (uint32_t base = 3; base <= 7; base += 2) {
++    uint32_t p = base;
++    while (p < g)
++      p *= base;
++    if (p == g)
++      return 1;
++  }
++  return 0;
++}
++// a meta group's descriptors are in its first, second and last group
++static int has_desc(uint32_t g) { uint32_t i = g % DPB; return i == 0 || i == 1 || i == DPB - 1; }
++
++static void sb_seal(uint8_t *sb) { wr32(sb + SB_CSUM, crc32c(~0u, sb, SB_CSUM)); }
++
++static uint32_t new_group_used(const Fs *f, uint32_t g) {
++  return (uint32_t)has_super(g) + (uint32_t)has_desc(g) + 2 + f->itable;
++}
++
++static void new_desc(const Fs *f, uint32_t g, int last, uint8_t *p, uint8_t *map) {
++  uint64_t first = (uint64_t)g * BPG;
++  uint64_t bitmap = first + (uint32_t)has_super(g) + (uint32_t)has_desc(g);
++  uint32_t used = new_group_used(f, g), c;
++  uint8_t num[4];
++
++  fill(p, 0, DESC);
++  wr32(p + 0x00, (uint32_t)bitmap), wr32(p + 0x20, (uint32_t)(bitmap >> 32));
++  wr32(p + 0x04, (uint32_t)(bitmap + 1)), wr32(p + 0x24, (uint32_t)((bitmap + 1) >> 32));
++  wr32(p + 0x08, (uint32_t)(bitmap + 2)), wr32(p + 0x28, (uint32_t)((bitmap + 2) >> 32));
++  wr16(p + 0x0c, BPG - used);
++  wr16(p + 0x0e, f->ipg);
++  wr16(p + 0x1c, f->ipg);                  // inodes never written, so the table needs no zeroes
++  wr16(p + 0x12, BG_INODE_UNINIT | (last ? 0 : BG_BLOCK_UNINIT));
++  if (last) {                              // the last group always has its block bitmap on the disk
++    fill(map, 0, BS);
++    for (uint32_t i = 0; i < used; i++)
++      map[i >> 3] |= (uint8_t)(1u << (i & 7));
++    c = crc32c(f->seed, map, BS);
++    wr16(p + 0x18, c & 0xffff), wr16(p + 0x38, c >> 16);
++  }
++  wr32(num, g);
++  c = crc32c(crc32c(f->seed, num, 4), p, DESC);
++  wr16(p + 0x1e, c & 0xffff);
++}
++
++// The note: magic, then crc32c of each half of the superblock before, then the crc of the one after,
++// which follows in the next two sectors.
++#define NOTE_MAGIC 0x57524750u             // PGRW
++#define HALF GROW_SECTOR
++
++static int note_apply(const GrowDisk *d, uint64_t start) {
++  uint8_t *n = d->mem, *now = d->mem + BS;
++  uint8_t *after = n + GROW_SECTOR;
++  int torn = 0;
++
++  ERR(d->read(d->arg, NOTE_LBA, 3, n));
++  if (rd32(n) != NOTE_MAGIC)
++    return GROW_FULL;
++  if (rd64(n + 8) == start && crc32c(~0u, after, 2 * HALF) == rd32(n + 24) &&
++      crc32c(~0u, n, 28) == rd32(n + 28)) {
++    ERR(d->read(d->arg, start + 2, 2, now));
++    // only halves from before or from after belong here, anything else means the system ran since
++    torn = 1;
++    for (uint32_t i = 0; i < 2; i++)
++      if (!same(now + i * HALF, after + i * HALF, HALF) && crc32c(~0u, now + i * HALF, HALF) != rd32(n + 16 + 4 * i))
++        torn = 0;
++    if (torn) {
++      ERR(d->write(d->arg, start + 2, 2, after));
++      ERR(d->flush(d->arg));
++    }
++  }
++  fill(n, 0, GROW_SECTOR);
++  ERR(d->write(d->arg, NOTE_LBA, 1, n));
++  ERR(d->flush(d->arg));
++  return torn ? GROW_DONE : GROW_FULL;
++}
++
++static int grow_filesystem(const GrowDisk *d, GrowResult *r) {
++  uint8_t *sb = d->mem, *old = d->mem + BS, *desc = d->mem + 2 * BS, *map = d->mem + 3 * BS;
++  uint32_t incompat, ro, before, after, free_blocks_added = 0;
++  uint64_t blocks, v;
++  Fs f = { .d = d, .start = r->start };
++
++  ERR(d->read(d->arg, r->start + 2, 2, sb));
++  copy(old, sb, 1024);
++  if (rd16(sb + SB_MAGIC) != 0xEF53 || crc32c(~0u, sb, SB_CSUM) != rd32(sb + SB_CSUM))
++    return GROW_FOREIGN;
++  incompat = rd32(sb + SB_INCOMPAT), ro = rd32(sb + SB_RO_COMPAT);
++  f.ipg = rd32(sb + SB_IPG);
++  blocks = rd32(sb + SB_BLOCKS_LO) | (uint64_t)rd32(sb + SB_BLOCKS_HI) << 32;
++  if (rd32(sb + SB_LOG_BS) != 2 || rd32(sb + SB_FIRST_BLOCK) != 0 || rd32(sb + SB_BPG) != BPG ||
++      rd16(sb + SB_DESC_SIZE) != DESC || (incompat & ~(INCOMPAT_KNOWN | INCOMPAT_RECOVER)) != 0 ||
++      (incompat & (INCOMPAT_META_BG | INCOMPAT_64BIT)) != (INCOMPAT_META_BG | INCOMPAT_64BIT) ||
++      (ro & ~RO_KNOWN) != 0 || (ro & (RO_SPARSE_SUPER | RO_METADATA_CSUM)) != (RO_SPARSE_SUPER | RO_METADATA_CSUM) ||
++      (rd32(sb + SB_COMPAT) & COMPAT_RESIZE_INODE) != 0 || rd32(sb + SB_FIRST_META_BG) != 0 ||
++      rd16(sb + SB_RESERVED_GDT) != 0 || f.ipg == 0 || f.ipg > BPG || blocks == 0 || blocks % BPG != 0)
++    return GROW_FOREIGN;
++  f.itable = (f.ipg * rd16(sb + SB_INODE_SIZE) + BS - 1) / BS;
++  if (f.itable == 0 || f.itable + 4 >= BPG)
++    return GROW_FOREIGN;
++  before = (uint32_t)(blocks / BPG);
++  v = (r->end - r->start) / SPB / BPG;
++  after = v > GROUPS_MAX ? GROUPS_MAX : (uint32_t)v;
++  r->groups_before = r->groups_after = before;
++  if (after <= before)
++    return GROW_FULL;
++  if ((incompat & INCOMPAT_RECOVER) != 0 || (rd16(sb + SB_STATE) & 1) == 0)
++    return GROW_BUSY;
++  f.seed = incompat & INCOMPAT_CSUM_SEED ? rd32(sb + SB_CSUM_SEED) : crc32c(~0u, sb + SB_UUID, 16);
++
++  for (uint32_t mg = before / DPB; mg * DPB < after; mg++) {
++    uint32_t g0 = mg * DPB, g1 = g0 + DPB < after ? g0 + DPB : after;
++    uint64_t home = (uint64_t)g0 * BPG + (uint32_t)has_super(g0);
++
++    if (g0 < before)
++      ERR(fs_read(&f, home, desc));
++    else
++      fill(desc, 0, BS);
++    for (uint32_t g = g0 > before ? g0 : before; g < g1; g++) {
++      new_desc(&f, g, g + 1 == after, desc + (g - g0) * DESC, map);
++      free_blocks_added += BPG - new_group_used(&f, g);
++      if (g + 1 == after)
++        ERR(fs_write(&f, rd32(desc + (g - g0) * DESC) | (uint64_t)rd32(desc + (g - g0) * DESC + 0x20) << 32, map));
++    }
++    // the copies first, the ones in groups that exist as well
++    if (g1 - g0 > DPB - 1)
++      ERR(fs_write(&f, (uint64_t)(g0 + DPB - 1) * BPG + (uint32_t)has_super(g0 + DPB - 1), desc));
++    if (g1 - g0 > 1)
++      ERR(fs_write(&f, (uint64_t)(g0 + 1) * BPG + (uint32_t)has_super(g0 + 1), desc));
++    ERR(fs_write(&f, home, desc));
++  }
++
++  blocks = (uint64_t)after * BPG;
++  wr32(sb + SB_BLOCKS_LO, (uint32_t)blocks), wr32(sb + SB_BLOCKS_HI, (uint32_t)(blocks >> 32));
++  v = (rd32(sb + SB_FREE_BLOCKS_LO) | (uint64_t)rd32(sb + SB_FREE_BLOCKS_HI) << 32) + free_blocks_added;
++  wr32(sb + SB_FREE_BLOCKS_LO, (uint32_t)v), wr32(sb + SB_FREE_BLOCKS_HI, (uint32_t)(v >> 32));
++  wr32(sb + SB_INODES, after * f.ipg);
++  wr32(sb + SB_FREE_INODES, rd32(sb + SB_FREE_INODES) + (after - before) * f.ipg);
++  wr32(sb + SB_OVERHEAD, 0);               // unknown, whoever wants it counts
++  sb_seal(sb);
++
++  // the other superblocks, only a repair reads them
++  for (uint32_t g = after - 1; g > 0; g--) {
++    if (!has_super(g))
++      continue;
++    if (g >= before)
++      fill(map, 0, BS);
++    else
++      ERR(fs_read(&f, (uint64_t)g * BPG, map));
++    copy(map, sb, 1024);
++    wr16(map + SB_GROUP_NR, g > 0xffff ? 0xffff : g);
++    sb_seal(map);
++    ERR(fs_write(&f, (uint64_t)g * BPG, map));
++  }
++
++  fill(map, 0, BS);
++  wr32(map, NOTE_MAGIC), wr64(map + 8, r->start);
++  wr32(map + 16, crc32c(~0u, old, HALF)), wr32(map + 20, crc32c(~0u, old + HALF, HALF));
++  wr32(map + 24, crc32c(~0u, sb, 2 * HALF));
++  wr32(map + 28, crc32c(~0u, map, 28));
++  copy(map + GROW_SECTOR, sb, 1024);
++  ERR(d->write(d->arg, NOTE_LBA + 1, 2, map + GROW_SECTOR));
++  ERR(d->flush(d->arg));
++  ERR(d->write(d->arg, NOTE_LBA, 1, map));
++  ERR(d->flush(d->arg));
++  r->groups_after = after;
++  return note_apply(d, r->start) == GROW_DONE ? GROW_DONE : GROW_ERROR;
++}
++
++void grow_card(const GrowDisk *d, GrowResult *r) {
++  *r = (GrowResult){ .filesystem = GROW_FOREIGN };
++  r->partition = grow_partition(d, r);
++  if (r->start == 0 || r->partition == GROW_ERROR || r->partition == GROW_FOREIGN)
++    return;
++  r->filesystem = note_apply(d, r->start);
++  if (r->filesystem != GROW_ERROR)
++    r->filesystem = grow_filesystem(d, r);
++}
+diff --git a/src/main.c b/src/main.c
+index 31e88b9..da82424 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -1543,6 +1543,9 @@ EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
+   status = read_kernel(b);
+   if (EFI_ERROR(status))
+     return boot_failed(status);
++#if defined(XNU_LOADER_PLATFORM_BCM2837)
++  card_grow(&b->ctx);
++#endif
+   status = place_kernel(b);
+   if (EFI_ERROR(status))
+     return boot_failed(status);
+diff --git a/tests/grow_test.c b/tests/grow_test.c
+new file mode 100644
+index 0000000..ccb27ae
+--- /dev/null
++++ b/tests/grow_test.c
+@@ -0,0 +1,46 @@
++// grow_test IMAGE [cut] - runs the loader's growth on a card image. With cut, the power goes after that
++// many sectors were written, and in the sector order given by the seed within the last write.
++#define _FILE_OFFSET_BITS 64
++#include "../include/grow.h"
++#include <fcntl.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++static long left = -1, written;
++
++static int rd(void *a, uint64_t lba, uint32_t n, void *buf) {
++  return pread(*(int *)a, buf, n * 512u, (off_t)lba * 512) == (ssize_t)n * 512 ? 0 : -1;
++}
++static int wr(void *a, uint64_t lba, uint32_t n, const void *buf) {
++  for (uint32_t i = 0; i < n; i++) {
++    uint32_t k = left >= 0 && (left & 1) ? n - 1 - i : i;   // both orders inside one write
++    if (left == written)
++      _exit(9);
++    if (pwrite(*(int *)a, (const char *)buf + k * 512u, 512, (off_t)(lba + k) * 512) != 512)
++      return -1;
++    written++;
++  }
++  return 0;
++}
++static int fl(void *a) { (void)a; return 0; }
++
++static uint8_t mem[GROW_MEM] __attribute__((aligned(4096)));
++
++int main(int argc, char **argv) {
++  int fd = open(argv[1], O_RDWR);
++  struct stat st;
++  GrowResult r;
++  GrowDisk d = { &fd, 0, rd, wr, fl, mem };
++
++  if (fd < 0 || fstat(fd, &st) != 0)
++    return 2;
++  if (argc > 2)
++    left = atol(argv[2]);
++  d.sectors = (uint64_t)st.st_size / 512;
++  grow_card(&d, &r);
++  printf("partition=%d filesystem=%d start=%llu end=%llu groups=%u->%u sectors-written=%ld\n", r.partition,
++      r.filesystem, (unsigned long long)r.start, (unsigned long long)r.end, r.groups_before, r.groups_after, written);
++  return 0;
++}
+diff --git a/tests/grow_test.sh b/tests/grow_test.sh
+new file mode 100644
+index 0000000..d4abc55
+--- /dev/null
++++ b/tests/grow_test.sh
+@@ -0,0 +1,50 @@
++#!/usr/bin/env bash
++# grow_test.sh - the loader's growth on images laid out as nix/image makes them: every size, a second
++# growth on a larger card, and the power going at every single sector written. e2fsck -fn judges each.
++set -euo pipefail
++here=$(cd "$(dirname "$0")" && pwd)
++work=$(mktemp -d); trap 'rm -r "$work"' EXIT
++cc -O2 -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I"$here/../include" \
++  "$here/grow_test.c" "$here/../src/grow.c" -o "$work/grow_test"
++G=$work/grow_test
++
++mk() { # mk IMAGE ROOT_MB : the Pi image's layout
++  local img=$1 mb=$2
++  rm -f "$img" "$work/root.img"
++  truncate -s $((2048*512 + 64*1048576 + mb*1048576 + 1048576)) "$img"
++  sgdisk -n 1:2048:+64M -t 1:EF00 -n 2:0:+${mb}M -t 2:8300 "$img" >/dev/null
++  truncate -s ${mb}M "$work/root.img"
++  mke2fs -q -F -t ext4 -b 4096 -O ^orphan_file,^resize_inode,meta_bg -d "$here/../src" "$work/root.img"
++  dd if="$work/root.img" of="$img" bs=512 seek=133120 conv=notrunc,sparse status=none
++}
++check() { # check IMAGE : table and file system sound, prints the group count
++  local img=$1 s e loop
++  sgdisk -v "$img" 2>&1 | grep -q 'No problems found' || { sgdisk -v "$img"; echo "FAIL table"; exit 1; }
++  read -r s e < <(sgdisk -i 2 "$img" | awk '/First sector/{a=$3}/Last sector/{print a,$3}')
++  e2fsck -fn "$img?offset=$((s*512))" > "$work/fsck" 2>&1 || { cat "$work/fsck"; echo "FAIL e2fsck"; exit 1; }
++  ! grep -qiE 'fix\?|error|differ' "$work/fsck" || { cat "$work/fsck"; echo "FAIL e2fsck text"; exit 1; }
++}
++
++for gb in 2 3 8 16 32 64 256; do
++  mk "$work/a.img" 1792
++  truncate -s ${gb}G "$work/a.img"
++  $G "$work/a.img"; check "$work/a.img"
++  $G "$work/a.img" | grep -q 'partition=1 filesystem=1 .*sectors-written=0' || { echo "FAIL not idle the second time"; exit 1; }
++done
++mk "$work/a.img" 256
++for gb in 1 9 40; do truncate -s ${gb}G "$work/a.img"; $G "$work/a.img"; check "$work/a.img"; done
++echo "PASS sizes"
++
++mk "$work/base.img" 256
++truncate -s 9G "$work/base.img"
++cp --sparse=always "$work/base.img" "$work/a.img"
++n=$($G "$work/a.img" | sed 's/.*written=//')
++for ((i = 0; i < n; i++)); do
++  cp --sparse=always "$work/base.img" "$work/a.img"
++  r=0; $G "$work/a.img" $i > /dev/null || r=$?
++  [ $r = 9 ] || { echo "FAIL cut $i did not cut"; exit 1; }
++  $G "$work/a.img" > "$work/out"
++  grep -q 'filesystem=[01] .*groups=[0-9]*->7[01]' "$work/out" || { echo "FAIL cut $i: $(cat "$work/out")"; exit 1; }
++  check "$work/a.img"
++done
++echo "PASS power cut at each of $n sectors"

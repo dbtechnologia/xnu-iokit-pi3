@@ -1,0 +1,70 @@
+diff --git a/src/Tools/elftrans/elftrans.c b/src/Tools/elftrans/elftrans.c
+index d376f6ad..1458410c 100644
+--- a/src/Tools/elftrans/elftrans.c
++++ b/src/Tools/elftrans/elftrans.c
+@@ -16,7 +16,9 @@
+ #include <sys/stat.h>
+ #include <sys/wait.h>
+ #include <unistd.h>
++#include <mach-o/dyld.h>
+ #include <mach/mach.h>
++#include <spawn.h>
+ #include <mach/mach_vm.h>
+ #include "elfaot_format.h"
+ #include "elftrans.h"
+@@ -692,6 +694,13 @@ elf_interpreter(const char *path, char *out, size_t capacity)
+             pread(fd, out, ph.filesz, ph.offset) != (ssize_t)ph.filesz ||
+             out[ph.filesz - 1]) break;
+         close(fd);
++        // the Linux libraries may live in a folder of their own instead of the root's /lib
++        const char *root = getenv("ELFTRANS_SYSROOT");
++        struct stat st;
++        char moved[PATH_MAX];
++        if (root && out[0] == '/' && stat(out, &st) &&
++            (size_t)snprintf(moved, sizeof(moved), "%s%s", root, out) < sizeof(moved) && strlen(moved) < capacity)
++            strcpy(out, moved);
+         return 1;
+     }
+     close(fd);
+@@ -1022,6 +1031,9 @@ main(int argc, char **argv)
+     uint64_t inherit_mask = 0, inherit_ignored = 0;
+     int from_exec = 0;
+ 
++    char **first_argv = argv;
++
++    (void)first_argv;
+     elftrans_page = (size_t)sysconf(_SC_PAGESIZE);
+ 
+     fds_start();
+@@ -1074,6 +1086,31 @@ main(int argc, char **argv)
+             }
+         }
+     }
++#endif
++#if defined(__aarch64__) && defined(__APPLE__)
++    // The page zero ends at its size plus the random slide, usually above 0x400000 where a program that is not
++    // PIE was linked. Such a program starts over in a process without the slide
++    if (getenv("ELFTRANS_NO_SLIDE") == NULL) {
++        ElfHeader eh;
++        char self[PATH_MAX];
++        uint32_t size = sizeof(self);
++        int pfd = open(argv[1], O_RDONLY);
++        int fixed = pfd >= 0 && pread(pfd, &eh, sizeof(eh), 0) == (ssize_t)sizeof(eh) &&
++            !memcmp(eh.ident, "\177ELF", 4) && eh.type == 2;
++        posix_spawnattr_t attr;
++
++        if (pfd >= 0)
++            close(pfd);
++        if (fixed && !_NSGetExecutablePath(self, &size) && !posix_spawnattr_init(&attr)) {
++            setenv("ELFTRANS_NO_SLIDE", "1", 1);
++            // 0x0100 is _POSIX_SPAWN_DISABLE_ASLR, which the public header leaves out
++            posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETEXEC | 0x0100);
++            posix_spawn(NULL, self, NULL, &attr, first_argv, environ);
++            // still here: go on with the slide, the program may fit
++        }
++    }
++    // for this program alone, one it starts decides again
++    unsetenv("ELFTRANS_NO_SLIDE");
+ #endif
+     int has_interpreter = elf_interpreter(argv[1], interpreter, sizeof(interpreter));
+     if (has_interpreter < 0 || prepare_aot(argv[1], main_aot, sizeof(main_aot)) ||

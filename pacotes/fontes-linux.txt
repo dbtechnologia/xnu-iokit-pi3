@@ -1,0 +1,9 @@
+# código-fonte das bibliotecas do Ubuntu que vão no pacote linux: sha256 e caminho em archive.ubuntu.com/ubuntu/pool/main
+f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926  g/glibc/glibc_2.39.orig.tar.xz
+24d8627f34850f05554158b085499d255c67af27be9762d6a911b168852c1dd2  g/glibc/glibc_2.39-0ubuntu8.debian.tar.xz
+37a12a0f8ae2605012c9a164dd286b0cfa02b51b5055836d09eb3d597fc351b1  n/ncurses/ncurses_6.4+20240113.orig.tar.gz
+cd2840e65cc833541573616ffe36eae5161c309e62eb6c97c83f08d47e1ebf59  n/ncurses/ncurses_6.4+20240113-1ubuntu2.debian.tar.xz
+64af5af1b305410dbe7aad597551c12f2c8bb7e50a1ffb3698adc62b912ee42d  g/gcc-14/gcc-14_14-20240412.orig.tar.gz
+c4e7763b66fe6f8404d657d5726e43d702b0e00c79ce7844f267ce0dbc2cef6e  g/gcc-14/gcc-14_14-20240412-0ubuntu1.debian.tar.xz
+5eea0322c1c21c75cad3b607ac1c43ff5c71e014b8ac4a34300b5e2b80d02e70  z/zlib/zlib_1.3.dfsg.orig.tar.xz
+645a2ecc2a3c1d263784717ba7f5ad6672261979523461a4d6cdbed217caae59  z/zlib/zlib_1.3.dfsg-3.1ubuntu2.debian.tar.xz

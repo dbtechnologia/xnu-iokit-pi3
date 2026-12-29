@@ -1,0 +1,339 @@
+diff --git a/nix/arm64.nix b/nix/arm64.nix
+index fda55107..a4e07ec4 100644
+--- a/nix/arm64.nix
++++ b/nix/arm64.nix
+@@ -2368,6 +2368,8 @@ EOF
+   argonDesktopBcm2837Arm64Packages = map optimizedForPiArm64 (imageExtraPackagesArm64Configd ++ lib.filter (p: !(lib.elem p (with pdArm64; [
+     wine fluidSoundfont vulkanLoaderNox metalPdNox metalObjcPdNox mpsNox glfw spirvCross
+   ]))) argonDesktopArm64Packages ++ utilityAppArm64Builds ++ argonDesktopRootExtrasArm64
++    # the package manager for terminal programs
++    ++ [ pdArm64.pacote ]
+     # what the frameworks load beyond that: OpenGL.framework re-exports Mesa, and Mesa its LLVM and libdrm
+     ++ (with imageExtraPackageSetArm64Nox; [
+       mesa llvm-drivers libdrm libgbm expat pcre2 libffi glib fribidi harfbuzz
+diff --git a/nix/image/etc.sh b/nix/image/etc.sh
+index 027db807..871029dc 100644
+--- a/nix/image/etc.sh
++++ b/nix/image/etc.sh
+@@ -14,7 +14,7 @@ cat > $staging/etc/fstab <<'EOF'
+ #
+ EOF
+ cat > $staging/etc/profile <<'EOF'
+-export PATH="/bin:/sbin:/usr/bin:/usr/sbin${PD_SHELL_PATH:+:$PD_SHELL_PATH}"
++export PATH="/bin:/sbin:/usr/bin:/usr/sbin${PD_SHELL_PATH:+:$PD_SHELL_PATH}:/opt/puredarwin/bin"
+ export TERM=${TERM:-vt220}
+ export SHELL=${SHELL:-/bin/zsh}
+ # login sets these, a shell started without them takes them from the user it runs as
+@@ -47,7 +47,7 @@ if [ -z "$_pd_howto" ] && [ -f /.pd-install-media ] && [ -r /usr/share/pdinstall
+ fi
+ EOF
+ cat > $staging/etc/zshenv <<'EOF'
+-export PATH=${PATH:-/bin:/sbin:/usr/bin:/usr/sbin}
++export PATH=${PATH:-/bin:/sbin:/usr/bin:/usr/sbin:/opt/puredarwin/bin}
+ export TERM=${TERM:-vt220}
+ export SHELL=${SHELL:-/bin/zsh}
+ export USER=${USER:-${USERNAME:-root}}
+diff --git a/nix/image/fs-ext4.sh b/nix/image/fs-ext4.sh
+index 0d6301e2..fba9dcd9 100644
+--- a/nix/image/fs-ext4.sh
++++ b/nix/image/fs-ext4.sh
+@@ -11,7 +11,7 @@ chown -R 0:0 "$staging"
+ set_ownership "$staging"
+ mke2fs -q -F -t ext4 \
+   -b 4096 \
+-  -O ^orphan_file \
++  -O ^orphan_file,^resize_inode,meta_bg \
+   -L darwin-ext4 ${PD_ROOT_UUID:+-U $PD_ROOT_UUID} \
+   -d "$staging" \
+   root.img >/dev/null
+diff --git a/nix/pd/packages/base.nix b/nix/pd/packages/base.nix
+index 3d9f1f83..5e71bf46 100644
+--- a/nix/pd/packages/base.nix
++++ b/nix/pd/packages/base.nix
+@@ -281,6 +281,7 @@
+     appleSdk = pkgs.appleSdk;
+     gnumake = pkgs.gnumake;
+   };
++  pacote = callPackage ../../pkgs/base/pacote.nix { appleSdk = pkgs.appleSdk; };
+   gnum4 = callPackage ../../pkgs/base/gnum4.nix {
+     gnum4 = pkgs.gnum4;
+     appleSdk = pkgs.appleSdk;
+diff --git a/nix/pkgs/base/pacote.nix b/nix/pkgs/base/pacote.nix
+new file mode 100644
+index 00000000..609f9ea9
+--- /dev/null
++++ b/nix/pkgs/base/pacote.nix
+@@ -0,0 +1,55 @@
++# Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: BSD-2-Clause
++# pacote, the package manager for terminal programs, with the list of packages of the day the image was made.
++# src/Userspace/CLI/pacote is copied in from the Raspberry Pi repository (pacotes/) by its build script.
++{ stdenv
++, lib
++, darwinCrossToolchain
++, nativeLd
++, libSystem
++, corefoundation
++, systemConfiguration
++, curl
++, openssl
++, zlib
++, targetTriple ? "x86_64-apple-darwin20.4"
++, appleSdk
++}:
++
++stdenv.mkDerivation {
++  pname = "puredarwin-pacote";
++  version = "1";
++  src = ../../../src/Userspace/CLI/pacote;
++  dontConfigure = true;
++
++  buildPhase = ''
++    runHook preBuild
++    export DARWIN_SDK_ROOT="${appleSdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
++    ${darwinCrossToolchain}/bin/${targetTriple}-clang -isysroot $DARWIN_SDK_ROOT -mmacosx-version-min=26.5 \
++      -O2 -Wall -Wextra -Werror -Wno-fuse-ld-path -Wno-unused-command-line-argument -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -DCURL_STATICLIB \
++      -I${libSystem}/usr/include -I${curl}/include -I${openssl}/include \
++      -fuse-ld=${nativeLd}/bin/ld -nostdlib -L${libSystem}/usr/lib \
++      -F${corefoundation}/System/Library/Frameworks -F${systemConfiguration}/System/Library/Frameworks \
++      -Wl,-dylib_file,/usr/lib/system/libdyld.dylib:${libSystem}/usr/lib/system/libdyld.dylib \
++      -Wl,-dylinker_install_name,/usr/lib/dyld -Wl,-platform_version,macos,26.5,26.5 -Wl,-dead_strip \
++      -o pacote pacote.c ${curl}/lib/libcurl.a ${openssl}/lib/libssl.a ${openssl}/lib/libcrypto.a \
++      ${zlib}/lib/libz.a -framework CoreFoundation -framework SystemConfiguration -lSystem
++    runHook postBuild
++  '';
++
++  installPhase = ''
++    runHook preInstall
++    install -Dm755 pacote $out/usr/bin/pacote
++    install -Dm644 indice $out/usr/share/pacote/indice
++    # with the key the list can be replaced by a newer signed one, without it only this list counts
++    [ ! -s chave.pub ] || install -Dm644 chave.pub $out/usr/share/pacote/chave.pub
++    runHook postInstall
++  '';
++
++  dontFixup = true;
++
++  meta = {
++    description = "Package manager for terminal programs on the Raspberry Pi image";
++    license = lib.licenses.bsd2;
++    platforms = lib.platforms.unix;
++  };
++}
+diff --git a/src/Kernel/Extensions/Filesystems/ext4/ext4.h b/src/Kernel/Extensions/Filesystems/ext4/ext4.h
+index 2facaa9c..b035e233 100644
+--- a/src/Kernel/Extensions/Filesystems/ext4/ext4.h
++++ b/src/Kernel/Extensions/Filesystems/ext4/ext4.h
+@@ -62,9 +62,12 @@
+ // what this driver reads and writes correctly, an unknown incompat bit refuses the mount
+ // and an unknown ro_compat bit mounts read-only, as Linux does
+ #define EXT4_FEATURE_INCOMPAT_FLEX_BG   0x0200
++// descriptors in the groups they describe instead of all after the superblock, so a file system
++// can grow without moving anything
++#define EXT4_FEATURE_INCOMPAT_META_BG   0x0010
+ #define EXT4_INCOMPAT_SUPPORTED (EXT4_FEATURE_INCOMPAT_FILETYPE | EXT4_FEATURE_INCOMPAT_RECOVER | \
+     EXT4_FEATURE_INCOMPAT_EXTENTS | EXT4_FEATURE_INCOMPAT_64BIT | EXT4_FEATURE_INCOMPAT_FLEX_BG | \
+-    EXT4_FEATURE_INCOMPAT_CSUM_SEED)
++    EXT4_FEATURE_INCOMPAT_CSUM_SEED | EXT4_FEATURE_INCOMPAT_META_BG)
+ // sparse_super, large_file, huge_file, gdt_csum, dir_nlink, extra_isize, metadata_csum
+ #define EXT4_RO_COMPAT_SUPPORTED (0x0001 | 0x0002 | 0x0008 | EXT4_FEATURE_RO_COMPAT_GDT_CSUM | \
+     0x0020 | 0x0040 | EXT4_FEATURE_RO_COMPAT_METADATA_CSUM)
+@@ -337,6 +340,7 @@ struct ext4mount {
+ 	struct e4_group_meta {
+ 		uint64_t bbmp, ibmp, itbl;
+ 	}               *em_group_meta;
++	uint32_t         em_packed_groups; // groups from this one on hold only their own bitmaps and tables
+ 	/* em_fs_lock recursion depth; only ever touched by the lock holder.
+ 	 * Releasing the outermost hold hands a due journal txn to the
+ 	 * committer, which writes it after em_fs_lock is dropped (ext4_jbd.c). */
+@@ -490,6 +494,8 @@ void ext4_dir_block_csum_set(struct ext4mount *emp, ino_t ino,
+ void ext4_extent_block_csum_set(struct ext4mount *emp, ino_t ino,
+                const struct ext4_inode *inode, void *block);
+ int  ext4_group_has_super(struct ext4mount *emp, uint32_t grp);
++/* Blocks at the start of a group taken by its superblock and descriptor copies. */
++uint32_t ext4_group_head_blocks(struct ext4mount *emp, uint32_t grp);
+ /* Synthesize an uninitialized block group's bitmap. Returns 0 and fills
+  * `map`/`*free_out` on success, or nonzero if the computed free count
+  * disagrees with the descriptor (caller must then not trust it). */
+diff --git a/src/Kernel/Extensions/Filesystems/ext4/ext4_csum.c b/src/Kernel/Extensions/Filesystems/ext4/ext4_csum.c
+index 4fa9b72f..fe4c5d8f 100644
+--- a/src/Kernel/Extensions/Filesystems/ext4/ext4_csum.c
++++ b/src/Kernel/Extensions/Filesystems/ext4/ext4_csum.c
+@@ -380,6 +380,21 @@ ext4_group_has_super(struct ext4mount *emp, uint32_t grp)
+ 	return is_power_of(grp, 3) || is_power_of(grp, 5) || is_power_of(grp, 7);
+ }
+ 
++uint32_t
++ext4_group_head_blocks(struct ext4mount *emp, uint32_t grp)
++{
++	uint32_t super = ext4_group_has_super(emp, grp) ? 1 : 0;
++	uint32_t per = emp->em_blocksize / emp->em_desc_size;   // groups in one meta group
++	uint32_t first = le32(emp->em_sb.s_first_meta_bg);
++
++	if ((emp->em_feature_incompat & EXT4_FEATURE_INCOMPAT_META_BG) == 0)
++		return super ? 1 + emp->em_gdt_blocks + emp->em_reserved_gdt_blocks : 0;
++	if (grp / per < first)
++		return super ? 1 + first + emp->em_reserved_gdt_blocks : 0;
++	// one block of descriptors in the first, second and last group of each meta group
++	return super + (grp % per <= 1 || grp % per == per - 1 ? 1 : 0);
++}
++
+ /*
+  * Synthesize the block bitmap for a BLOCK_UNINIT group. Marks the group's own
+  * super/GDT/reserved-GDT backup blocks (when present) plus every group's
+@@ -418,11 +433,10 @@ ext4_init_block_bitmap(struct ext4mount *emp, uint32_t grp,
+ 	} while (0)
+ 
+ 	/* this group's own superblock + GDT + reserved GDT backup */
+-	if (ext4_group_has_super(emp, grp)) {
+-		uint64_t b = group_first;
+-		uint32_t n = 1 + emp->em_gdt_blocks + emp->em_reserved_gdt_blocks;
++	{
++		uint32_t n = ext4_group_head_blocks(emp, grp);
+ 		for (i = 0; i < n; i++)
+-			MARK(b + i);
++			MARK(group_first + i);
+ 	}
+ 
+ 	/* every group's bitmaps + inode table (may be packed here via flex_bg) */
+diff --git a/src/Kernel/Extensions/Filesystems/ext4/ext4_subr.c b/src/Kernel/Extensions/Filesystems/ext4/ext4_subr.c
+index f22fa474..7ed89802 100644
+--- a/src/Kernel/Extensions/Filesystems/ext4/ext4_subr.c
++++ b/src/Kernel/Extensions/Filesystems/ext4/ext4_subr.c
+@@ -322,22 +322,37 @@ ext4_free_blocks_count(struct ext4mount *emp)
+ 	return free_blocks;
+ }
+ 
++/* The block that holds group `grp`'s descriptor. */
++static uint64_t
++ext4_group_desc_block(struct ext4mount *emp, uint32_t grp)
++{
++	uint32_t per = emp->em_blocksize / emp->em_desc_size;
++	uint32_t meta = grp / per;
++
++	if ((emp->em_feature_incompat & EXT4_FEATURE_INCOMPAT_META_BG) != 0 &&
++	    meta >= le32(emp->em_sb.s_first_meta_bg)) {
++		uint32_t home = meta * per;
++
++		return emp->em_first_data_block + (uint64_t)home * emp->em_blocks_per_group +
++		    (ext4_group_has_super(emp, home) ? 1 : 0);
++	}
++	/* GDT starts at first_data_block + 1 */
++	return (uint64_t)emp->em_first_data_block + 1 + meta;
++}
++
+ /* Read the group descriptor for group `grp` into `gd`. */
+ int
+ ext4_read_group_desc(struct ext4mount *emp, uint32_t grp,
+     struct ext4_group_desc *gd)
+ {
+-	uint64_t gdt_block;
+ 	uint64_t byteoff;
+ 	uint64_t pblk;
+ 	uint32_t off_in_block;
+ 	buf_t bp = NULL;
+ 	int error;
+ 
+-	/* GDT starts at first_data_block + 1 */
+-	gdt_block = emp->em_first_data_block + 1;
+ 	byteoff   = (uint64_t)grp * emp->em_desc_size;
+-	pblk      = gdt_block + (byteoff / emp->em_blocksize);
++	pblk      = ext4_group_desc_block(emp, grp);
+ 	off_in_block = (uint32_t)(byteoff % emp->em_blocksize);
+ 
+ 	error = ext4_blkread(emp, pblk, &bp);
+@@ -355,7 +370,6 @@ int
+ ext4_write_group_desc(struct ext4mount *emp, uint32_t grp,
+     const struct ext4_group_desc *gd)
+ {
+-	uint64_t gdt_block;
+ 	uint64_t byteoff;
+ 	uint64_t pblk;
+ 	uint32_t off_in_block;
+@@ -365,9 +379,8 @@ ext4_write_group_desc(struct ext4mount *emp, uint32_t grp,
+ 	if (grp >= emp->em_groups_count)
+ 		return EINVAL;
+ 
+-	gdt_block = emp->em_first_data_block + 1;
+ 	byteoff   = (uint64_t)grp * emp->em_desc_size;
+-	pblk      = gdt_block + (byteoff / emp->em_blocksize);
++	pblk      = ext4_group_desc_block(emp, grp);
+ 	off_in_block = (uint32_t)(byteoff % emp->em_blocksize);
+ 
+ 	error = ext4_blkread(emp, pblk, &bp);
+@@ -802,6 +815,19 @@ ext4_group_meta_init(struct ext4mount *emp)
+ 			gm[grp].itbl |=
+ 			    ((uint64_t)le32(gd.bg_inode_table_hi)) << 32;
+ 	}
++	// flex_bg packs the bitmaps and tables of the first groups together, the others keep their own:
++	// a block then needs a look at the packed groups and at its own one, not at every group of a big disk
++	emp->em_packed_groups = 0;
++	for (grp = emp->em_groups_count; grp-- > 0;) {
++		uint64_t first = emp->em_first_data_block + (uint64_t)grp * emp->em_blocks_per_group;
++		uint64_t end = first + emp->em_blocks_per_group;
++
++		if (gm[grp].bbmp < first || gm[grp].bbmp >= end || gm[grp].ibmp < first || gm[grp].ibmp >= end ||
++		    gm[grp].itbl < first || gm[grp].itbl + emp->em_itable_blocks > end) {
++			emp->em_packed_groups = grp + 1;
++			break;
++		}
++	}
+ 	emp->em_group_meta = gm;
+ 	return 0;
+ }
+@@ -809,24 +835,22 @@ ext4_group_meta_init(struct ext4mount *emp)
+ static int
+ ext4_block_is_metadata(struct ext4mount *emp, uint64_t pblk)
+ {
+-	uint32_t grp;
++	uint32_t grp, own;
++	uint64_t own_first;
+ 
+ 	if (pblk < emp->em_first_data_block || pblk >= emp->em_blocks_count)
+ 		return 1;
+ 	if (ext4_group_meta_init(emp) != 0)
+ 		return 1;   /* can't tell: refuse, caller skips the block */
+ 
+-	for (grp = 0; grp < emp->em_groups_count; grp++) {
+-		const struct e4_group_meta *gm = &emp->em_group_meta[grp];
+-		uint64_t group_first = emp->em_first_data_block +
+-		    (uint64_t)grp * emp->em_blocks_per_group;
++	own = (uint32_t)((pblk - emp->em_first_data_block) / emp->em_blocks_per_group);
++	own_first = emp->em_first_data_block + (uint64_t)own * emp->em_blocks_per_group;
++	if (pblk < own_first + ext4_group_head_blocks(emp, own))
++		return 1;
++	for (grp = 0; grp <= emp->em_packed_groups; grp++) {
++		// the packed ones, then its own
++		const struct e4_group_meta *gm = &emp->em_group_meta[grp < emp->em_packed_groups ? grp : own];
+ 
+-		if (ext4_group_has_super(emp, grp)) {
+-			uint32_t n = 1 + emp->em_gdt_blocks +
+-			    emp->em_reserved_gdt_blocks;
+-			if (pblk >= group_first && pblk < group_first + n)
+-				return 1;
+-		}
+ 		if (pblk == gm->bbmp || pblk == gm->ibmp)
+ 			return 1;
+ 		if (pblk >= gm->itbl && pblk < gm->itbl + emp->em_itable_blocks)
+diff --git a/src/Kernel/xnu/osfmk/arm64/sleh.c b/src/Kernel/xnu/osfmk/arm64/sleh.c
+index 91f0a177..f7973743 100644
+--- a/src/Kernel/xnu/osfmk/arm64/sleh.c
++++ b/src/Kernel/xnu/osfmk/arm64/sleh.c
+@@ -2287,10 +2287,14 @@ handle_user_breakpoint(arm_saved_state_t *state, uint64_t esr __unused)
+ 		 */
+ 		uint16_t brk_label = ISS_BRK_COMMENT(esr);
+ 		const struct user_brk_label_range_descriptor* descriptor = find_user_brk_descriptor_by_comment(brk_label);
+-		printf("User BRK pid %d pc=0x%llx label=0x%x%s\n",
+-		    proc_pid(current_proc()), get_saved_state_pc(state), brk_label,
+-		    (descriptor && descriptor->base == PTRAUTH_TRAP_START) ? " (PAC trap)" : "");
+-		pd_brk_dump(state);
++		// elftrans's labels (elfaot_format.h) are the system calls of a Linux program, not a fault: one
++		// console line for each made such a program many times slower and flushed the log
++		if (brk_label < 0x515c || brk_label > 0x517f) {
++			printf("User BRK pid %d pc=0x%llx label=0x%x%s\n",
++			    proc_pid(current_proc()), get_saved_state_pc(state), brk_label,
++			    (descriptor && descriptor->base == PTRAUTH_TRAP_START) ? " (PAC trap)" : "");
++			pd_brk_dump(state);
++		}
+ 		/*
+ 		 * Note it's no problem if we don't recognize the label.
+ 		 * In this case we'll just go through normal exception delivery.

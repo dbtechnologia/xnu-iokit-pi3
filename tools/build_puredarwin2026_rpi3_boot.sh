@@ -202,8 +202,16 @@ XNU_LOADER_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-loader.patch"
 PD_NIX_IMAGE_PATCH="$ROOT/patches/puredarwin-bcm2837-nix-image.patch"
 # The desktop's programs and libraries, in this order, over the image patch.
 PD_DESKTOP_PATCHES=("$ROOT/patches/puredarwin-kernel-functions.patch"
-    "$ROOT/patches/puredarwin-desktop-light.patch")
+    "$ROOT/patches/puredarwin-desktop-light.patch"
+    "$ROOT/patches/puredarwin-packages.patch")
 PD_DESKTOP_PATCHES_APPLIED=0
+# The package manager for terminal programs, and the loader growing the card's root partition.
+XNU_LOADER_GROW_PATCH="$ROOT/patches/puredarwin-packages-xnu-loader.patch"
+XNU_LOADER_GROW_PATCH_APPLIED=0
+PACOTE_DIR=src/Userspace/CLI/pacote
+PACOTE_SOURCES=("$ROOT/pacotes/pacote.c" "$ROOT/pacotes/publicado/indice")
+PACOTE_COPIED=0
+if [ -s "$ROOT/pacotes/publicado/chave.pub" ]; then PACOTE_SOURCES+=("$ROOT/pacotes/publicado/chave.pub"); fi
 PD_USB_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-usb.patch"
 PD_AUDIO_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-audio.patch"
 PD_AUDIO_PATCH_APPLIED=0
@@ -340,6 +348,14 @@ cleanup_temporary_patches() {
         git -C "$PD_SRC" reset --quiet -- "${BCM2837_IOKIT_DESTS[@]}" >/dev/null 2>&1 || true
         rm -f "${BCM2837_IOKIT_DESTS[@]}"
     fi
+    if [ "$PACOTE_COPIED" -eq 1 ]; then
+        git -C "$PD_SRC" reset --quiet -- "$PACOTE_DIR" >/dev/null 2>&1 || true
+        rm -f "$PD_SRC/$PACOTE_DIR/pacote.c" "$PD_SRC/$PACOTE_DIR/indice" "$PD_SRC/$PACOTE_DIR/chave.pub"
+        rmdir "$PD_SRC/$PACOTE_DIR" 2>/dev/null || true
+    fi
+    if [ "$XNU_LOADER_GROW_PATCH_APPLIED" -eq 1 ]; then
+        git -C "$XNU_LOADER_SRC" apply --reverse "$XNU_LOADER_GROW_PATCH" >/dev/null 2>&1 || true
+    fi
     if [ "$XNU_LOADER_PATCH_APPLIED" -eq 1 ]; then
         git -C "$XNU_LOADER_SRC" apply --reverse "$XNU_LOADER_PATCH" >/dev/null 2>&1 || true
     fi
@@ -400,6 +416,10 @@ for patch in "${PD_DESKTOP_PATCHES[@]}"; do
     git -C "$PD_SRC" apply --index "$patch"
     PD_DESKTOP_PATCHES_APPLIED=$((PD_DESKTOP_PATCHES_APPLIED + 1))
 done
+PACOTE_COPIED=1
+mkdir -p "$PD_SRC/$PACOTE_DIR"
+cp "${PACOTE_SOURCES[@]}" "$PD_SRC/$PACOTE_DIR/"
+git -C "$PD_SRC" add -f "$PACOTE_DIR"
 python3 - "$PD_SRC/nix/arm64.nix" "$PD_SRC/nix/image-contents.nix" "$PD_SRC/nix/pkgs/toolchain/kc-arm64-bcm2837.nix" <<'PY'
 import pathlib
 import re
@@ -553,6 +573,9 @@ echo "+ xnu-loader patch preflight passed"
 git -C "$XNU_LOADER_SRC" apply --unidiff-zero --ignore-whitespace "$XNU_LOADER_PATCH"
 echo "+ xnu-loader patch applied"
 XNU_LOADER_PATCH_APPLIED=1
+git -C "$XNU_LOADER_SRC" apply "$XNU_LOADER_GROW_PATCH"
+XNU_LOADER_GROW_PATCH_APPLIED=1
+bash "$XNU_LOADER_SRC/tests/grow_test.sh"
 
 # Keep the platform expert limited to the bus, interrupt, mailbox and SDHCI
 # providers; USB/UIM and Ethernet live in their own dependency-ordered KEXT.
@@ -1202,7 +1225,7 @@ Raspberry Pi firmware commit: $FIRMWARE_COMMIT
 
 Local integration patch SHA-256
 -------------------------------
-$(cd "$ROOT" && sha256sum patches/puredarwin-bcm2837-xnu-board.patch patches/puredarwin-bcm2837-xnu-cpuic.patch patches/puredarwin-bcm2837-xnu-loader.patch patches/puredarwin-bcm2837-nix-image.patch patches/puredarwin-kernel-functions.patch patches/puredarwin-desktop-light.patch patches/puredarwin-bcm2837-xnu-usb.patch patches/puredarwin-bcm2837-xnu-audio.patch patches/puredarwin-bcm2837-xnu-radio.patch patches/u-boot-boot-screen.patch patches/u-boot-bcm2835-rng.patch assets/boot/hexley.bmp)
+$(cd "$ROOT" && sha256sum patches/puredarwin-bcm2837-xnu-board.patch patches/puredarwin-bcm2837-xnu-cpuic.patch patches/puredarwin-bcm2837-xnu-loader.patch patches/puredarwin-bcm2837-nix-image.patch patches/puredarwin-kernel-functions.patch patches/puredarwin-desktop-light.patch patches/puredarwin-packages.patch patches/puredarwin-packages-xnu-loader.patch pacotes/pacote.c pacotes/publicado/indice patches/puredarwin-bcm2837-xnu-usb.patch patches/puredarwin-bcm2837-xnu-audio.patch patches/puredarwin-bcm2837-xnu-radio.patch patches/u-boot-boot-screen.patch patches/u-boot-bcm2835-rng.patch assets/boot/hexley.bmp)
 
 Firmware/DTB inputs
 -------------------

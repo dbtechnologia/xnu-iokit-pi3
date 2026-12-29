@@ -1,0 +1,11 @@
+pacotes	1	1
+curl	8.21.0-1	1876597	7876279	991d60c0e5f8a341479b31a388d6b72a093f08af081efa9fb5ea2b0d40f0d55d	https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/curl-8.21.0-1.pkg	-	curl	Baixa e envia arquivos pela internet
+git	2.54.0-1	5177925	46456903	d2d55ddc41aca076a84385b82cfe70a4988fe851763c82d14550cd661e7afdcc	https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/git-2.54.0-1.pkg	less,nano	GPL-2.0-only	Controle de versões de código
+htop	3.5.1-1	207940	798437	6169b6ef877855cf8f498327d9fc568888a11c86ae92a1860bc29910a880a38d	https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/htop-3.5.1-1.pkg	-	GPL-2.0-only	Monitor de processos, memória e processador
+less	692-1	187903	742424	bf348387946773ce2739830e928abf633d26c65cd1c0195a8d0352872994a297	https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/less-692-1.pkg	-	BSD-2-Clause (Less License)	Leitor de textos longos, página a página
+linux	2.39-1	2051182	8265387	518bdb9c2e8e5d99087867c842d44dc6b38c5bfdea6009bdf8005da2f3ad78df	https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/linux-2.39-1.pkg	-	MPL-2.0, LGPL-2.1-or-later e GPL-3.0 com exceção	Roda programas de Linux para arm64
+nano	9.1-1	373328	1582216	40fafd34c90e791926a4c62f585bec473b4206c38e87c3689d5bfa94ec881719	https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/nano-9.1-1.pkg	-	GPL-3.0-or-later	Editor de texto simples
+openssh	10.4p1-1	4541472	63030730	02e6005b37a72910826b6923851d92e67e4b8ff2998b7d063e88b8900b355a74	https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/openssh-10.4p1-1.pkg	-	BSD-2-Clause	Acesso seguro a outros computadores: ssh, scp e sftp
+python	3.13.14-1	13483598	83188107	7139f11086e512180e3efb83bebfd499f9985e3016cf4174e9d8416bd0fdd90c	https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/python-3.13.14-1.pkg	-	PSF-2.0	Linguagem Python 3, com pip
+vim	9.2.0389-1	5655853	26835149	b0f6c4b76573537a5946da721da010919c98f0fa896b1dc75884bc529acfbd32	https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/vim-9.2.0389-1.pkg	-	Vim	Editor de texto avançado
+fim

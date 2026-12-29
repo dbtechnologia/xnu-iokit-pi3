@@ -1,0 +1,84 @@
+# Copyright (c) 2026 dbtechnologia. SPDX-License-Identifier: BSD-2-Clause
+# Compila os programas de terminal e publica pacotes, lista e códigos-fonte na release "pacotes".
+# Um pacote publicado nunca é trocado: mudar um programa pede uma revisão nova em pacotes/pacotes.json.
+name: Pacotes de programas de terminal
+
+on:
+  push:
+    branches: [claude/pacotes, gpt/puredarwin-2026-migration, master]
+    paths:
+      - "pacotes/**"
+      - "!pacotes/publicado/**"
+      - ".github/workflows/pacotes.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: pacotes
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  pacotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl libcurl4-openssl-dev libbz2-dev liblzma-dev libssl-dev openssl xz-utils zlib1g-dev
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            extra-substituters = https://hydra.lab004.dev
+            extra-trusted-public-keys = hydra.lab004.dev-1:gPXVaEarmWgIFDuqmpf+9gXetBCC9jxzkZg+CZ8cC+M=
+
+      - name: Check out the pinned PureDarwin
+        run: |
+          commit=$(sed -n 's/^PD_COMMIT="${PD_COMMIT:-\([0-9a-f]*\)}"$/\1/p' tools/build_puredarwin2026_rpi3_boot.sh)
+          test -n "$commit"
+          git init -q "$RUNNER_TEMP/PureDarwin"
+          git -C "$RUNNER_TEMP/PureDarwin" fetch -q --depth 1 https://github.com/PureDarwin/PureDarwin.git "$commit"
+          git -C "$RUNNER_TEMP/PureDarwin" checkout -q --detach FETCH_HEAD
+          git -C "$RUNNER_TEMP/PureDarwin" submodule update -q --init --depth 1
+
+      - name: Build the programs, the packages and the list
+        env:
+          PACOTE_CHAVE: ${{ secrets.PACOTE_CHAVE }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/pacotes
+        run: |
+          export PACOTE_PUBLICADOS="$URL"
+          bash pacotes/fazer.sh "$RUNNER_TEMP/PureDarwin" "$RUNNER_TEMP/saida" "$URL" "$GITHUB_RUN_NUMBER"
+          cat "$RUNNER_TEMP/saida/indice"
+
+      - name: Test the package manager with these packages
+        run: bash pacotes/testar.sh "$RUNNER_TEMP/saida" "$RUNNER_TEMP/PureDarwin"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/saida"
+          gh release view pacotes -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create pacotes -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+              --title "Programas de terminal para Raspberry Pi 2B v1.2, 3B e 3B+" \
+              --notes "Programas do PureDarwin 2026.12.1 instalados pelo comando pacote. Os arquivos fonte-* são os códigos-fonte de cada um. Uso e detalhes: docs/pacotes.md."
+          gh release view pacotes -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/la"
+          # primeiro os arquivos, por último a lista que fala deles
+          for f in *.pkg fonte-*; do
+            grep -Fxq "$f" "$RUNNER_TEMP/la" || gh release upload pacotes "$f" -R "$GITHUB_REPOSITORY"
+          done
+          novos=(indice)
+          for f in indice.ass chave.pub; do if [ -s "$f" ]; then novos+=("$f"); fi; done
+          gh release upload pacotes "${novos[@]}" -R "$GITHUB_REPOSITORY" --clobber
+
+      - name: Install from the published list
+        run: |
+          curl -sfL --retry 5 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/pacotes/indice" | cmp - "$RUNNER_TEMP/saida/indice"
