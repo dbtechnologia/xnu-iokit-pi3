@@ -249,13 +249,14 @@ PERSONAL = re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b|\b0627:0001|\b46f
                       r"525400123[0-9a-f]{3}|\b192\.168\.\d+\.\d+|\b10\.0\.\d+\.\d+")
 # Run in the session's Terminal: opens every program. The installer is left out, it is for other computers.
 OPEN_APPS = ('find /Applications -name "[!.]*.app" -prune | grep -v Install > /tmp/apps; '
-             'while read a; do open "$a" </dev/null; done < /tmp/apps; sleep 20; open /Applications/Utilities/Terminal.app </dev/null; touch /tmp/opened')
+             'while read a; do open "$a" </dev/null; done < /tmp/apps; touch /tmp/opened; until [ -e /tmp/counted ]; do sleep 1; done; '
+             'open /Applications/Utilities/Terminal.app </dev/null')
 # Run on the console: waits for each of them, and looks again once the last one is up.
 COUNT_APPS = ('until [ -e /tmp/opened ]; do sleep 1; done; n=0; t=0; '
               'while read a; do t=$((t+1)); for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do '
-              'ps ax > /tmp/ps; grep -qF "$a/" /tmp/ps && break; sleep 3; done; done < /tmp/apps; sleep 10; ps ax > /tmp/ps; '
+              'ps ax > /tmp/ps; grep -qF "$a/" /tmp/ps && break; sleep 3; done; done < /tmp/apps; sleep 20; ps ax > /tmp/ps; '
               'while read a; do if grep -qF "$a/" /tmp/ps; then n=$((n+1)); else echo "missing $a"; fi; done < /tmp/apps; '
-              'c=$(ls /Library/Logs/DiagnosticReports | grep -v neuswc | tee /dev/stderr | wc -l); echo open=$n of=$t crashed=$c')
+              'c=$(ls /Library/Logs/DiagnosticReports | grep -v neuswc | tee /dev/stderr | wc -l); touch /tmp/counted; echo open=$n of=$t crashed=$c')
 # A disk image is made, formatted, written, closed, opened again and read back.
 DISK_IMAGE = ("cd /tmp; mkdir m; dd if=/dev/zero of=i.img bs=65536 count=512 2>/dev/null; dd if=/dev/urandom of=r bs=65536 count=64 2>/dev/null\n"
               "d=$(hdiutil attach -readwrite -nomount i.img | grep -o 'disk[0-9]*' | head -1); echo made $d\n"
