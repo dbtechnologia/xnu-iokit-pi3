@@ -5,7 +5,8 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 (cd "$tmp" && git init -q . && git apply --include=nix/image/pi-report.sh "$root/patches/puredarwin-bcm2837-nix-image.patch" &&
-    git apply --include=nix/image/pi-report.sh "$root/patches/puredarwin-kernel-functions.patch") || exit 1
+    git apply --include=nix/image/pi-report.sh "$root/patches/puredarwin-kernel-functions.patch" &&
+    git apply --include=nix/image/pi-report.sh "$root/patches/puredarwin-packages.patch") || exit 1
 # the functions only: what follows this line of the report runs at once
 sed '/^# what the kernel log saver kept/,$d; /^work=/,/^number=/d; /^case .*bootargs/d; /^export PATH/d' \
     "$tmp/nix/image/pi-report.sh" > "$tmp/functions.sh"
@@ -52,6 +53,19 @@ check "radios up, nothing around" "$up" PRONTO PRONTO
 check "networks and devices found" "$up" 'OK +2 rede' 'OK +1 aparelho'
 if grep -Eq 'Casa|Alfa' "$tmp/out"; then fail "names in the report"; fi
 before=$(wc -l < "$tmp/scans")
+# the system's partition on a card of 32 GB: grown, then left at the image's size
+saved=$root root=/dev/disk0
+echo '+-o a  <class IOMedia, 1>
+ | "Size" = 31914983424
+ | "BSD Name" = "disk0"' >> "$work/IOREG.TXT"
+df() { printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nroot_device %s 1000000 20000000 5%% /\n' $blocks; }
+blocks=30600000
+check "partition grown" "$up" 'OK +2 rede' 'OK +1 aparelho'
+grep -Eq '^Espaço do sistema +OK +29882 MB de um cartão de 30436 MB' "$tmp/out" || fail "partition grown"
+blocks=1800000
+check "partition not grown" "$up" 'OK +2 rede' 'OK +1 aparelho'
+grep -Eq '^Espaço do sistema +FALHOU' "$tmp/out" || fail "partition not grown"
+root=$saved
 check "no scan after it worked" "$up" 'OK +2 rede' 'OK +1 aparelho'
 [ "$(wc -l < "$tmp/scans")" = "$before" ] || fail "scanned again"
 networks= devices=

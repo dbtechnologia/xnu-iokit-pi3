@@ -403,7 +403,7 @@ def test_boot(guest, args):
     # Second boot, second report. A computer reads it off the card's FAT partition, and so does this.
     report = read_report(guest, args)
     missing = [line for line in (
-        "Partida OK", "Placa:    " + BOARDS[os.path.basename(args.board)], "Cartão SD OK", "Tela OK", "USB OK",
+        "Partida OK", "Placa:    " + BOARDS[os.path.basename(args.board)], "Cartão SD OK", "Espaço do sistema OK", "Tela OK", "USB OK",
         "Som pela saída P2 PRONTO", "Programas que caíram OK", "Data e hora OK",
     ) if " ".join(line.split()) not in report]
     if missing:

@@ -1,13 +1,18 @@
 diff --git a/nix/arm64.nix b/nix/arm64.nix
-index fda55107..a4e07ec4 100644
+index fda55107..ff16e3ef 100644
 --- a/nix/arm64.nix
 +++ b/nix/arm64.nix
-@@ -2368,6 +2368,8 @@ EOF
+@@ -2368,6 +2368,13 @@ EOF
    argonDesktopBcm2837Arm64Packages = map optimizedForPiArm64 (imageExtraPackagesArm64Configd ++ lib.filter (p: !(lib.elem p (with pdArm64; [
      wine fluidSoundfont vulkanLoaderNox metalPdNox metalObjcPdNox mpsNox glfw spirvCross
    ]))) argonDesktopArm64Packages ++ utilityAppArm64Builds ++ argonDesktopRootExtrasArm64
 +    # the package manager for terminal programs
-+    ++ [ pdArm64.pacote ]
++    ++ [ (pdArm64.pacote.override {
++      # linked into it, and what its downloads spend their time in
++      openssl = optimizedArm64 pdArm64.openssl;
++      zlib = optimizedArm64 pdArm64.zlib;
++      curl = optimizedArm64 pdArm64.curl;
++    }) ]
      # what the frameworks load beyond that: OpenGL.framework re-exports Mesa, and Mesa its LLVM and libdrm
      ++ (with imageExtraPackageSetArm64Nox; [
        mesa llvm-drivers libdrm libgbm expat pcre2 libffi glib fribidi harfbuzz
@@ -46,6 +51,23 @@ index 0d6301e2..fba9dcd9 100644
    -L darwin-ext4 ${PD_ROOT_UUID:+-U $PD_ROOT_UUID} \
    -d "$staging" \
    root.img >/dev/null
+diff --git a/nix/image/pi-report.sh b/nix/image/pi-report.sh
+index 5b979cbd..cdb655e2 100644
+--- a/nix/image/pi-report.sh
++++ b/nix/image/pi-report.sh
+@@ -72,6 +72,12 @@ summary() {
+ 
+ 	if has 'BCM2837SDHost: card ready'; then item "Cartão SD" OK "$(log 'BCM2837SDHost: SD clock')"
+ 	else item "Cartão SD" FALHOU "sem registro do driver"; fi
++	# the loader grows the system's partition to the card's end, less at most 128 MB
++	card=$(awk -v d="\"${root##*/}\"" '/\+-o /{n=0;z=0} /"BSD Name" = /{n=($NF==d)} /"Size" = /{z=$NF} n&&z{print int(z/1048576);exit}' "$work/IOREG.TXT")
++	space=$(df -k / | awk 'NR==2{print int($2/1024), int($4/1024)}')
++	if [ -z "$card" ]; then item "Espaço do sistema" OK "${space%% *} MB, ${space##* } MB livres"
++	elif [ $((${space%% *} * 100 / card)) -ge 85 ]; then item "Espaço do sistema" OK "${space%% *} MB de um cartão de $card MB, ${space##* } MB livres"
++	else item "Espaço do sistema" FALHOU "só ${space%% *} MB de um cartão de $card MB"; fi
+ 
+ 	if [ "$(count IOGOPFramebuffer)" -gt 0 ]; then item "Tela" OK
+ 	else item "Tela" FALHOU "sem framebuffer"; fi
 diff --git a/nix/pd/packages/base.nix b/nix/pd/packages/base.nix
 index 3d9f1f83..5e71bf46 100644
 --- a/nix/pd/packages/base.nix
