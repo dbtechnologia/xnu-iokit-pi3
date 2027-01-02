@@ -86,9 +86,10 @@ def prepare(packages, tmp):
 
 
 def prove(guest, stage, timeout):
-    """prova.sh in the guest, from the stick, wherever the system mounted it."""
-    guest.run("USB stick mounted", "until [ -e /Volumes/*/prova.sh ]; do sleep 1; done; echo mounted=$?", b"mounted=0", timeout)
-    guest.type(f'sh /Volumes/*/prova.sh "$(dirname /Volumes/*/prova.sh)" {stage}')
+    """prova.sh in the guest, from the stick. Nobody is logged in at the screen, so nothing mounts it by itself."""
+    guest.run("USB stick mounted", "until [ -e /dev/disk1 ]; do sleep 1; done; mkdir -p /tmp/pen; "
+              "sudo mount -t msdos /dev/disk1 /tmp/pen; ls /tmp/pen", b"prova.sh", timeout)
+    guest.type(f"sh /tmp/pen/prova.sh /tmp/pen {stage}")
     wrong = []
     while True:
         match = guest.wait(f"stage {stage}", re.compile(rb"\nPROVA (\S+)(?: (certo|ERRADO))?\r*\n"), timeout)

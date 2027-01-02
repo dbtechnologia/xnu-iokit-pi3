@@ -1,8 +1,8 @@
 diff --git a/nix/arm64.nix b/nix/arm64.nix
-index fda55107..ff16e3ef 100644
+index a5e8a5f2..f73d46e0 100644
 --- a/nix/arm64.nix
 +++ b/nix/arm64.nix
-@@ -2368,6 +2368,13 @@ EOF
+@@ -2377,6 +2377,13 @@ EOF
    argonDesktopBcm2837Arm64Packages = map optimizedForPiArm64 (imageExtraPackagesArm64Configd ++ lib.filter (p: !(lib.elem p (with pdArm64; [
      wine fluidSoundfont vulkanLoaderNox metalPdNox metalObjcPdNox mpsNox glfw spirvCross
    ]))) argonDesktopArm64Packages ++ utilityAppArm64Builds ++ argonDesktopRootExtrasArm64
@@ -359,3 +359,18 @@ index 91f0a177..f7973743 100644
  		/*
  		 * Note it's no problem if we don't recognize the label.
  		 * In this case we'll just go through normal exception delivery.
+diff --git a/src/Libraries/XPC/libinfo/search_module.c b/src/Libraries/XPC/libinfo/search_module.c
+index b9710f89..630bc23b 100644
+--- a/src/Libraries/XPC/libinfo/search_module.c
++++ b/src/Libraries/XPC/libinfo/search_module.c
+@@ -960,8 +960,9 @@ si_module_static_search(void)
+ #ifdef DS_AVAILABLE
+ 			"ds",
+ #endif
+-			"mdns",
++			/* /etc/hosts first: the Posix mDNSResponder does not read it, so DNS would win over it */
+ 			"file",
++			"mdns",
+ 		};
+ 
+ 		int count = sizeof(modules) / sizeof(char *);
