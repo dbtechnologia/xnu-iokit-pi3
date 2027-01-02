@@ -369,6 +369,18 @@ Já estavam no código atual: relógio e DMA do som no conector (`37b2e1e`), rec
 
 Nenhuma dessas correções tem prova física ainda.
 
+### 9.20 Programas de terminal e espaço do cartão
+
+O gerenciador é o `pacote`; uso, lista e limites estão em [<kbd>programas de terminal</kbd>](pacotes.md). O que apareceu no caminho, em todos os modelos:
+
+| Etiqueta | Problema | Solução | Referência |
+|---|---|---|---|
+| `PACOTES` | A partição do sistema tinha o tamanho da imagem e não deixava lugar para instalar nada | O loader aumenta a partição e o ext4 até o fim do cartão antes de o kernel começar. Cada passo pode ser interrompido por falta de energia e continua na partida seguinte | `patches/puredarwin-packages-xnu-loader.patch`; `grow_test.sh` corta a gravação em cada setor |
+| `PACOTES` | O ext4 do PureDarwin não lia a forma que o cartão grande exige (`meta_bg`) | Leitura dos descritores nessa forma | `ext4_subr.c` |
+| `PACOTES` | As receitas do PureDarwin compilavam os programas com `-O0`, o mesmo defeito da seção 9.16 | Compilador com `-O2` para os programas e para as bibliotecas que eles levam | `pacotes/programas.nix` |
+| `REDE` | O `/etc/hosts` só valia para nomes que a internet não conhecia: a consulta ia primeiro ao `mDNSResponder`, que nesta versão não lê o arquivo | O arquivo é consultado antes, como no macOS e no FreeBSD | `search_module.c` da libinfo |
+| `PACOTES` | Programas de Linux enchiam a tela com avisos `User BRK` do kernel | O aviso sai só quando ninguém trata a exceção | `sleh.c` |
+
 ## Fontes que não puderam ser abertas
 
 O databook do DWC2 é da Synopsys e não é público. Em 2027-01-02, estas páginas recusaram a leitura automática: `raspberrypi.com/documentation` e as páginas de produto do Pi 2B e do Pi 3B+ (erro 403; os mesmos textos foram lidos no repositório `raspberrypi/documentation`), o guia de segurança da Apple (erro 429) e o commit do U-Boot em `src.whiteboxsystems.nl` (erro 502).

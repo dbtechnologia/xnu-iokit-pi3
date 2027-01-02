@@ -643,7 +643,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             bc bison build-essential curl device-tree-compiler file flex gcc-aarch64-linux-gnu \
-            gdisk qemu-system-arm libgnutls28-dev mtools libncurses-dev libssl-dev python3-dev swig xz-utils
+            gdisk qemu-system-arm libgnutls28-dev mtools libncurses-dev libssl-dev netcat-openbsd openssl python3-dev swig xz-utils
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31
@@ -709,6 +709,25 @@ jobs:
           ethernet bcm2710-rpi-2-b lan9514
           desktop bcm2710-rpi-3-b-plus lan7800
           desktop bcm2710-rpi-3-b lan9514
+          TESTS
+
+      # PACOTES: the partition grows to an 8 GB card's end, every program of the list installs and runs,
+      # a restart keeps them, and the card's file system is checked at the end.
+      - name: Install and use the terminal programs in QEMU
+        run: |
+          bash pacotes/juntar.sh packages
+          while read -r dtb chip; do
+            echo "== packages $dtb $chip"
+            python3 tools/qemu_boot_test.py --test packages --packages packages --ethernet "$chip" \
+              --qemu "$PWD/qemu-strict/bin/qemu-system-aarch64" \
+              --image build/puredarwin-2026-rpi3-boot/puredarwin-rpi3.img \
+              --uboot build/puredarwin-2026-rpi3-boot/u-boot.bin \
+              --dtb "build/puredarwin-2026-rpi3-boot/dtb/$dtb.dtb" \
+              --log "qemu-packages-$dtb.log" </dev/null
+          done <<'TESTS'
+          bcm2710-rpi-3-b-plus lan7800
+          bcm2710-rpi-3-b lan9514
+          bcm2710-rpi-2-b lan9514
           TESTS
 
       - name: Upload QEMU console logs

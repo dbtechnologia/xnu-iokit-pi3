@@ -78,7 +78,7 @@ def prepare(packages, tmp):
     subprocess.run(["truncate", "-s", "64M", image], check=True)
     subprocess.run(["mformat", "-i", image, "-F", "-v", "PACOTES", "::"], check=True)
     subprocess.run(["mcopy", "-s", "-i", image, *(os.path.join(stick, name) for name in os.listdir(stick)), "::"], check=True)
-    network = ["-netdev", f"user,id=net,guestfwd=tcp:10.0.2.100:443-cmd:nc 127.0.0.1 {server.server_address[1]}",
+    network = ["-netdev", f"user,id=net,restrict=on,guestfwd=tcp:10.0.2.100:443-cmd:nc 127.0.0.1 {server.server_address[1]}",
                "-netdev", "hubport,id=hub0,hubid=0,netdev=net",
                "-netdev", f"stream,id=cable,server=off,addr.type=unix,addr.path={tmp}/cable",
                "-netdev", "hubport,id=hub1,hubid=0,netdev=cable"]
