@@ -49,7 +49,7 @@ Ponto de entrada das anotações. Cada parte tem uma etiqueta, usada também na 
 | `SOM-USB` | Placa de som, fone e câmera USB | `iokit/BCM2837DWC2/BCM2837USBIsoc.cpp`; `PDUSBAudio` e `PDUSBVideo` do PureDarwin | `USB` | `coreaudiod`, CoreMediaIO | todos |
 | `BIBLIOTECAS` | Bibliotecas do sistema compiladas para velocidade | `optimizedForPiArm64`, em `patches/puredarwin-kernel-functions.patch` | | todos os programas | todos |
 | `CANIVETE` | Tradutor de aplicativos x86_64. Adotado em 28-12-2026 como pacote próprio, para depois desta imagem | PDPolyglot do PureDarwin; [<kbd>avaliação</kbd>](canivete.md) | `KERNEL` | aplicativos só x86_64 | todos |
-| `PACOTES` | Gerenciador de programas de terminal. Avaliado, não implementado; em pacote próprio | Receitas Nix e `installer` do PureDarwin; [<kbd>avaliação</kbd>](pacotes.md) | `REDE`, `SD` | quem usa o terminal | todos |
+| `PACOTES` | Programas de terminal e de Linux, instalados pelo comando `pacote`; partição do sistema que cresce até o fim do cartão | `pacotes/`, `patches/puredarwin-packages.patch`, `patches/puredarwin-packages-xnu-loader.patch`; [<kbd>uso e detalhes</kbd>](pacotes.md) | `REDE`, `SD`, `LOADER`, `HORA` | quem usa o terminal | todos |
 | `DOC` | Cabeçalho comum destas páginas, com Hexley e as telas da imagem | `tools/docs_header.py`, `_layouts/default.html`, `assets/docs` | `TESTE` (capturas) | quem lê | |
 | `TESTE` | Partida no emulador e regras do build | `tools/qemu_boot_test.py`, `tools/build_puredarwin2026_rpi3_boot.sh`, CI | | | todos |
 
@@ -82,7 +82,7 @@ Regra: cada recurso entra com o seu teste automático, e o teste seguinte já fi
 | `SOM-USB` | Emulador rigoroso: uma placa de som USB atrás do hub recebe 1000 períodos de um tom de 1 kHz | Gravação: o emulador não tem microfone USB; conferir na placa |
 | `BIBLIOTECAS` | Emulador: tempo até o login e até a área de trabalho | Falhar quando demorar mais que na versão anterior |
 | `CANIVETE` | Nenhum na CI. Protótipo conferido à mão | `uname`, `ls` e `sha256` x86_64; depois um teste para cada parte de [<kbd>canivete.md</kbd>](canivete.md) |
-| `PACOTES` | Nenhum: avaliado, não implementado | Um teste para cada etapa de [<kbd>pacotes.md</kbd>](pacotes.md) |
+| `PACOTES` | CI: assinatura, arquivo trocado, falta de rede e queda de energia (`pacotes/testar.sh`); crescimento em cartões de 2 a 256 GB, com queda em cada setor gravado (`grow_test.sh`). Emulador rigoroso: instala por pendrive e por rede, usa cada programa, reinicia, remove e confere o cartão (`--test packages`) | Velocidade do download na placa |
 | `DOC` | CI: `docs_header.py --check` (menu, imagens e links como botões). Conferido por script local em 11 tamanhos de tela, de 256x144 a 3840x2160, sem nada cortado | Fazer essa conferência de tamanhos na CI |
 
 ## O que inicia primeiro
