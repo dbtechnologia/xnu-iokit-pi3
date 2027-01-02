@@ -60,7 +60,7 @@ O `h264_videotoolbox` do FFmpeg não serve aqui: ele exige um quadro para cada p
 |---|---|---|---|---|
 | Driver de tela | sim | contas | ver [<kbd>testes</kbd>](qemu-boot-evidence.md) | falta |
 | Video Player pela CPU | sim | reprodução, avanço, repetição e pausa | ver testes | falta |
-| Serviço e protocolo | sim | com uma biblioteca no lugar do chip | o serviço encerra sem o chip | falta |
+| Serviço e protocolo | sim | com uma biblioteca no lugar do chip | sem o chip, o serviço espera dormindo | falta |
 | Camada em tela cheia | sim | entrar, sair, avançar, mover, barra, recusa e falha no meio, com uma biblioteca no lugar do chip | não existe no emulador | **falta** |
 | H.264 pelo chip | sim | tamanho das mensagens MMAL conferido na compilação | não existe no emulador | **falta** |
 

@@ -680,12 +680,13 @@ CLIP = "/usr/share/pdvideotest/clip.mp4"
 
 def video(guest, args, type_usb, shot):
     """The clip on the CPU (the emulator has no video chip), then in the player, opened as a program opens any file."""
-    answer = guest.run("clip decoded", f"pdvideotest {CLIP}", re.compile(rb"\nvideo: ([^\r\n]+)"), args.timeout).group(1).decode()
+    answer = guest.run("clip decoded", f"pdvideotest {CLIP}", re.compile(rb"\nvideo: ([^\r\n]+)\r?\n"), args.timeout).group(1).decode()
     print(f"     {answer}", flush=True)
     if not re.match(r"chip absent pictures=90 cpu_fps=", answer):
         raise Failure("the video test did not decode its 90 pictures")
-    guest.run("decoder service rests without a chip", "ps ax | grep -c '[p]dmmaldec'; tail -3 /var/log/pdmmaldec.log; echo looked=$?",
-              re.compile(rb"\n0\r?\n(?s:.*)looked=0"), args.timeout)
+    # It sleeps until the chip's message queue shows up, offers no socket and has nothing to say.
+    guest.run("decoder service rests without a chip", "ps ax | grep -c '[p]dmmaldec'; test ! -e /var/run/pdvideod.sock -a ! -s /var/log/pdmmaldec.log; "
+              "echo rests=$?", re.compile(rb"\n *1\r?\nrests=0"), args.timeout)
 
     def picture():
         """How much of the screen shows the test pattern's pure colours, and those bytes."""
