@@ -680,13 +680,13 @@ CLIP = "/usr/share/pdvideotest/clip.mp4"
 
 def video(guest, args, type_usb, shot):
     """The clip on the CPU (the emulator has no video chip), then in the player, opened as a program opens any file."""
-    answer = guest.run("clip decoded", f"pdvideotest {CLIP}", re.compile(rb"\nvideo: ([^\r\n]+)\r?\n"), args.timeout).group(1).decode()
+    answer = guest.run("clip decoded", f"pdvideotest {CLIP}", re.compile(rb"\nvideo: ([^\r\n]+)[\r\n]"), args.timeout).group(1).decode()
     print(f"     {answer}", flush=True)
     if not re.match(r"chip absent pictures=90 cpu_fps=", answer):
         raise Failure("the video test did not decode its 90 pictures")
     # It sleeps until the chip's message queue shows up, offers no socket and has nothing to say.
-    guest.run("decoder service rests without a chip", "ps ax | grep -c '[p]dmmaldec'; test ! -e /var/run/pdvideod.sock -a ! -s /var/log/pdmmaldec.log; "
-              "echo rests=$?", re.compile(rb"\n *1\r?\nrests=0"), args.timeout)
+    guest.run("decoder service rests without a chip", "ps ax | grep '[p]dmmaldec' > /tmp/d; test $(wc -l < /tmp/d) -eq 1 -a ! -e /var/run/pdvideod.sock "
+              "-a ! -s /var/log/pdmmaldec.log; echo rests=$?", b"rests=0", args.timeout)
 
     def picture():
         """How much of the screen shows the test pattern's pure colours, and those bytes."""
@@ -713,6 +713,18 @@ def video(guest, args, type_usb, shot):
     type_usb("f")
     guest.until("video in full screen", lambda: picture()[0] > window * 1.5, args.timeout)
     guest.until("full screen video moves", moves, args.timeout)
+
+    def covered():
+        """The clip's pure colours in a row of the menu bar and in one of the Dock."""
+        width, height, pixels = guest.screen()
+        for row in (8, height - 40):
+            line = pixels[row * width * 3:(row + 1) * width * 3]
+            pure = sum(max(p) > 200 and min(p) < 40 for p in zip(line[::3], line[1::3], line[2::3]))
+            if pure < width * 0.8:
+                return False
+        return True
+
+    guest.until("full screen video over the menu bar and the Dock", covered, 30)
     shot("video-full")
     guest.key("esc")
     guest.until("video back in its window", lambda: picture()[0] < window * 1.3, args.timeout)
@@ -720,8 +732,8 @@ def video(guest, args, type_usb, shot):
     guest.until("video paused", lambda: not moves(), args.timeout)
     guest.key("meta_l", "w")
     guest.until("video closed", lambda: picture()[0] < empty + 0.02, args.timeout)
-    guest.run("no program crashed on the video", "ls /Library/Logs/DiagnosticReports | grep -c -i video; echo counted=$?",
-              re.compile(rb"\n0\r?\n(?s:.*)counted=1"), args.timeout)
+    guest.run("no program crashed on the video", "ls /Library/Logs/DiagnosticReports | grep -i video; echo reports=$?",
+              b"reports=1", args.timeout)
 
 
 def usb_sound(guest, args):

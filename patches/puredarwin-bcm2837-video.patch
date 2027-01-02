@@ -878,6 +878,74 @@ index b00c6d14..c8589a7d 100644
  // tells the host which part of the scanned out resource changed
  bool
  framebuffer_present_rect(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+diff --git a/src/ThirdParty/neuswc/libswc/window.c b/src/ThirdParty/neuswc/libswc/window.c
+index 6c0a8432..3d63b7e7 100644
+--- a/src/ThirdParty/neuswc/libswc/window.c
++++ b/src/ThirdParty/neuswc/libswc/window.c
+@@ -298,6 +298,9 @@ swc_window_focus(struct swc_window *base)
+ 	}
+ 	if (old && old->window && old->window->impl->unfocus) {
+ 		old->window->impl->unfocus(old->window);
++		// it was above the bars and goes back among the windows, under the one that takes over
++		if (window && old->window->mode == WINDOW_MODE_FULLSCREEN)
++			raise_window(new);
+ 	}
+ 
+ 	keyboard_set_focus(swc.seat->keyboard, new);
+diff --git a/src/ThirdParty/neuswc/libswc/xdg_shell.c b/src/ThirdParty/neuswc/libswc/xdg_shell.c
+index 8a79a700..fca96c60 100644
+--- a/src/ThirdParty/neuswc/libswc/xdg_shell.c
++++ b/src/ThirdParty/neuswc/libswc/xdg_shell.c
+@@ -24,6 +24,7 @@
+ #include "xdg_shell.h"
+ #include "compositor.h"
+ #include "internal.h"
++#include "keyboard.h"
+ #include "screen.h"
+ #include "seat.h"
+ #include "surface.h"
+@@ -307,6 +308,16 @@ configure(struct window *window, uint32_t width, uint32_t height)
+ 	    send_configure(toplevel, width, height);
+ }
+ 
++// a full screen window covers the bars while it has the focus, as xwm.c does for X11's
++static void
++layer_fullscreen(struct window *window, bool covers)
++{
++	uint32_t layer = covers ? STACK_LAYER_OVERLAY : STACK_LAYER_NORMAL;
++
++	if (window->view->stack_layer != layer)
++		compositor_view_set_stack_layer(window->view, layer, true);
++}
++
+ static void
+ focus(struct window *window)
+ {
+@@ -314,6 +325,7 @@ focus(struct window *window)
+ 	uint32_t width = window->view->base.geometry.width;
+ 	uint32_t height = window->view->base.geometry.height;
+ 
++	layer_fullscreen(window, window->mode == WINDOW_MODE_FULLSCREEN);
+ 	add_state(toplevel, XDG_TOPLEVEL_STATE_ACTIVATED);
+ 	// the view still has the old size until the client commits, sending it would undo the client's choice
+ 	if (toplevel->client_sized && window->mode == WINDOW_MODE_STACKED)
+@@ -330,6 +342,7 @@ unfocus(struct window *window)
+ 	uint32_t width = window->view->base.geometry.width;
+ 	uint32_t height = window->view->base.geometry.height;
+ 
++	layer_fullscreen(window, false);
+ 	remove_state(toplevel, XDG_TOPLEVEL_STATE_ACTIVATED);
+ 	// the view still has the old size until the client commits, sending it would undo the client's choice
+ 	if (toplevel->client_sized && window->mode == WINDOW_MODE_STACKED)
+@@ -369,6 +382,8 @@ set_mode(struct window *window, unsigned mode)
+ 		break;
+ 	}
+ 
++	// called before the mode changes
++	layer_fullscreen(window, mode == WINDOW_MODE_FULLSCREEN && swc.seat->keyboard->focus.view == window->view);
+ 	send_configure(toplevel, -1, -1);
+ }
+ 
 diff --git a/src/Userspace/Argon/ICON-CREDITS b/src/Userspace/Argon/ICON-CREDITS
 index d5a4bd72..603dc1cc 100644
 --- a/src/Userspace/Argon/ICON-CREDITS
