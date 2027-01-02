@@ -36,6 +36,12 @@ void PDMovieSeek(PDMovie *m, double seconds);
 double PDMovieTime(PDMovie *m);
 void PDMovieSetVolume(PDMovie *m, float volume);                // 0 to 1
 void PDMovieSetLoop(PDMovie *m, int loop);
+// full screen: the pictures go from the decoder to a layer of the chip's own, over the framebuffer, at x, y on the
+// screen. Where the board or the file does not do that, they keep going to the output
+void PDMovieSetLayer(PDMovie *m, int on, int x, int y);
+// what floats over the pictures, BGRA premultiplied, because the layer covers the framebuffer's. NULL takes it away
+void PDMovieSetBar(PDMovie *m, const void *pixels, int pitch, int x, int y, int width, int height);
+int PDMovieOnLayer(PDMovie *m);                                 // 1 while the pictures go there
 int PDMovieHardware(PDMovie *m);                                // 1 while the board's decoder does the work
 void PDMovieGetCounts(PDMovie *m, unsigned long *shown, unsigned long *dropped);
 

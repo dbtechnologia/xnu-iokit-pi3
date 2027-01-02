@@ -26,7 +26,7 @@ stdenv.mkDerivation {
     SDK="${appleSdk}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
     ${darwinCrossToolchain}/bin/${targetTriple}-clang -isysroot $SDK -mmacosx-version-min=26.5 -O2 -mcpu=cortex-a53 -Wall \
       -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -fno-stack-protector -I${libSystem}/usr/include -I${ffmpeg}/usr/include \
-      -I${../../../src/Frameworks/VideoToolbox} -fuse-ld=${nativeLd}/bin/ld -nostdlib -L${libSystem}/usr/lib -L${ffmpeg}/usr/lib \
+      -I${../../../src/Frameworks/VideoToolbox} -I${../../../src/Tools/pdmmaldec} -fuse-ld=${nativeLd}/bin/ld -nostdlib -L${libSystem}/usr/lib -L${ffmpeg}/usr/lib \
       -Wl,-dylib_file,/usr/lib/system/libdyld.dylib:${libSystem}/usr/lib/system/libdyld.dylib \
       -Wl,-platform_version,macos,26.5,26.5 pdvideotest.c -o pdvideotest -lavformat -lavcodec -lavutil -lSystem
     # 720p with pictures out of order, a moving pattern and a quiet tone. One thread: the same file from every build

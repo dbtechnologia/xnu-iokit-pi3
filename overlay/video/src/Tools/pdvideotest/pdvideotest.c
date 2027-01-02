@@ -4,9 +4,10 @@
 // On a Pi 3 the VideoCore's samples are up to 1 away from FFmpeg's (0.064 % of them): it converts from a format of
 // its own. So 1 is the tolerance, as in the earlier hwdec_compare; a broken transfer is off by tens. One line comes
 // out, for the board's report and for tests:
-//   video: chip ok pictures=90 different=0 missing=0 largest=1 chip_fps=113.0 cpu_fps=93.0
+//   video: chip ok pictures=90 different=0 missing=0 largest=1 layer=90 chip_fps=113.0 cpu_fps=93.0
 //   video: chip absent pictures=90 cpu_fps=93.0
-// The chip goes through the file twice, once for the time and once picture by picture against the processor.
+// The chip goes through the file twice, once for the time and once picture by picture against the processor. A third
+// time the pictures go to a layer of the chip's own, under the framebuffer where nobody sees them: layer counts those.
 // It exits 0 when the chip's pictures are right and all there, 2 without a daemon, 1 otherwise.
 #include <errno.h>
 #include <stdint.h>
@@ -24,6 +25,7 @@
 #include <libavformat/avformat.h>
 
 #include "pdvideod_proto.h"
+#include "pdvideod_layer.h"
 
 enum { kMax = 4096, kTolerance = 1 };
 
@@ -259,6 +261,76 @@ chip(AVCodecParameters *par, Run *r)
 	return 0;
 }
 
+// how many pictures the chip's own layer took, the way of the Video Player in full screen. -1 without that way
+static int
+layer(AVCodecParameters *par)
+{
+	const char *path = getenv("PDVIDEOD_SOCK");
+	struct sockaddr_un sa = { .sun_family = AF_UNIX };
+	struct timeval limit = { 10, 0 };
+	AVBSFContext *bsf = NULL;
+	AVPacket *out = av_packet_alloc();
+	pdvd_resp_hdr_t resp;
+	uint8_t *data;
+	int fd = socket(AF_UNIX, SOCK_STREAM, 0), taken = -1;
+	double stop = now() + 30;
+
+	snprintf(sa.sun_path, sizeof(sa.sun_path), "%s", path != NULL ? path : PDVD_SOCKET_DEFAULT);
+	if (fd < 0 || out == NULL || connect(fd, (struct sockaddr *)&sa, sizeof(sa)) < 0)
+		return -1;
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit));
+	if (av_bsf_alloc(av_bsf_get_by_name("h264_mp4toannexb"), &bsf) < 0 || avcodec_parameters_copy(bsf->par_in, par) < 0 || av_bsf_init(bsf) < 0)
+		goto done;
+	pdvl_create_req_t cr = { (uint32_t)par->width, (uint32_t)par->height, par->height >= 720, (uint32_t)bsf->par_out->extradata_size };
+	if (ask(fd, 0, PDVL_OP_CREATE, &cr, sizeof(cr), bsf->par_out->extradata, cr.extradata_len, &resp, &data) < 0)
+		goto done;
+	free(data);
+	uint32_t session = resp.aux;
+	taken = 0;
+	for (int i = 0; i <= nPackets; i++) {
+		AVPacket *p = i < nPackets ? av_packet_clone(packets[i]) : NULL;
+		int rc = av_bsf_send_packet(bsf, p);
+		av_packet_free(&p);
+		if (rc < 0)
+			goto done;
+		for (;;) {
+			int last = av_bsf_receive_packet(bsf, out) < 0;
+			if (last && i < nPackets)
+				break;
+			pdvd_decode_req_t dr = { last ? 0 : out->pts, 0, last ? 0 : (uint32_t)out->size };
+			do {    // full: what it gave is shown, then there is room
+				rc = ask(fd, session, last ? PDVL_OP_FLUSH : PDVD_OP_DECODE, &dr, last ? 0 : sizeof(dr), out->data, dr.data_len, &resp, &data);
+				if (rc < 0 && (data == NULL && resp.status != -EAGAIN))
+					goto done;
+				uint32_t n = resp.aux, again = resp.status == -EAGAIN;
+				for (uint32_t k = 0; k < n; k++) {
+					pdvd_frame_hdr_t f;
+					uint8_t *none;
+					memcpy(&f, data + k * sizeof(f), sizeof(f));
+					pdvl_show_req_t sr = { f.y_stride, PDVL_BELOW, 0, 0, f.width, f.height };
+					if (ask(fd, session, PDVL_OP_SHOW, &sr, sizeof(sr), NULL, 0, &resp, &none) < 0) {
+						free(data);
+						goto done;
+					}
+					taken++;
+				}
+				free(data);
+				rc = again;
+			} while (rc && now() < stop);
+			av_packet_unref(out);
+			if (last || rc)
+				break;
+		}
+	}
+	ask(fd, session, PDVD_OP_DESTROY_SESSION, NULL, 0, NULL, 0, &resp, &data);
+done:
+	close(fd);
+	av_packet_free(&out);
+	av_bsf_free(&bsf);
+	return taken;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -297,10 +369,11 @@ main(int argc, char **argv)
 		rc = chip(par, &compared);
 		cpuClose(&u);
 	}
+	int layered = rc == 0 ? layer(par) : -1;
 	// the end of the file is where the VideoCore has lost pictures before
 	missing = n - (timed.n < compared.n ? timed.n : compared.n);
-	printf("video: chip %s pictures=%d different=%d missing=%d largest=%d chip_fps=%.1f cpu_fps=%.1f\n",
+	printf("video: chip %s pictures=%d different=%d missing=%d largest=%d layer=%d chip_fps=%.1f cpu_fps=%.1f\n",
 	    rc != 0 ? "failed" : compared.different ? "wrong" : missing != 0 ? "short" : "ok", compared.n, compared.different, missing,
-	    compared.largest, timed.spent > 0 ? timed.n / timed.spent : 0, cpuFps);
+	    compared.largest, layered, timed.spent > 0 ? timed.n / timed.spent : 0, cpuFps);
 	return rc != 0 || compared.different != 0 || missing != 0;
 }

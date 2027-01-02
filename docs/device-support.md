@@ -56,7 +56,7 @@ A imagem inicializa até o shell root em QEMU `raspi3b`, com os três DTBs de fi
 
 - **Em execução no QEMU:** QA7/ARMCTRL, quatro CPUs, mailbox, cartão no SDHOST, DWC2/USB com teclado e mouse, console HDMI e serial, reboot, desktop Argon (AppKit, desenhado pela CPU) e as duas Ethernet, LAN7800 e LAN9514, em modelos nossos dos chips, com DHCP e ping.
 - **Na imagem, sem prova na placa:** áudio P2 (no QEMU os registradores são simulados) e a correção de USB que mantém teclado e mouse vivos junto com a rede.
-- **Na imagem, sem como exercitar no QEMU:** Wi-Fi e Bluetooth do 3B e do 3B+, som pelo HDMI e H.264 pelo chip (VCHIQ), e a troca de quadros e o ponteiro pelo VideoCore. O emulador só mostra que carregam e que a ausência do hardware não atrapalha.
+- **Na imagem, sem como exercitar no QEMU:** Wi-Fi e Bluetooth do 3B e do 3B+, som pelo HDMI e H.264 pelo chip e a camada de vídeo em tela cheia (VCHIQ), e a troca de quadros e o ponteiro pelo VideoCore. O emulador só mostra que carregam e que a ausência do hardware não atrapalha.
 - **Na imagem seguinte:** 3D pelo chip (V3D).
 
 O cartão SD fica no SDHOST (`mmc@7e202000`), como no FDT oficial; o controlador Arasan (`mmcnr@7e300000`) é o do rádio. Ele só entra em modo SDIO quando o DTB tem o nó `wifi`. `wifi=0` e `bt=0` nos boot-args desligam os rádios. O desktop está descrito em [<kbd>framebuffer</kbd>](framebuffer-mapping.md). Consulte [<kbd>auditoria integral</kbd>](implementation-audit.md) para a matriz por camada e [<kbd>funções do kernel</kbd>](kernel-functions.md) para o estado de cada função em cada modelo.

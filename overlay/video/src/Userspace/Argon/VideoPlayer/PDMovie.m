@@ -33,6 +33,7 @@
 #include "PDMovie.h"
 #include "PDVideoScale.h"
 #include "pdvideod_proto.h"
+#include "pdvideod_layer.h"
 
 enum {
 	kFrames = 4,                    // pictures decoded ahead
@@ -43,6 +44,7 @@ enum {
 	kAudioBuffers = 5,
 	kAudioFrames = 1920,            // 40 ms
 	kSocketMs = 5000,
+	kNumbers = 64,                  // pictures in one answer of a layer session
 };
 
 // ---- packets on their way to a decoder
@@ -65,6 +67,8 @@ typedef struct {
 	PDVPicture pic;
 	uint8_t *mem;                   // malloc'd planes
 	AVFrame *av;                    // or a decoder's own
+	uint32_t layer;                 // or its number in the chip
+	int sent;
 } Shot;
 
 struct PDMovie {
@@ -90,6 +94,9 @@ struct PDMovie {
 	int width, height, redraw;
 	float volume;
 	int hardware, noHardware;
+	int wantLayer, noLayer, onLayer, layerX, layerY;
+	uint8_t *bar;                   // over the layer
+	int barX, barY, barW, barH, barChanged;
 	unsigned long shown, dropped;
 
 	pthread_t reader, decoder, shower;
@@ -101,6 +108,10 @@ struct PDMovie {
 	struct SwsContext *sws;
 	int sock;
 	uint32_t session;
+	int layered;                    // the session's pictures stay in the chip
+	int flushAtOnce;                // the daemon knows only that
+	uint32_t skipped;
+	pthread_mutex_t wire;           // the show thread asks a layer session too
 
 	// the audio thread's
 	AVCodecContext *ac;
@@ -220,6 +231,16 @@ shotFree(Shot *s)
 // ---- the board's decoder, through VideoToolbox's daemon
 
 static int
+isHD(enum AVColorSpace space, int height)
+{
+	if (space == AVCOL_SPC_BT709)
+		return 1;
+	if (space == AVCOL_SPC_BT470BG || space == AVCOL_SPC_SMPTE170M)
+		return 0;
+	return height >= 720;
+}
+
+static int
 ioFull(int fd, void *buf, size_t n, int writing)
 {
 	double limit = now() + kSocketMs / 1000.0;
@@ -253,11 +274,29 @@ request(PDMovie *m, uint32_t op, const void *a, uint32_t aLen, const void *b, ui
 	return resp->magic == PDVD_MAGIC && resp->payload_len <= PDVD_MAX_PAYLOAD ? 0 : -1;
 }
 
+// one question to a layer session and its whole answer: the decode thread and the show thread take turns
+static int
+exchange(PDMovie *m, uint32_t op, const void *a, uint32_t aLen, const void *b, uint32_t bLen, pdvd_resp_hdr_t *resp, pdvd_frame_hdr_t *f)
+{
+	int rc = -1;
+
+	pthread_mutex_lock(&m->wire);
+	if (m->sock >= 0 && m->layered && request(m, op, a, aLen, b, bLen, resp) == 0) {
+		if (resp->payload_len == 0)
+			rc = 0;
+		else if (f != NULL && resp->aux <= kNumbers && resp->payload_len == resp->aux * sizeof(*f))
+			rc = ioFull(m->sock, f, resp->payload_len, 0);
+	}
+	pthread_mutex_unlock(&m->wire);
+	return rc;
+}
+
 static void
 hardwareClose(PDMovie *m, int broken)
 {
 	pdvd_resp_hdr_t resp;
 
+	pthread_mutex_lock(&m->wire);
 	// a session that still answers is ended in order, so the next one finds its place free
 	if (m->sock >= 0 && m->session != 0 && !broken)
 		request(m, PDVD_OP_DESTROY_SESSION, NULL, 0, NULL, 0, &resp);
@@ -265,11 +304,13 @@ hardwareClose(PDMovie *m, int broken)
 		close(m->sock);
 	m->sock = -1;
 	m->session = 0;
+	m->layered = 0;
+	pthread_mutex_unlock(&m->wire);
 	av_bsf_free(&m->annexb);
 }
 
 static int
-hardwareOpen(PDMovie *m)
+hardwareOpen(PDMovie *m, int layer)
 {
 	AVCodecParameters *par = m->vs->codecpar;
 	const char *path = getenv("PDVIDEOD_SOCK");
@@ -299,12 +340,15 @@ hardwareOpen(PDMovie *m)
 	m->annexb->time_base_in = m->vs->time_base;
 	if (av_bsf_init(m->annexb) < 0)
 		goto fail;
-	pdvd_create_req_t cr = { 0x61766331u, (uint32_t)par->width, (uint32_t)par->height,
-	    (uint32_t)m->annexb->par_out->extradata_size };
-	if (request(m, PDVD_OP_CREATE_SESSION, &cr, sizeof(cr), m->annexb->par_out->extradata, cr.extradata_len, &resp) < 0 ||
+	uint32_t extra = (uint32_t)m->annexb->par_out->extradata_size;
+	pdvd_create_req_t cr = { 0x61766331u, (uint32_t)par->width, (uint32_t)par->height, extra };
+	pdvl_create_req_t lr = { cr.width, cr.height, (uint32_t)isHD(par->color_space, par->height), extra };
+	if (request(m, layer ? PDVL_OP_CREATE : PDVD_OP_CREATE_SESSION, layer ? (void *)&lr : (void *)&cr, layer ? sizeof(lr) : sizeof(cr),
+	    m->annexb->par_out->extradata, extra, &resp) < 0 ||
 	    resp.status != 0 || resp.aux == 0 || resp.payload_len != 0)
 		goto fail;
 	m->session = resp.aux;
+	m->layered = layer;
 	return 0;
 fail:
 	hardwareClose(m, 1);
@@ -336,6 +380,8 @@ shotPut(PDMovie *m, Shot *s)
 		pthread_cond_broadcast(&m->cond);
 	}
 	pthread_mutex_unlock(&m->lock);
+	if (ok < 0)
+		m->skipped = s->layer;
 	if (ok <= 0)
 		shotFree(s);
 	return ok != 0;
@@ -394,17 +440,6 @@ shotSend(PDMovie *m, Shot *s)
 	return shotPut(m, s);
 }
 
-static int
-isHD(PDMovie *m, enum AVColorSpace space, int height)
-{
-	(void)m;
-	if (space == AVCOL_SPC_BT709)
-		return 1;
-	if (space == AVCOL_SPC_BT470BG || space == AVCOL_SPC_SMPTE170M)
-		return 0;
-	return height >= 720;
-}
-
 // the pictures in one of the daemon's answers. -1 when it is not usable, 0 after a seek, else 1
 static int
 hardwareFrames(PDMovie *m, const pdvd_resp_hdr_t *resp, int serial)
@@ -432,25 +467,82 @@ hardwareFrames(PDMovie *m, const pdvd_resp_hdr_t *resp, int serial)
 		s.serial = serial;
 		s.pts = (double)fh.pts / 1e6;
 		s.pic = (PDVPicture){ s.mem, s.mem + (size_t)fh.y_stride * fh.height, NULL, (int)fh.y_stride, (int)fh.uv_stride,
-		    (int)fh.width, (int)fh.height, isHD(m, m->vs->codecpar->color_space, (int)fh.height),
+		    (int)fh.width, (int)fh.height, isHD(m->vs->codecpar->color_space, (int)fh.height),
 		    m->vs->codecpar->color_range == AVCOL_RANGE_JPEG };
 		if (live)
 			live = shotSend(m, &s);
 		else
 			shotFree(&s);
 	}
-	return left == 0 && resp->status == 0 ? live : -1;
+	return left == 0 && (resp->status == 0 || resp->status == -EAGAIN) ? live : -1;
+}
+
+// a layer session's pictures are numbers
+static int
+layerFrames(PDMovie *m, const pdvd_resp_hdr_t *resp, const pdvd_frame_hdr_t *f, int serial)
+{
+	int live = 1;
+
+	m->skipped = 0;
+	for (uint32_t i = 0; i < resp->aux && live; i++) {
+		Shot s;
+
+		if (f[i].y_stride == 0)
+			return -1;
+		memset(&s, 0, sizeof(s));
+		s.serial = serial;
+		s.pts = (double)f[i].pts / 1e6;
+		s.layer = f[i].y_stride;
+		live = shotPut(m, &s);
+	}
+	// before the place a seek asked for: the decoder needs the room for the ones after
+	if (live && m->skipped != 0) {
+		uint32_t before = m->skipped + 1;
+		pdvd_resp_hdr_t r;
+		if (exchange(m, PDVL_OP_DROP, &before, sizeof(before), NULL, 0, &r, NULL) < 0 || r.status != 0)
+			return -1;
+	}
+	return resp->status == 0 || resp->status == -EAGAIN ? live : -1;
+}
+
+// asks until it is taken, the pictures go on their way meanwhile
+static int
+hardwareAsk(PDMovie *m, uint32_t op, const void *a, uint32_t aLen, const void *b, uint32_t bLen, int serial)
+{
+	pdvd_resp_hdr_t resp;
+	pdvd_frame_hdr_t f[kNumbers];
+
+	for (;;) {
+		int rc = m->layered ? exchange(m, op, a, aLen, b, bLen, &resp, f) : request(m, op, a, aLen, b, bLen, &resp);
+
+		if (rc < 0)
+			return -1;
+		if (op == PDVL_OP_FLUSH && resp.status == -ENOSYS && resp.payload_len == 0) {
+			m->flushAtOnce = 1;
+			op = PDVD_OP_FLUSH;
+			continue;
+		}
+		rc = m->layered ? layerFrames(m, &resp, f, serial) : hardwareFrames(m, &resp, serial);
+		if (rc <= 0 || resp.status != -EAGAIN)
+			return rc;
+		pthread_mutex_lock(&m->lock);
+		if (m->layered && resp.aux == 0 && serial == m->serial && !m->quit)
+			waitFor(m, 0.01);
+		rc = serial == m->serial && !m->quit;
+		pthread_mutex_unlock(&m->lock);
+		if (!rc)
+			return 0;
+	}
 }
 
 static int
 hardwareDecode(PDMovie *m, AVPacket *pkt, int serial)
 {
-	pdvd_resp_hdr_t resp;
 	AVPacket *out;
 	int rc = 1;
 
 	if (pkt == NULL)
-		return request(m, PDVD_OP_FLUSH, NULL, 0, NULL, 0, &resp) < 0 ? -1 : hardwareFrames(m, &resp, serial);
+		return hardwareAsk(m, m->flushAtOnce ? PDVD_OP_FLUSH : PDVL_OP_FLUSH, NULL, 0, NULL, 0, serial);
 	if ((out = av_packet_alloc()) == NULL || av_packet_ref(out, pkt) < 0 || av_bsf_send_packet(m->annexb, out) < 0) {
 		av_packet_free(&out);
 		return -1;
@@ -459,8 +551,7 @@ hardwareDecode(PDMovie *m, AVPacket *pkt, int serial)
 		double t = seconds(m, m->vs, out->pts != AV_NOPTS_VALUE ? out->pts : out->dts);
 		pdvd_decode_req_t dr = { isnan(t) ? 0 : (int64_t)llrint(t * 1e6), 0, (uint32_t)out->size };
 
-		rc = request(m, PDVD_OP_DECODE, &dr, sizeof(dr), out->data, (uint32_t)out->size, &resp) < 0 ? -1 :
-		    hardwareFrames(m, &resp, serial);
+		rc = hardwareAsk(m, PDVD_OP_DECODE, &dr, sizeof(dr), out->data, (uint32_t)out->size, serial);
 		av_packet_unref(out);
 	}
 	av_packet_free(&out);
@@ -524,7 +615,7 @@ softwareShot(PDMovie *m, AVFrame *f, int serial)
 	}
 	AVFrame *a = s.av;
 	s.pic = (PDVPicture){ a->data[0], a->data[1], a->format == AV_PIX_FMT_NV12 ? NULL : a->data[2], a->linesize[0], a->linesize[1],
-	    f->width, f->height, isHD(m, f->colorspace, f->height), full };
+	    f->width, f->height, isHD(f->colorspace, f->height), full };
 	return shotSend(m, &s);
 }
 
@@ -630,6 +721,32 @@ seekLocked(PDMovie *m, double to)
 	pthread_cond_broadcast(&m->cond);
 }
 
+// the session the movie wants now. 1 with one
+static int
+hardwareStart(PDMovie *m, int layer, int broken)
+{
+	pdvd_resp_hdr_t r;
+
+	// the layer stays on the screen over a seek
+	if (layer && m->layered && !broken && exchange(m, PDVL_OP_RESET, NULL, 0, NULL, 0, &r, NULL) == 0 && r.status == 0) {
+		av_bsf_flush(m->annexb);
+		return 1;
+	}
+	hardwareClose(m, broken);
+	if (layer && hardwareOpen(m, 1) < 0) {
+		pthread_mutex_lock(&m->lock);
+		m->noLayer = 1;
+		pthread_mutex_unlock(&m->lock);
+		layer = 0;
+	}
+	int ok = layer || hardwareOpen(m, 0) == 0;
+	pthread_mutex_lock(&m->lock);
+	m->onLayer = layer;
+	m->barChanged = layer && m->bar != NULL;
+	pthread_mutex_unlock(&m->lock);
+	return ok;
+}
+
 static void *
 decodeThread(void *arg)
 {
@@ -646,32 +763,48 @@ decodeThread(void *arg)
 		}
 		Node *n = queueGet(m, &m->vq);
 		int hardware = m->hardware, tryHardware = !m->noHardware;
+		int layer = m->wantLayer && !m->noLayer && m->rotation == 0;
 		pthread_mutex_unlock(&m->lock);
 
 		int rc = 1;
 		if (n->serial != serial) {
 			// a new place in the file: the decoder starts over
 			serial = n->serial;
-			hardwareClose(m, broken);
+			if (tryHardware)
+				hardware = hardwareStart(m, layer, broken);
+			else {
+				hardwareClose(m, broken);
+				hardware = 0;
+			}
 			broken = 0;
-			hardware = tryHardware && hardwareOpen(m) == 0;
 			if (!hardware && softwareOpen(m) < 0)
 				rc = -2;
 			if (m->vc != NULL)
 				avcodec_flush_buffers(m->vc);
 			pthread_mutex_lock(&m->lock);
 			m->hardware = hardware;
+			m->onLayer = hardware && m->layered;
 			pthread_mutex_unlock(&m->lock);
+		} else if (hardware && layer && !m->layered && n->pkt != NULL && (n->pkt->flags & AV_PKT_FLAG_KEY) != 0) {
+			// at a key picture the layer takes over without a gap
+			rc = hardwareDecode(m, NULL, n->serial);
+			if (rc > 0 && !hardwareStart(m, 1, 0))
+				rc = -1;
 		}
 		if (rc > 0)
 			rc = hardware ? hardwareDecode(m, n->pkt, n->serial) : softwareDecode(m, n->pkt, n->serial);
 		pthread_mutex_lock(&m->lock);
 		if (rc == -1 && hardware && !m->quit) {
-			// the CPU takes over where the picture stands
-			fprintf(stderr, "PDMovie: the hardware decoder stopped, the CPU goes on\n");
+			// the next best takes over where the picture stands: from the layer the output, from that the CPU
+			fprintf(stderr, "PDMovie: the %s stopped, the %s goes on\n", m->onLayer ? "layer" : "hardware decoder", m->onLayer ? "window" : "CPU");
 			broken = 1;
-			m->hardware = 0;
-			m->noHardware = 1;
+			if (m->onLayer) {
+				m->noLayer = 1;
+				m->onLayer = 0;
+			} else {
+				m->hardware = 0;
+				m->noHardware = 1;
+			}
 			if (n->serial == m->serial)
 				seekLocked(m, clockNow(m));
 		} else if (rc == -2) {
@@ -714,7 +847,7 @@ show(PDMovie *m, const Shot *s, int w, int h)
 	int started[kBands] = { 0 }, pitch = 0;
 	uint8_t *dst;
 
-	if (w <= 0 || h <= 0 || !s->ok || pdvScalerSet(&m->scaler, s->pic.width, s->pic.height, w, h) < 0 ||
+	if (w <= 0 || h <= 0 || !s->ok || s->pic.y == NULL || pdvScalerSet(&m->scaler, s->pic.width, s->pic.height, w, h) < 0 ||
 	    (dst = m->out.acquire(m->out.ctx, w, h, &pitch)) == NULL)
 		return -1;
 	for (int i = 0; i < kBands; i++)
@@ -735,6 +868,66 @@ show(PDMovie *m, const Shot *s, int w, int h)
 	return 0;
 }
 
+// what floats over the layer. -1 when the layer is of no use
+static int
+showBar(PDMovie *m)
+{
+	pdvl_bar_req_t r = { 0, 0, 0, 0 };
+	pdvd_resp_hdr_t resp;
+	uint8_t *copy = NULL;
+	size_t n = 0;
+
+	pthread_mutex_lock(&m->lock);
+	m->barChanged = 0;
+	if (m->bar != NULL) {
+		n = (size_t)m->barW * m->barH * 4;
+		if ((copy = malloc(n)) != NULL) {
+			memcpy(copy, m->bar, n);
+			r = (pdvl_bar_req_t){ m->barX, m->barY, (uint32_t)m->barW, (uint32_t)m->barH };
+		}
+	}
+	pthread_mutex_unlock(&m->lock);
+	int rc = exchange(m, PDVL_OP_BAR, &r, sizeof(r), copy, copy != NULL ? (uint32_t)n : 0, &resp, NULL);
+	free(copy);
+	if (rc == 0 && resp.status == -EAGAIN) {        // all its memory is in use, a little later then
+		pthread_mutex_lock(&m->lock);
+		m->barChanged = 1;
+		pthread_mutex_unlock(&m->lock);
+		return 0;
+	}
+	return rc == 0 && resp.status == 0 ? 0 : -1;
+}
+
+static int
+showLayer(PDMovie *m, Shot *s, int first, int w, int h)
+{
+	pdvl_show_req_t r = { s->sent ? 0 : s->layer, 0, 0, 0, (uint32_t)w, (uint32_t)h };
+	pdvd_resp_hdr_t resp;
+	int pitch = 0, bar;
+	uint8_t *dst;
+
+	if (w <= 0 || h <= 0)
+		return -1;
+	pthread_mutex_lock(&m->lock);
+	r.x = m->layerX;
+	r.y = m->layerY;
+	bar = m->barChanged;
+	pthread_mutex_unlock(&m->lock);
+	if (bar && showBar(m) < 0)
+		return -1;
+	if (exchange(m, PDVL_OP_SHOW, &r, sizeof(r), NULL, 0, &resp, NULL) < 0 || resp.status != 0)
+		return -1;
+	s->sent = 1;
+	// nothing old shows when the layer goes
+	if (first && (dst = m->out.acquire(m->out.ctx, w, h, &pitch)) != NULL) {
+		for (int y = 0; y < h; y++)
+			memset(dst + (size_t)y * pitch, 0, (size_t)w * 4);
+		if (m->out.commit(m->out.ctx, dst, w, h) != 0)
+			m->out.cancel(m->out.ctx, dst);
+	}
+	return 0;
+}
+
 static void *
 showThread(void *arg)
 {
@@ -744,7 +937,15 @@ showThread(void *arg)
 	pthread_mutex_lock(&m->lock);
 	while (!m->quit) {
 		double wait = 0.25;
-		int fresh = 0, first = 0;
+		int fresh = 0, first = 0, toLayer = 0;
+
+		if (m->barChanged && m->onLayer && m->last.layer != 0) {
+			pthread_mutex_unlock(&m->lock);
+			showBar(m);
+			pthread_mutex_lock(&m->lock);
+			if (m->barChanged)
+				waitFor(m, 0.01);
+		}
 
 		if (m->nShots > 0) {
 			double t = clockNow(m), due = m->shots[0].pts - t;
@@ -764,6 +965,7 @@ showThread(void *arg)
 				first = 1;
 			}
 			if (due <= 0.001 && (first || m->playing)) {
+				toLayer = m->shots[0].layer != 0 && m->last.layer == 0;
 				shotFree(&m->last);
 				m->last = m->shots[0];
 				memmove(m->shots, m->shots + 1, (size_t)--m->nShots * sizeof(Shot));
@@ -792,11 +994,16 @@ showThread(void *arg)
 			heldSince = 0;
 		}
 		if (fresh || (m->redraw && m->last.ok)) {
-			int w = m->width, h = m->height;
+			int w = m->width, h = m->height, onLayer = m->last.layer != 0;
 			m->redraw = 0;
 			pthread_mutex_unlock(&m->lock);
-			int rc = show(m, &m->last, w, h);
+			int rc = onLayer ? showLayer(m, &m->last, toLayer, w, h) : show(m, &m->last, w, h);
 			pthread_mutex_lock(&m->lock);
+			if (rc != 0 && onLayer && w > 0 && m->onLayer && m->last.serial == m->serial) {
+				fprintf(stderr, "PDMovie: the layer does not take the pictures, the window goes on\n");
+				m->noLayer = 1;
+				seekLocked(m, m->playing ? clockNow(m) : m->last.pts);
+			}
 			if (rc == 0)
 				m->shown++;
 			else if (fresh && w > 0)
@@ -1042,6 +1249,7 @@ PDMovieOpen(const char *path, const PDMovieOutput *out, char *why, size_t whyLen
 	m->noHardware = getenv("PDMOVIE_SOFTWARE") != NULL;
 	pthread_mutex_init(&m->lock, NULL);
 	pthread_cond_init(&m->cond, NULL);
+	pthread_mutex_init(&m->wire, NULL);
 	av_log_set_level(AV_LOG_FATAL);
 	if ((rc = avformat_open_input(&m->fc, path, NULL, NULL)) < 0 || (rc = avformat_find_stream_info(m->fc, NULL)) < 0) {
 		av_strerror(rc, why, whyLen);
@@ -1136,6 +1344,8 @@ PDMovieClose(PDMovie *m)
 	avformat_close_input(&m->fc);
 	pthread_cond_destroy(&m->cond);
 	pthread_mutex_destroy(&m->lock);
+	pthread_mutex_destroy(&m->wire);
+	free(m->bar);
 	free(m);
 }
 
@@ -1239,6 +1449,56 @@ PDMovieSetLoop(PDMovie *m, int loop)
 	m->loop = loop;
 	pthread_cond_broadcast(&m->cond);
 	pthread_mutex_unlock(&m->lock);
+}
+
+void
+PDMovieSetLayer(PDMovie *m, int on, int x, int y)
+{
+	pthread_mutex_lock(&m->lock);
+	int was = m->wantLayer;
+	m->wantLayer = on != 0;
+	if (on && (x != m->layerX || y != m->layerY)) {
+		m->layerX = x;
+		m->layerY = y;
+		m->redraw = m->onLayer;
+	}
+	// it comes at the next key picture, but goes at once: it would cover the other windows
+	if (was && !on && m->onLayer) {
+		int ended = m->endTold;
+		seekLocked(m, m->playing || !m->last.ok ? clockNow(m) : m->last.pts);
+		m->endTold = ended;
+	}
+	pthread_cond_broadcast(&m->cond);
+	pthread_mutex_unlock(&m->lock);
+}
+
+void
+PDMovieSetBar(PDMovie *m, const void *pixels, int pitch, int x, int y, int width, int height)
+{
+	uint8_t *copy = NULL;
+
+	if (pixels != NULL && width > 0 && height > 0 && (copy = malloc((size_t)width * height * 4)) != NULL)
+		for (int r = 0; r < height; r++)
+			memcpy(copy + (size_t)r * width * 4, (const uint8_t *)pixels + (size_t)r * pitch, (size_t)width * 4);
+	pthread_mutex_lock(&m->lock);
+	m->barChanged |= copy != NULL || m->bar != NULL;
+	free(m->bar);
+	m->bar = copy;
+	m->barX = x;
+	m->barY = y;
+	m->barW = width;
+	m->barH = height;
+	pthread_cond_broadcast(&m->cond);
+	pthread_mutex_unlock(&m->lock);
+}
+
+int
+PDMovieOnLayer(PDMovie *m)
+{
+	pthread_mutex_lock(&m->lock);
+	int on = m->onLayer;
+	pthread_mutex_unlock(&m->lock);
+	return on;
 }
 
 int

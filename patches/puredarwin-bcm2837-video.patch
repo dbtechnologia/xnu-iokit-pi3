@@ -1,5 +1,5 @@
 diff --git a/nix/arm64.nix b/nix/arm64.nix
-index fda55107..004af9aa 100644
+index a5e8a5f2..47f4c5ec 100644
 --- a/nix/arm64.nix
 +++ b/nix/arm64.nix
 @@ -606,6 +606,15 @@ EOF
@@ -10,7 +10,7 @@ index fda55107..004af9aa 100644
 +  videoPlayerBcm2837Arm64Build = utilityAppArm64 {
 +    appName = "Video Player"; appDir = "VideoPlayer"; iconSvg = "videoplayer.svg";
 +    description = "PureDarwin Video Player: movies, decoded by the board where it can";
-+    extraCflags = "-mcpu=cortex-a53 -I${ffmpegBcm2837Arm64Build}/usr/include -I${../src/Frameworks/VideoToolbox}"
++    extraCflags = "-mcpu=cortex-a53 -I${ffmpegBcm2837Arm64Build}/usr/include -I${../src/Frameworks/VideoToolbox} -I${../src/Tools/pdmmaldec}"
 +      + " -I${audiotoolboxArm64Build}/usr/include -F${audiotoolboxArm64Build}/System/Library/Frameworks";
 +    extraLibs = "-L${ffmpegBcm2837Arm64Build}/usr/lib -lavformat -lavcodec -lswresample -lswscale -lavutil"
 +      + " -F${audiotoolboxArm64Build}/System/Library/Frameworks -framework AudioToolbox -framework CoreAudio";
@@ -44,7 +44,7 @@ index fda55107..004af9aa 100644
    # the a690's gles stack for the x13s ramdisk: freedreno, pdgltri, msmsync + dylibs
    a690GlArm64Bundle = pkgs.runCommand "puredarwin-a690-gl-arm64" {
      # each part under its own licence
-@@ -2374,7 +2402,9 @@ EOF
+@@ -2383,7 +2411,9 @@ EOF
      ]) ++ [ sudoArm64Build neuswcCpuEnv bluetoothArm64Build raspberryPiRadioFirmware raspberryPiDesktopPictures
        raspberryPiReport raspberryPiClock ioregArm64Build
        # Disks' tools: mke2fs, e2fsck, newfs_msdos and fsck_msdos
@@ -55,7 +55,7 @@ index fda55107..004af9aa 100644
    userlandArm32Bcm2835Build = userlandBuild.override {
      pname = "puredarwin-userland-arm32-bcm2835";
      puredarwinArch = "armv6";
-@@ -2445,7 +2475,7 @@ EOF
+@@ -2454,7 +2484,7 @@ EOF
        "msdosfs.kext" "IOAudioFamily.kext" "PDUSBAudio.kext" "BCM2837Audio.kext"
        "IOUSBFamily" "IOUSBCompositeDriver.kext"
        "IOUSBHIDDriver.kext" "AppleUSBMergeNub.kext"
@@ -64,7 +64,7 @@ index fda55107..004af9aa 100644
        "IO80211Family.kext" "BCM43430Wifi.kext" "PDUSBBluetooth.kext" "BCM43430Bluetooth.kext"
        "PDI2CFamily.kext"
        # what programs already ask the kernel for: disk images, Mac and CD volumes, USB network adapters
-@@ -2465,7 +2495,7 @@ EOF
+@@ -2474,7 +2504,7 @@ EOF
        "msdosfs.kext" "IOAudioFamily.kext" "PDUSBAudio.kext" "BCM2837Audio.kext"
        "IOUSBFamily.kext" "IOUSBCompositeDriver.kext"
        "IOUSBHIDDriver.kext" "AppleUSBMergeNub.kext"
@@ -73,7 +73,7 @@ index fda55107..004af9aa 100644
        "IO80211Family.kext" "BCM43430Wifi.kext" "PDUSBBluetooth.kext" "BCM43430Bluetooth.kext"
        "PDI2CFamily.kext"
        # what programs already ask the kernel for: disk images, Mac and CD volumes, USB network adapters
-@@ -2994,6 +3024,7 @@ in
+@@ -3003,6 +3033,7 @@ in
      systemInformationMsmArm64Build
      loginwindowMsmArm64Build
      argonDesktopBcm2837Arm64Packages
@@ -82,7 +82,7 @@ index fda55107..004af9aa 100644
      argonDesktopSc8280xpArm64Packages
      pdgltriMsmArm64Build
 diff --git a/nix/image/pi-report.sh b/nix/image/pi-report.sh
-index 5b979cbd..5ee530bd 100644
+index 5b979cbd..21998426 100644
 --- a/nix/image/pi-report.sh
 +++ b/nix/image/pi-report.sh
 @@ -43,9 +43,14 @@ item() { printf '%-22s %-14s %s\n' "$1" "$2" "$3"; }
@@ -109,7 +109,7 @@ index 5b979cbd..5ee530bd 100644
  	echo
  
  	off=
-@@ -73,9 +78,30 @@ summary() {
+@@ -73,9 +78,35 @@ summary() {
  	if has 'BCM2837SDHost: card ready'; then item "Cartão SD" OK "$(log 'BCM2837SDHost: SD clock')"
  	else item "Cartão SD" FALHOU "sem registro do driver"; fi
  
@@ -137,11 +137,16 @@ index 5b979cbd..5ee530bd 100644
 +	*"chip "*) item "Vídeo H.264" FALHOU "$(field different) quadros diferentes (até $(field largest) de 255) e $(field missing) perdidos no chip" ;;
 +	*) item "Vídeo H.264" FALHOU "o teste não terminou" ;;
 +	esac
++	case $video in
++	*"chip absent"*) item "Vídeo em tela cheia" REDUZIDA "pela janela, sem a camada do chip" ;;
++	*" layer="[1-9]*) item "Vídeo em tela cheia" OK "pela camada do chip, $(field layer) quadros entregues a ela" ;;
++	*) item "Vídeo em tela cheia" REDUZIDA "pela janela, a camada do chip não aceitou os quadros" ;;
++	esac
 +
  	if has 'BCM2837DWC2: enumeration complete'; then item "USB" OK "$(log 'BCM2837DWC2: enumeration complete')"
  	else item "USB" FALHOU "$(log 'BCM2837DWC2:')"; fi
  	hids=$(count PDUSBHIDDevice)
-@@ -156,9 +182,18 @@ scan() {
+@@ -156,9 +187,18 @@ scan() {
  	fi
  }
  
@@ -160,7 +165,7 @@ index 5b979cbd..5ee530bd 100644
  	timeout 60 ioreg -l -w0 > "$work/IOREG.TXT" 2>&1
  	# the programs only: their arguments can name files and people
  	ps axo pid,stat,time,comm > "$work/PROCESSO.TXT" 2>&1
-@@ -175,7 +210,7 @@ collect() {
+@@ -175,7 +215,7 @@ collect() {
  			echo
  		done
  		for f in /var/log/neuswc.log /var/log/argon.log /var/log/pd-boot.log /var/log/coreaudiod.log \

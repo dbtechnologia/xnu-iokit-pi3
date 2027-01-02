@@ -13,6 +13,7 @@
 #define FLOAT_H 44
 #define FLOAT_MARGIN 16
 #define HIDE_AFTER 3.0
+#define REST_AFTER 30.0          // paused that long, the video leaves the chip's layer, which the display's sleep does not know
 #define JUMP 10.0
 
 enum { PartNone, PartScrub, PartVolume };
@@ -43,6 +44,7 @@ static NSString *clockText(double t)
     NSRect _floating;
     BOOL _full;
     BOOL _barShown;
+    NSTimeInterval _paused;
     NSTimeInterval _lastMove;
     NSTimer *_timer;
     // where the controls were drawn last, in the view
@@ -152,8 +154,38 @@ static void movieCancel(void *ctx, void *pixels)
     return NSMakePoint(NSMinX(w), NSHeight([[self window] frame]) - NSMaxY(w));
 }
 
+- (NSPoint)originOnScreen:(NSRect)r
+{
+    NSRect f = [[self window] frame], s = [[[self window] screen] frame];
+    NSPoint p = [self originInWindow:r];
+
+    return NSMakePoint(NSMinX(f) - NSMinX(s) + p.x, NSMaxY(s) - NSMaxY(f) + p.y);
+}
+
+// in full screen, with nothing of others over the movie, its pictures take the chip's own layer
+- (void)placeLayer
+{
+    NSWindow *w = [self window];
+    NSPoint at;
+
+    if (_movie == NULL)
+        return;
+    at = [self originOnScreen:_picture];
+    PDMovieSetLayer(_movie, _full && _sub != NULL && [w isKeyWindow] && [NSApp isActive] && NSWidth([w frame]) >= NSWidth([[w screen] frame]) &&
+                    NSHeight([w frame]) >= NSHeight([[w screen] frame]) &&
+                    (_paused == 0 || [NSDate timeIntervalSinceReferenceDate] - _paused < REST_AFTER), (int)at.x, (int)at.y);
+}
+
+- (void)keyNote:(NSNotification *)note
+{
+    if ([note object] == [self window])
+        [self placeLayer];
+}
+
 - (void)dropBar
 {
+    if (_movie != NULL)
+        PDMovieSetBar(_movie, NULL, 0, 0, 0, 0, 0);
     if (_barPresenter != NULL)
         _windowServerDestroyFramePresenter(_barPresenter);
     if (_barSurface != NULL)
@@ -173,12 +205,15 @@ static void movieCancel(void *ctx, void *pixels)
     scale = MIN(NSWidth(stage) / _info.width, NSHeight(stage) / _info.height);
     r.size = NSMakeSize(MAX(2, floor(_info.width * scale)), MAX(2, floor(_info.height * scale)));
     r.origin = NSMakePoint(floor(NSMidX(stage) - r.size.width / 2), floor(NSMidY(stage) - r.size.height / 2));
-    if (NSEqualRects(r, _picture))
+    if (NSEqualRects(r, _picture)) {
+        [self placeLayer];
         return;
+    }
     _picture = r;
     NSPoint at = [self originInWindow:r];
     _windowServerMoveSubsurface((int)[[self window] windowNumber], _sub, (int)at.x, (int)at.y);
     PDMovieSetSize(_movie, (int)r.size.width, (int)r.size.height);
+    [self placeLayer];
 }
 
 // a window has no surface until it was shown once, so this is tried again until it holds
@@ -233,7 +268,8 @@ static void movieEnd(void *ctx)
         unsigned long shown, dropped;
 
         PDMovieGetCounts(_movie, &shown, &dropped);
-        fprintf(stderr, "Video Player: %lu pictures shown, %lu left out, by the %s\n", shown, dropped, PDMovieHardware(_movie) ? "chip" : "processor");
+        fprintf(stderr, "Video Player: %lu pictures shown, %lu left out, by the %s%s\n", shown, dropped, PDMovieHardware(_movie) ? "chip" : "processor",
+                PDMovieOnLayer(_movie) ? ", on its layer" : "");
         PDMovieClose(_movie);
     }
     _movie = NULL;
@@ -272,6 +308,8 @@ static void movieEnd(void *ctx)
     PDMovieSetVolume(_movie, _muted ? 0 : _volume);
     PDMovieSetLoop(_movie, _loop);
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(endNote:) name:@"MovieEnded" object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyNote:) name:NSWindowDidBecomeKeyNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyNote:) name:NSWindowDidResignKeyNotification object:nil];
     [self attach];
     _timer = [NSTimer timerWithTimeInterval:.25 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
     [[NSRunLoop currentRunLoop] addTimer:_timer forMode:NSRunLoopCommonModes];
@@ -288,6 +326,12 @@ static void movieEnd(void *ctx)
 - (void)tick:(NSTimer *)timer
 {
     [self attach];
+    if (PDMoviePlaying(_movie))
+        _paused = 0;
+    else if (_paused == 0)
+        _paused = [NSDate timeIntervalSinceReferenceDate];
+    if (_full)
+        [self placeLayer];
     if (_full && _barShown && _dragging == PartNone && PDMoviePlaying(_movie) &&
         [NSDate timeIntervalSinceReferenceDate] - _lastMove > HIDE_AFTER) {
         [self dropBar];
@@ -488,6 +532,8 @@ static void movieEnd(void *ctx)
     [NSGraphicsContext restoreGraphicsState];
     CGContextFlush(cg);
     CGContextRelease(cg);
+    NSPoint at = [self originOnScreen:bar];
+    PDMovieSetBar(_movie, pixels, pitch, (int)at.x, (int)at.y, w, h);
     if (_windowServerCommitFrame(_barPresenter, pixels, w, h) != 0)
         _windowServerCancelFrame(_barPresenter, pixels);
 }
