@@ -1,0 +1,77 @@
+/* No comment provided by engineer. */
+"%d × %d   %s   %.0f fps" = "%d × %d   %s   %.0f qps";
+
+/* No comment provided by engineer. */
+"About %@" = "Sobre o %@";
+
+/* No comment provided by engineer. */
+"Back 10 Seconds" = "Voltar 10 segundos";
+
+/* No comment provided by engineer. */
+"Click to choose a video" = "Clique para escolher um vídeo";
+
+/* No comment provided by engineer. */
+"Close" = "Fechar";
+
+/* No comment provided by engineer. */
+"Decoded by the processor" = "Decodificado pelo processador";
+
+/* No comment provided by engineer. */
+"Decoded by the video chip" = "Decodificado pelo chip";
+
+/* No comment provided by engineer. */
+"File" = "Arquivo";
+
+/* No comment provided by engineer. */
+"Forward 10 Seconds" = "Avançar 10 segundos";
+
+/* No comment provided by engineer. */
+"Full Screen" = "Tela cheia";
+
+/* No comment provided by engineer. */
+"Hide %@" = "Ocultar o %@";
+
+/* No comment provided by engineer. */
+"Minimize" = "Minimizar";
+
+/* No comment provided by engineer. */
+"Mute" = "Sem som";
+
+/* No comment provided by engineer. */
+"Open…" = "Abrir…";
+
+/* No comment provided by engineer. */
+"Play / Pause" = "Reproduzir / Pausar";
+
+/* No comment provided by engineer. */
+"Playback" = "Reprodução";
+
+/* No comment provided by engineer. */
+"Quit %@" = "Encerrar o %@";
+
+/* No comment provided by engineer. */
+"Repeat" = "Repetir";
+
+/* No comment provided by engineer. */
+"This file cannot be played." = "Não é possível reproduzir este arquivo.";
+
+/* No comment provided by engineer. */
+"This file has only sound" = "Este arquivo só tem som";
+
+/* No comment provided by engineer. */
+"Video Player" = "Video Player";
+
+/* No comment provided by engineer. */
+"View" = "Visualizar";
+
+/* No comment provided by engineer. */
+"Volume Down" = "Diminuir volume";
+
+/* No comment provided by engineer. */
+"Volume Up" = "Aumentar volume";
+
+/* No comment provided by engineer. */
+"Window" = "Janela";
+
+/* No comment provided by engineer. */
+"Zoom" = "Zoom";

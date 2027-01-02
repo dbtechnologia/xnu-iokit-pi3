@@ -47,6 +47,7 @@ PROMPT = b"\x1b[?2004h"  # zsh turns bracketed paste on each time it reads a lin
 SCREENS = {"boot": (1360, 768), "desktop": (1920, 1080), "ethernet": (1920, 1080)}
 SLOW = "usb_version=1"  # a full speed device, as most keyboards and mice are
 VIDEO_MEMORY = 128 << 20  # gpu_mem in config.txt: the board's memory map ends at 896 MiB
+SCREEN = "/machine/soc/peripherals/fb"
 FRAMEBUFFER = (1 << 30) - VIDEO_MEMORY + (1 << 20)  # bcm2835-fb leaves 1 MiB below
 FATAL = (b"panic(cpu", b"Debugger synchronization timed out")
 
@@ -56,6 +57,7 @@ class Guest:
         self.log = b""
         self.mark = 0
         self.size = SCREENS[args.test]
+        self.fronts = set()  # the rows where the picture shown was seen to start
         path = os.path.join(tmp, "uart1")
         command = [
             args.qemu, "-M", "raspi3b", "-display", "none",
@@ -169,7 +171,11 @@ class Guest:
         # bitmap. This is the memory the display controller scans out.
         path = os.path.join(self.tmp, "screen.raw")
         width, height = self.size
-        self.monitor("pmemsave", val=FRAMEBUFFER, size=width * height * 4, filename=path)
+        # BCM2837Display draws into one of two buffers and shows the other
+        # (tools/qemu-strict/framebuffer-offset.patch says which).
+        row = self.monitor("qom-get", path=SCREEN, property="yoffset")
+        self.fronts.add(row)
+        self.monitor("pmemsave", val=FRAMEBUFFER + row * width * 4, size=width * height * 4, filename=path)
         with open(path, "rb") as file:
             data = file.read()
         pixels = bytearray(width * height * 3)
@@ -242,14 +248,15 @@ DHCP = "until ifconfig en0 | grep -q 'inet '; do sleep 1; done; ifconfig en0"
 PERSONAL = re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b|\b0627:0001|\b46f4:0001|HARDDISK|QEMU USB|"
                       r"525400123[0-9a-f]{3}|\b192\.168\.\d+\.\d+|\b10\.0\.\d+\.\d+")
 # Run in the session's Terminal: opens every program. The installer is left out, it is for other computers.
-OPEN_APPS = ('find /Applications -name "*.app" -prune | grep -v Install > /tmp/apps; '
-             'while read a; do open "$a" </dev/null; done < /tmp/apps; sleep 20; open /Applications/Utilities/Terminal.app </dev/null; touch /tmp/opened')
+OPEN_APPS = ('find /Applications -name "[!.]*.app" -prune | grep -v Install > /tmp/apps; '
+             'while read a; do open "$a" </dev/null; done < /tmp/apps; touch /tmp/opened; until [ -e /tmp/counted ]; do sleep 1; done; '
+             'open /Applications/Utilities/Terminal.app </dev/null')
 # Run on the console: waits for each of them, and looks again once the last one is up.
 COUNT_APPS = ('until [ -e /tmp/opened ]; do sleep 1; done; n=0; t=0; '
               'while read a; do t=$((t+1)); for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do '
-              'ps ax > /tmp/ps; grep -qF "$a/" /tmp/ps && break; sleep 3; done; done < /tmp/apps; sleep 10; ps ax > /tmp/ps; '
+              'ps ax > /tmp/ps; grep -qF "$a/" /tmp/ps && break; sleep 3; done; done < /tmp/apps; sleep 20; ps ax > /tmp/ps; '
               'while read a; do if grep -qF "$a/" /tmp/ps; then n=$((n+1)); else echo "missing $a"; fi; done < /tmp/apps; '
-              'c=$(ls /Library/Logs/DiagnosticReports | grep -v neuswc | tee /dev/stderr | wc -l); echo open=$n of=$t crashed=$c')
+              'c=$(ls /Library/Logs/DiagnosticReports | grep -v neuswc | tee /dev/stderr | wc -l); touch /tmp/counted; echo open=$n of=$t crashed=$c')
 # A disk image is made, formatted, written, closed, opened again and read back.
 DISK_IMAGE = ("cd /tmp; mkdir m; dd if=/dev/zero of=i.img bs=65536 count=512 2>/dev/null; dd if=/dev/urandom of=r bs=65536 count=64 2>/dev/null\n"
               "d=$(hdiutil attach -readwrite -nomount i.img | grep -o 'disk[0-9]*' | head -1); echo made $d\n"
@@ -491,7 +498,7 @@ def test_desktop(guest, args):
     # login window again, and what follows in this test uses that second pair.
     guest.run("compositor crashed on purpose", "sudo killall -SEGV neuswc; echo status=$?", b"status=0")
     guest.wait("compositor started again", b"neuswc: drawing to", args.timeout)
-    guest.wait("compositor draws again", b"neuswc: no presenter", args.timeout)
+    guest.wait("compositor draws again", b"neuswc: page flipping through the framebuffer's presenter", args.timeout)
     guest.until("screen cleared", lambda: differing(guest.screen()[2][::3001], login) > 0.05, args.timeout)
     guest.run("crash report", "until ls /Library/Logs/DiagnosticReports | grep neuswc; do sleep 1; done",
               re.compile(rb"-\d{4}-\d\d-\d\d-\d+\S*\.ips"), args.timeout)
@@ -563,6 +570,12 @@ def test_desktop(guest, args):
         raise Failure("a held key does not repeat")
     guest.run("compositor", "ps ax", b"loginwindow")
     guest.run("sound server", "ps ax", b"coreaudiod")
+    # The emulator has no scaler: the driver says so, and the compositor draws the pointer.
+    if not re.search(rb"BCM2837Display: 1920x1080 .*two buffers, pointer no scaler", guest.log):
+        raise Failure("the display driver did not get its two buffers")
+    if len(guest.fronts) != 2:
+        raise Failure(f"only one of the two screen buffers was ever shown: {guest.fronts}")
+    print("ok   both screen buffers were shown", flush=True)
     if b"BCM2837PWMAudio: engine ready" not in guest.log:
         raise Failure("the headphone jack's driver did not start")
     if args.ethernet:
@@ -584,7 +597,7 @@ def test_desktop(guest, args):
     guest.run("programs to open", "echo '" + OPEN_APPS + "' > /tmp/a; echo '" + COUNT_APPS + "' > /tmp/b; echo saved=$?",
               b"saved=0", args.timeout)
     type_usb("sh /tmp/a\n")
-    answer = guest.run("programs opened", "sh /tmp/b", re.compile(rb"\nopen=(\d+) of=(\d+) crashed=(\d+)"), args.timeout)
+    answer = guest.run("programs opened", "sh /tmp/b", re.compile(rb"\nopen=(\d+) of=(\d+) crashed= *(\d+)"), args.timeout)
     shot("programs")
     found, total, crashed = map(int, answer.groups())
     print(f"ok   {found} of {total} programs open, {crashed} crash reports", flush=True)
@@ -622,10 +635,11 @@ def test_desktop(guest, args):
     guest.key("ret")
     guest.run("paste into Terminal", "sh -c 'until grep -x 200 /tmp/p; do sleep 1; done; echo pasted=$?'", b"pasted=0", args.timeout)
     guest.key("ctrl", "d")
-    if guest.run("pasted text whole", "seq 1 200 > /tmp/q; grep -x '[0-9]*' /tmp/p > /tmp/r; cmp /tmp/q /tmp/r; echo same=$?",
+    if guest.run("pasted text whole", "seq 1 200 > /tmp/q; grep -x '[0-9][0-9]*' /tmp/p > /tmp/r; cmp /tmp/q /tmp/r; echo same=$?",
                  re.compile(rb"same=(\d)"), args.timeout).group(1) != b"0":
         raise Failure("the pasted text is not the copied one")
     idle_cost(guest, args)
+    video(guest, args, type_usb, shot)
     if guest.lan:
         guest.run("DHCP address on en0", DHCP, b"inet 192.168.7.2 ", args.timeout)
         type_usb("ping -c 5 192.168.7.1\n")
@@ -660,6 +674,77 @@ def idle_cost(guest, args, seconds=30, limit=0.5):
           ", ".join(f"{name} {value:.1f}s" for name, value in top), flush=True)
     if share > limit:
         raise Failure("the idle desktop keeps the processor busy")
+
+
+CLIP = "/usr/share/pdvideotest/clip.mp4"
+
+
+def video(guest, args, type_usb, shot):
+    """The clip on the CPU (the emulator has no video chip), then in the player, opened as a program opens any file."""
+    answer = guest.run("clip decoded", f"pdvideotest {CLIP}", re.compile(rb"\nvideo: ([^\r\n]+)[\r\n]"), args.timeout).group(1).decode()
+    print(f"     {answer}", flush=True)
+    if not re.match(r"chip absent pictures=90 cpu_fps=", answer):
+        raise Failure("the video test did not decode its 90 pictures")
+    # It sleeps until the chip's message queue shows up, offers no socket and has nothing to say.
+    guest.run("decoder service rests without a chip", "ps ax | grep '[p]dmmaldec' > /tmp/d; test $(wc -l < /tmp/d) -eq 1 -a ! -e /var/run/pdvideod.sock "
+              "-a ! -s /var/log/pdmmaldec.log; echo rests=$?", b"rests=0", args.timeout)
+
+    def picture():
+        """How much of the screen shows the test pattern's pure colours, and those bytes."""
+        width, height, pixels = guest.screen()
+        small = pixels[::3 * 7], pixels[1::3 * 7], pixels[2::3 * 7]
+        count = sum(1 for r, g, b in zip(*small) if sorted((r < 24, g < 24, b < 24)) != [False] * 3 and max(r, g, b) > 230)
+        return count / len(small[0]), pixels
+
+    def moves(seconds=4):
+        one = picture()[1][::301]
+        guest.idle(seconds)
+        return sum(abs(a - b) > 24 for a, b in zip(one, picture()[1][::301])) / len(one) > 0.002
+
+    empty = picture()[0]
+    type_usb(f"open {CLIP}\n")
+    guest.until("video on the screen", lambda: picture()[0] > empty + 0.04, args.timeout)
+    # The clip lasts three seconds: again and again, from the start.
+    guest.idle(5)
+    type_usb("l")
+    type_usb(" ")
+    guest.until("video moves", moves, args.timeout)
+    shot("video")
+    window = picture()[0]
+    type_usb("f")
+    guest.until("video in full screen", lambda: picture()[0] > window * 1.5, args.timeout)
+    guest.until("full screen video moves", moves, args.timeout)
+
+    def covered():
+        """The clip's pure colours in a row of the menu bar and in one of the Dock."""
+        width, height, pixels = guest.screen()
+        for row in (8, height - 40):
+            line = pixels[row * width * 3:(row + 1) * width * 3]
+            pure = sum(max(p) > 200 and min(p) < 40 for p in zip(line[::3], line[1::3], line[2::3]))
+            if pure < width * 0.8:
+                return False
+        return True
+
+    guest.until("full screen video over the menu bar and the Dock", covered, 30)
+    shot("video-full")
+
+    def controls():
+        guest.move(3, 3)
+        width, height, pixels = guest.screen()
+        line = pixels[(height - 40) * width * 3:(height - 39) * width * 3]
+        return sum(max(p) < 110 for p in zip(line[::3], line[1::3], line[2::3])) > width * 0.2
+
+    guest.until("controls float over the full screen video", controls, 60)
+    shot("video-controls")
+    guest.until("controls go when the mouse rests", covered, 60)
+    guest.key("esc")
+    guest.until("video back in its window", lambda: picture()[0] < window * 1.3, args.timeout)
+    type_usb(" ")
+    guest.until("video paused", lambda: not moves(), args.timeout)
+    guest.key("meta_l", "w")
+    guest.until("video closed", lambda: picture()[0] < empty + 0.02, args.timeout)
+    guest.run("no program crashed on the video", "ls /Library/Logs/DiagnosticReports | grep -i video; echo reports=$?",
+              b"reports=1", args.timeout)
 
 
 def usb_sound(guest, args):

@@ -135,7 +135,7 @@ public:
 	    uint32_t *respCode, uint32_t *ra, uint32_t *rb);
 
 	/*
-	 * One property tag with an n-word value buffer (n <= 8), sent and
+	 * One property tag with an n-word value buffer (n <= 24), sent and
 	 * returned in place. Returns true if the mailbox call completed;
 	 * *respCode is the tag's response word (bit 31 = answered).
 	 */

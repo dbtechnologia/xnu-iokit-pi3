@@ -209,8 +209,21 @@ PD_AUDIO_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-audio.patch"
 PD_AUDIO_PATCH_APPLIED=0
 PD_RADIO_PATCH="$ROOT/patches/puredarwin-bcm2837-xnu-radio.patch"
 PD_RADIO_PATCH_APPLIED=0
+# The display: flip pair and pointer plane, direct drawing, clocks. Applied last, over all the others.
+PD_VIDEO_PATCH="$ROOT/patches/puredarwin-bcm2837-video.patch"
+PD_VIDEO_PATCH_APPLIED=0
+BCM_DISPLAY_DIR="$PD_SRC/src/Kernel/Extensions/Graphics/BCM2837Display"
+BCM2837_DISPLAY_SOURCES=(
+    iokit/BCM2837Display/BCM2837Display.cpp
+    iokit/BCM2837Display/BCM2837Display.h
+    iokit/BCM2837Display/BCM2837DisplayMath.h
+)
+# Whole files the video part adds to the PureDarwin tree: the decoder service, its recipe and the player.
+VIDEO_OVERLAY="$ROOT/overlay/video"
+mapfile -t VIDEO_OVERLAY_FILES < <(cd "$VIDEO_OVERLAY" && find . -type f | sed 's|^\./||' | sort)
 UBOOT_SCREEN_PATCH="$ROOT/patches/u-boot-boot-screen.patch"
 UBOOT_RNG_PATCH="$ROOT/patches/u-boot-bcm2835-rng.patch"
+UBOOT_VIDEO_PATCH="$ROOT/patches/u-boot-video.patch"
 UBOOT_LOGO="$ROOT/assets/boot/hexley.bmp"
 UBOOT_SCREEN_APPLIED=0
 [ -s "$XNU_BOARD_PATCH" ] || {
@@ -266,6 +279,9 @@ BCM2837_AUDIO_SOURCES=(
     iokit/BCM2837HDMIAudio/BCM2837HDMIAudio.h
     iokit/BCM2837VCHIQ/BCM2837VCHIQ.cpp
     iokit/BCM2837VCHIQ/BCM2837VCHIQ.h
+    iokit/BCM2837VCHIQ/BCM2837VCHIQUAPI.h
+    iokit/BCM2837VCHIQ/BCM2837VCHIQUserClient.cpp
+    iokit/BCM2837VCHIQ/BCM2837VCHIQUserClient.h
     iokit/BCM2837VCHIQ/vchiq/vchiq.h
     iokit/BCM2837VCHIQ/vchiq/vchiq_arm.c
     iokit/BCM2837VCHIQ/vchiq/vchiq_arm.h
@@ -273,6 +289,7 @@ BCM2837_AUDIO_SOURCES=(
     iokit/BCM2837VCHIQ/vchiq/vchiq_core.c
     iokit/BCM2837VCHIQ/vchiq/vchiq_core.h
     iokit/BCM2837VCHIQ/vchiq/vchiq_debugfs.h
+    iokit/BCM2837VCHIQ/vchiq/vchiq_dev.c
     iokit/BCM2837VCHIQ/vchiq/vchiq_ioctl.h
     iokit/BCM2837VCHIQ/vchiq/vchiq_pagelist.h
     iokit/BCM2837VCHIQ/vchiq/vchiq_xnu.c
@@ -328,8 +345,20 @@ for source in "${BCM2837_USB_SOURCES[@]}"; do
     BCM2837_USB_DESTS+=("$BCM_USB_DIR/${source##*/}")
 done
 cleanup_temporary_patches() {
+    # first, because it was applied last
+    if [ "$PD_VIDEO_PATCH_APPLIED" -eq 1 ]; then
+        for source in "${BCM2837_DISPLAY_SOURCES[@]}"; do
+            rm -f "$BCM_DISPLAY_DIR/${source##*/}"
+        done
+        (cd "$PD_SRC" && git reset --quiet -- "${VIDEO_OVERLAY_FILES[@]}" && rm -f -- "${VIDEO_OVERLAY_FILES[@]}") >/dev/null 2>&1 || true
+        git -C "$PD_SRC" reset --quiet -- "$BCM_DISPLAY_DIR" >/dev/null 2>&1 || true
+        git -C "$PD_SRC" apply --reverse "$PD_VIDEO_PATCH" >/dev/null 2>&1 || true
+        # index as the files now are: the desktop patches are taken back with --index
+        git -C "$PD_SRC" apply --numstat "$PD_VIDEO_PATCH" 2>/dev/null | cut -f3 |
+            while read -r source; do git -C "$PD_SRC" add -A -f -- "$source" >/dev/null 2>&1 || true; done
+    fi
     if [ "$UBOOT_SCREEN_APPLIED" -eq 1 ]; then
-        git -C "$UBOOT_SRC" checkout --quiet -- drivers/video drivers/rng include/video.h include/video_console.h || true
+        git -C "$UBOOT_SRC" checkout --quiet -- drivers/video drivers/rng include/video.h include/video_console.h arch/arm/mach-bcm283x/msg.c || true
         rm -f "$UBOOT_SRC/drivers/rng/bcm2835_rng.c"
     fi
     if [ "$BCM2837_USB_COPIED" -eq 1 ]; then
@@ -382,6 +411,8 @@ cleanup_temporary_patches() {
             nix/arm64.nix nix/image-contents.nix nix/system/arm64.nix \
             nix/system/images.nix nix/pkgs/toolchain/kc-arm64-bcm2837.nix nix/pkgs/toolchain/pd-cache-builder.nix \
             image.nix src/Userspace/Argon/argon-session/argon-session nix/image/fs-ext4.sh nix/image/launchd.sh nix/image/pi-report.sh nix/image/shared-cache.sh >/dev/null 2>&1 || true
+        # the checkout was clean when this script started, so nothing is left staged
+        git -C "$PD_SRC" reset --quiet >/dev/null 2>&1 || true
     fi
 }
 trap cleanup_temporary_patches EXIT
@@ -586,6 +617,49 @@ for source in "${BCM2837_WIFI_SOURCES[@]}" "${BCM2837_BLUETOOTH_SOURCES[@]}"; do
     cp "$ROOT/$source" "$BCM_WIRELESS_DIR/$(basename "$(dirname "$source")")/${source##*/}"
 done
 git -C "$PD_SRC" add -f "$BCM_WIRELESS_DIR" src/Kernel/Extensions/CMakeLists.txt
+# The display, over everything above.
+git -C "$PD_SRC" apply --check "$PD_VIDEO_PATCH"
+git -C "$PD_SRC" apply "$PD_VIDEO_PATCH"
+PD_VIDEO_PATCH_APPLIED=1
+for source in "${BCM2837_DISPLAY_SOURCES[@]}"; do
+    [ -s "$ROOT/$source" ] || { echo "error: missing BCM2837 display source: $source" >&2; exit 1; }
+    cp "$ROOT/$source" "$BCM_DISPLAY_DIR/${source##*/}"
+done
+git -C "$PD_SRC" apply --numstat "$PD_VIDEO_PATCH" | cut -f3 | (cd "$PD_SRC" && xargs git add -f --)
+git -C "$PD_SRC" add -f "$BCM_DISPLAY_DIR"
+[ "${#VIDEO_OVERLAY_FILES[@]}" -gt 0 ] || { echo "error: no files in $VIDEO_OVERLAY" >&2; exit 1; }
+for source in "${VIDEO_OVERLAY_FILES[@]}"; do
+    # new files only: a change to one of PureDarwin's own belongs in the patch
+    if git -C "$PD_SRC" cat-file -e "HEAD:$source" 2>/dev/null; then
+        echo "error: PureDarwin has its own $source" >&2; exit 1
+    fi
+    install -Dm"$(stat -c %a "$VIDEO_OVERLAY/$source")" "$VIDEO_OVERLAY/$source" "$PD_SRC/$source"
+done
+git -C "$PD_SRC" add -f -- "${VIDEO_OVERLAY_FILES[@]}"
+for package in pdmmaldecArm64Build ffmpegBcm2837Arm64Build videoPlayerBcm2837Arm64Build; do
+    sed -n '/  argonDesktopBcm2837Arm64Packages = /,/\];/p' "$PD_SRC/nix/arm64.nix" | grep -Fq "$package" || {
+        echo "error: $package is missing from the BCM2837 image" >&2; exit 1;
+    }
+done
+grep -Fq 'BCM2837VCHIQUserClient' "$BCM_AUDIO_DIR/Info.plist" || {
+    echo "error: programs cannot reach the video chip: no user client in BCM2837Audio" >&2; exit 1;
+}
+grep -Fq 'class BCM2837Framebuffer : public IOGOPFramebuffer' "$BCM_DISPLAY_DIR/BCM2837Display.h" || {
+    echo "error: the display driver must be an IOGOPFramebuffer, so that the screen works without it" >&2; exit 1;
+}
+for list in buildTargets installKextNames; do
+    sed -n '/  kextsArm64Build = mkPureDarwinBuild/,/# ARM64 minimal mirrors/p' "$PD_SRC/nix/arm64.nix" |
+        sed -n "/$list = \[/,/\];/p" | grep -Fq '"BCM2837Display.kext"' || {
+        echo "error: BCM2837Display.kext is missing from $list" >&2; exit 1;
+    }
+done
+python3 - "$PD_SRC/nix/pkgs/toolchain/kc-arm64-bcm2837.nix" <<'PY'
+import pathlib, re, sys
+order = re.findall(r'-kext "\$KEXTS/([A-Za-z0-9]+)\.kext"', pathlib.Path(sys.argv[1]).read_text())
+for library in ("IOGraphicsFamily", "IOGOPFramebuffer", "PDArmPlatformExpert"):
+    if order.index(library) > order.index("BCM2837Display"):
+        raise SystemExit(f"BCM2837 boot KC must link {library} before BCM2837Display")
+PY
 grep -Fq 'class BCM43430Wifi : public IO80211Controller' "$BCM_WIRELESS_DIR/BCM43430Wifi/BCM43430Wifi.h" || {
     echo "error: the Wi-Fi driver must be an IO80211Controller, what the Wi-Fi menu drives" >&2; exit 1;
 }
@@ -904,6 +978,7 @@ UBOOT_SCREEN_APPLIED=1
 git -C "$UBOOT_SRC" apply "$UBOOT_SCREEN_PATCH"
 # The board's random number generator, for the seed the loader gives the kernel.
 git -C "$UBOOT_SRC" apply "$UBOOT_RNG_PATCH"
+git -C "$UBOOT_SRC" apply "$UBOOT_VIDEO_PATCH"
 cp "$UBOOT_LOGO" "$UBOOT_SRC/drivers/video/u_boot_logo.bmp"
 UBOOT_BUILD="$OUT_DIR/u-boot-build"
 mkdir -p "$UBOOT_BUILD"
@@ -1024,12 +1099,26 @@ for dtb in "${FIRMWARE_DTBS[@]}"; do
     fdtput -t s "$BOARD_DTB_DIR/$dtb" /soc/pwm@7e20c000 status okay
 done
 
+# Nothing in the system asks the firmware for speed, so without force_turbo the
+# cores stay at 600 MHz: it gives the board's own maximum (900 MHz on the 2B,
+# 1.2 GHz on the 3B, 1.4 GHz on the 3B+) without overclocking, and the firmware
+# still slows down when hot or short of power. The core clock is fixed because
+# the mini-UART and the card's clock derive from it: 250 MHz on the 2B, the 400
+# of the 3B and 3B+.
 cat > "$OUT_DIR/config.txt" <<'CONFIG'
 arm_64bit=1
 kernel=u-boot.bin
 enable_uart=1
+force_turbo=1
+[pi2]
 core_freq=250
+core_freq_min=250
+[pi3]
+core_freq=400
+core_freq_min=400
+[all]
 hdmi_force_hotplug=1
+hdmi_blanking=1
 disable_overscan=1
 disable_splash=1
 gpu_mem=128
@@ -1202,7 +1291,7 @@ Raspberry Pi firmware commit: $FIRMWARE_COMMIT
 
 Local integration patch SHA-256
 -------------------------------
-$(cd "$ROOT" && sha256sum patches/puredarwin-bcm2837-xnu-board.patch patches/puredarwin-bcm2837-xnu-cpuic.patch patches/puredarwin-bcm2837-xnu-loader.patch patches/puredarwin-bcm2837-nix-image.patch patches/puredarwin-kernel-functions.patch patches/puredarwin-desktop-light.patch patches/puredarwin-bcm2837-xnu-usb.patch patches/puredarwin-bcm2837-xnu-audio.patch patches/puredarwin-bcm2837-xnu-radio.patch patches/u-boot-boot-screen.patch patches/u-boot-bcm2835-rng.patch assets/boot/hexley.bmp)
+$(cd "$ROOT" && sha256sum patches/puredarwin-bcm2837-xnu-board.patch patches/puredarwin-bcm2837-xnu-cpuic.patch patches/puredarwin-bcm2837-xnu-loader.patch patches/puredarwin-bcm2837-nix-image.patch patches/puredarwin-kernel-functions.patch patches/puredarwin-desktop-light.patch patches/puredarwin-bcm2837-xnu-usb.patch patches/puredarwin-bcm2837-xnu-audio.patch patches/puredarwin-bcm2837-xnu-radio.patch patches/puredarwin-bcm2837-video.patch patches/u-boot-boot-screen.patch patches/u-boot-video.patch patches/u-boot-bcm2835-rng.patch assets/boot/hexley.bmp)
 
 Firmware/DTB inputs
 -------------------

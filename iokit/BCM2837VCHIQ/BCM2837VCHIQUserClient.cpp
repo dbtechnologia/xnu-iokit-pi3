@@ -1,6 +1,8 @@
 #include <IOKit/IOLib.h>
+#include <IOKit/IOKitKeys.h>
 #include <sys/ioccom.h>
 #include "BCM2837VCHIQUserClient.h"
+#include "BCM2837VCHIQUAPI.h"
 #include "vchiq_xnu_platform.h"
 
 #define super IOUserClient
@@ -35,6 +37,11 @@ bool
 BCM2837VCHIQUserClient::initWithTask(task_t owningTask, void *securityID, UInt32 type,
     OSDictionary *properties)
 {
+	/* The firmware trusts whoever talks to it, with memory addresses among
+	 * the messages: only the system's daemons, which open it as root. */
+	if (clientHasPrivilege(owningTask, kIOClientPrivilegeAdministrator) != kIOReturnSuccess) {
+		return false;
+	}
 	if (!super::initWithTask(owningTask, securityID, type, properties)) {
 		return false;
 	}
@@ -48,6 +55,12 @@ BCM2837VCHIQUserClient::start(IOService *provider)
 	if (OSDynamicCast(BCM2837VCHIQ, provider) == NULL || !super::start(provider)) {
 		return false;
 	}
+	/* AWAIT_COMPLETION blocks for as long as the VPU is quiet, so IOKit's own
+	 * lock around the methods stays off; fLock and fBusy do that work. */
+	setProperty(kIOUserClientDefaultLockingKey, kOSBooleanFalse);
+	setProperty(kIOUserClientDefaultLockingSetPropertiesKey, kOSBooleanFalse);
+	setProperty(kIOUserClientDefaultLockingSingleThreadExternalMethodKey, kOSBooleanFalse);
+
 	/* Linux: vchiq_open() */
 	int err = 0;
 	fInstance = vchiq_xnu_open(&err);

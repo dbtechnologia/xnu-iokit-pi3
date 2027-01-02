@@ -1,0 +1,77 @@
+/* No comment provided by engineer. */
+"%d × %d   %s   %.0f fps" = "%d × %d   %s   %.0f B/s";
+
+/* No comment provided by engineer. */
+"About %@" = "Über %@";
+
+/* No comment provided by engineer. */
+"Back 10 Seconds" = "10 Sekunden zurück";
+
+/* No comment provided by engineer. */
+"Click to choose a video" = "Klicken, um ein Video zu wählen";
+
+/* No comment provided by engineer. */
+"Close" = "Schließen";
+
+/* No comment provided by engineer. */
+"Decoded by the processor" = "Vom Prozessor dekodiert";
+
+/* No comment provided by engineer. */
+"Decoded by the video chip" = "Vom Videochip dekodiert";
+
+/* No comment provided by engineer. */
+"File" = "Ablage";
+
+/* No comment provided by engineer. */
+"Forward 10 Seconds" = "10 Sekunden vor";
+
+/* No comment provided by engineer. */
+"Full Screen" = "Vollbild";
+
+/* No comment provided by engineer. */
+"Hide %@" = "%@ ausblenden";
+
+/* No comment provided by engineer. */
+"Minimize" = "Im Dock ablegen";
+
+/* No comment provided by engineer. */
+"Mute" = "Stumm";
+
+/* No comment provided by engineer. */
+"Open…" = "Öffnen …";
+
+/* No comment provided by engineer. */
+"Play / Pause" = "Wiedergabe / Pause";
+
+/* No comment provided by engineer. */
+"Playback" = "Wiedergabe";
+
+/* No comment provided by engineer. */
+"Quit %@" = "%@ beenden";
+
+/* No comment provided by engineer. */
+"Repeat" = "Wiederholen";
+
+/* No comment provided by engineer. */
+"This file cannot be played." = "Diese Datei kann nicht abgespielt werden.";
+
+/* No comment provided by engineer. */
+"This file has only sound" = "Diese Datei enthält nur Ton";
+
+/* No comment provided by engineer. */
+"Video Player" = "Video Player";
+
+/* No comment provided by engineer. */
+"View" = "Darstellung";
+
+/* No comment provided by engineer. */
+"Volume Down" = "Leiser";
+
+/* No comment provided by engineer. */
+"Volume Up" = "Lauter";
+
+/* No comment provided by engineer. */
+"Window" = "Fenster";
+
+/* No comment provided by engineer. */
+"Zoom" = "Zoomen";

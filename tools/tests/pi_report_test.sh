@@ -5,7 +5,8 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 (cd "$tmp" && git init -q . && git apply --include=nix/image/pi-report.sh "$root/patches/puredarwin-bcm2837-nix-image.patch" &&
-    git apply --include=nix/image/pi-report.sh "$root/patches/puredarwin-kernel-functions.patch") || exit 1
+    git apply --include=nix/image/pi-report.sh "$root/patches/puredarwin-kernel-functions.patch" &&
+    git apply --include=nix/image/pi-report.sh "$root/patches/puredarwin-bcm2837-video.patch") || exit 1
 # the functions only: what follows this line of the report runs at once
 sed '/^# what the kernel log saver kept/,$d; /^work=/,/^number=/d; /^case .*bootargs/d; /^export PATH/d' \
     "$tmp/nix/image/pi-report.sh" > "$tmp/functions.sh"
@@ -73,6 +74,44 @@ grep -Eq '^Partida +REDUZIDA' "$tmp/out" || fail "reduced start"
 bootargs=
 echo '| "compatible" = <"raspberrypi,2-model-b-rev2">' > "$work/IOREG.TXT"
 check "board without radio" '' 'NÃO SE APLICA' 'NÃO SE APLICA'
+
+# the screen's lines: by the VideoCore, not yet confirmed, and the simple ways
+screen() {
+	printf '%b' "$2" > "$work/IOREG.TXT"
+	summary > "$tmp/out"
+	shift 2
+	for line; do grep -Eq "$line" "$tmp/out" || fail "screen: $line"; done
+}
+display='+-o x  <class BCM2837Framebuffer, id 1>\n'
+screen "accelerated" "$display"'"PiDisplayBuffers" = "2"\n"PiDisplayFlip" = "sim"\n"PiDisplayFlips" = 42\n"PiDisplayCursor" = "sim"\n"PiDisplayCursorMoves" = 7\n' \
+	'^Tela +OK' '^Troca de quadros +OK .*42 trocas' '^Ponteiro do mouse +OK .*7 movimentos'
+screen "in the emulator" "$display"'"PiDisplayBuffers" = "2"\n"PiDisplayFlip" = "a confirmar"\n"PiDisplayFlips" = 3\n"PiDisplayCursor" = "nao"\n"PiDisplayCursorWhy" = "no scaler"\n' \
+	'^Troca de quadros +PRONTO' '^Ponteiro do mouse +REDUZIDA .*no scaler'
+screen "one buffer" "$display"'"PiDisplayBuffers" = "1"\n"PiDisplayFlip" = "nao"\n' '^Troca de quadros +REDUZIDA'
+screen "without the driver" '+-o x  <class IOGOPFramebuffer, id 1>\n' '^Tela +REDUZIDA'
+screen "no screen" '' '^Tela +FALHOU'
+echo "ok   screen lines"
+
+# the video line: by the chip, by the processor with the reason, and what went wrong
+sees() {
+	video=$2 codec=$3
+	summary > "$tmp/out"
+	grep -Eq "^Vídeo H.264 +$4" "$tmp/out" || fail "video $1"
+}
+sees "by the chip" "video: chip ok pictures=90 different=0 missing=0 largest=1 chip_fps=113.4 cpu_fps=60.2" "" 'OK +pelo chip: 90 .*, 113 por segundo \(processador: 60\)'
+sees "by the processor" "video: chip absent pictures=90 cpu_fps=60.2" "no VideoCore" 'REDUZIDA +pelo processador, 60 .*no VideoCore'
+sees "wrong" "video: chip wrong pictures=90 different=4 missing=0 largest=77 chip_fps=113.4 cpu_fps=60.2" "" 'FALHOU +4 quadros diferentes \(até 77'
+sees "short of the end" "video: chip short pictures=62 different=0 missing=28 largest=1 chip_fps=113.4 cpu_fps=60.2" "" 'REDUZIDA +pelo chip, mas faltaram 28'
+sees "stopped" none "" 'FALHOU +o teste'
+full() {
+	video=$1
+	summary > "$tmp/out"
+	grep -Eq "^Vídeo em tela cheia +$2" "$tmp/out" || fail "full screen line: $1"
+}
+full "video: chip ok pictures=90 different=0 missing=0 largest=1 layer=90 chip_fps=113.4 cpu_fps=60.2" 'OK +pela camada do chip, 90 quadros'
+full "video: chip ok pictures=90 different=0 missing=0 largest=1 layer=-1 chip_fps=113.4 cpu_fps=60.2" 'REDUZIDA +pela janela, a camada'
+full "video: chip absent pictures=90 cpu_fps=60.2" 'REDUZIDA +pela janela, sem'
+echo "ok   video line"
 
 # nothing that says whose board it is reaches the card; what tells how the board works does
 cat > "$tmp/raw" <<'EOF'

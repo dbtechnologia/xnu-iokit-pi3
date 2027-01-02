@@ -13,6 +13,7 @@ on:
       - "CLAUDE.md"
       - "compile_flags.txt"
       - "patches/**"
+      - "overlay/**"
       - "iokit/**"
       - "devicetrees/**"
       - "docs/**"
@@ -44,6 +45,7 @@ on:
       - "iokit/**"
       - "devicetrees/**"
       - "patches/**"
+      - "overlay/**"
       - "docs/**"
       - "README.md"
       - "architecture.md"
@@ -525,7 +527,25 @@ jobs:
       - name: Verify BCM2837 mini-UART clock and device-tree handoff
         run: |
           grep -Fq 'enable_uart=1' tools/build_puredarwin2026_rpi3_boot.sh
-          grep -Fq 'core_freq=250' tools/build_puredarwin2026_rpi3_boot.sh
+          python3 - <<'PY'
+          import pathlib, re
+          script = pathlib.Path("tools/build_puredarwin2026_rpi3_boot.sh").read_text()
+          config = re.search(r"config\.txt\" <<'CONFIG'\n(.*?)\nCONFIG\n", script, re.S).group(1)
+          section, seen = "all", {}
+          for line in config.splitlines():
+              if line.startswith("["):
+                  section = line.strip("[]")
+              else:
+                  key, value = line.split("=", 1)
+                  seen[section, key] = value
+          assert section == "all", "what follows a board's section would be only that board's"
+          assert seen["all", "force_turbo"] == "1", "the cores would stay at 600 MHz"
+          assert not any(key == "over_voltage" for _, key in seen), "with force_turbo it sets the warranty bit"
+          # mini-UART and card clock derive from the core clock: it must not move
+          for board, mhz in (("pi2", "250"), ("pi3", "400")):
+              assert seen[board, "core_freq"] == seen[board, "core_freq_min"] == mhz, board
+          print("config.txt: full CPU speed, fixed core clock per board")
+          PY
           grep -Fq '0x7ff00002' patches/puredarwin-bcm2837-xnu-loader.patch
           grep -Fq 'brcm,bcm2835-aux-uart' patches/puredarwin-bcm2837-xnu-loader.patch
 
@@ -779,3 +799,21 @@ jobs:
             -o build/tests/pwm_math_test tools/tests/pwm_math_test.c
           build/tests/pwm_math_test
 
+      - name: Run display arithmetic regression
+        run: |
+          mkdir -p build/tests
+          cc -std=c99 -Wall -Wextra -Werror -O2 \
+            -I iokit/BCM2837Display \
+            -o build/tests/display_math_test tools/tests/display_math_test.c
+          build/tests/display_math_test
+
+      - name: Run the video player's engine against the decoder service
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libavformat-dev libavcodec-dev libswresample-dev libswscale-dev \
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user-static
+          commit=$(sed -n 's/^PD_COMMIT="${PD_COMMIT:-\([0-9a-f]*\)}"$/\1/p' tools/build_puredarwin2026_rpi3_boot.sh)
+          mkdir -p build/tests/proto
+          curl -fsSL --retry 5 -o build/tests/proto/pdvideod_proto.h \
+            "https://raw.githubusercontent.com/PureDarwin/PureDarwin/$commit/src/Frameworks/VideoToolbox/pdvideod_proto.h"
+          PDVIDEOD_PROTO_DIR="$PWD/build/tests/proto" bash tools/tests/video/run.sh

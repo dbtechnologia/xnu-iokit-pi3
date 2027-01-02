@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- org.puredarwin.pdmmaldec.plist - the Raspberry Pi's hardware H.264 decoder behind VideoToolbox's socket -->
+<!-- Copyright (c) 2026 The PureDarwin Project, SPDX-License-Identifier: MPL-2.0 OR BSD-2-Clause -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>org.puredarwin.pdmmaldec</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/sbin/pdmmaldec</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<!-- without a decoder in the firmware it exits 0 and stays down -->
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>5</integer>
+	<key>StandardOutPath</key>
+	<string>/var/log/pdmmaldec.log</string>
+	<key>StandardErrorPath</key>
+	<string>/var/log/pdmmaldec.log</string>
+</dict>
+</plist>

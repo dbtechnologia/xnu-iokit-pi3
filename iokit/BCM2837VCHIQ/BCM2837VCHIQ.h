@@ -2,10 +2,10 @@
  * BCM2837VCHIQ - the ARM side of VCHIQ, the message queue between the ARM
  * and the VideoCore VPU firmware. Everything the firmware offers the ARM
  * beyond the property mailbox goes over it: on the Pi 3 the H.264/MPEG-4
- * hardware decoder and encoder, the ISP, the camera, audio. Its client here
- * is BCM2837HDMIAudio, the sound of the HDMI output. The Linux file
- * operations (vchiq_dev.c, BCM2837VCHIQUserClient) are not built: they serve
- * Raspberry Pi's own userland libraries, which PureDarwin does not carry.
+ * hardware decoder and encoder, the ISP, the camera, audio. Its clients here
+ * are BCM2837HDMIAudio, the sound of the HDMI output, inside the kernel, and
+ * pdmmaldec, the daemon behind VideoToolbox's hardware decoding, through
+ * BCM2837VCHIQUserClient (vchiq_dev.c, Linux's file operations; root only).
  *
  * ================================ SCOPE ================================
  * The protocol core is Linux's (drivers/staging/vc04_services/interface/

@@ -62,7 +62,7 @@ enum {
  * indices rather than a C struct so the offsets are unambiguous - same
  * approach pe_init.c's bcm2837_video_init() takes, for the same reason.
  *
- * Sized to 16 words / 64 bytes with three zero words of tail padding
+ * Sized to 32 words / 128 bytes with three zero words of tail padding
  * after the end tag. That padding is load-bearing, not cosmetic: the
  * firmware (and QEMU's emulation of it, hw/misc/bcm2835_property.c)
  * walks records only while `record_offset + 8 <= buffer_start +
@@ -81,7 +81,7 @@ enum {
 
 	kMsgIdxEnd = 12,
 
-	kMsgWords = 16,
+	kMsgWords = 32,
 };
 
 /*
@@ -161,7 +161,7 @@ mailboxLock(void)
  * IODeviceMemory::withRange()+map() with no IOService provider behind it
  * takes a confirmed crash in IOMemoryMap::free() ->
  * memoryReferenceFree() -> Mach IPC in this kernel-only environment. It
- * is 64 bytes, mapped at most once per boot.
+ * is 128 bytes, mapped at most once per boot.
  */
 static volatile uint32_t *
 mailboxRegs(void)

@@ -1,0 +1,77 @@
+/* No comment provided by engineer. */
+"%d × %d   %s   %.0f fps" = "%d × %d   %s   %.0f fps";
+
+/* No comment provided by engineer. */
+"About %@" = "About %@";
+
+/* No comment provided by engineer. */
+"Back 10 Seconds" = "Back 10 Seconds";
+
+/* No comment provided by engineer. */
+"Click to choose a video" = "Click to choose a video";
+
+/* No comment provided by engineer. */
+"Close" = "Close";
+
+/* No comment provided by engineer. */
+"Decoded by the processor" = "Decoded by the processor";
+
+/* No comment provided by engineer. */
+"Decoded by the video chip" = "Decoded by the video chip";
+
+/* No comment provided by engineer. */
+"File" = "File";
+
+/* No comment provided by engineer. */
+"Forward 10 Seconds" = "Forward 10 Seconds";
+
+/* No comment provided by engineer. */
+"Full Screen" = "Full Screen";
+
+/* No comment provided by engineer. */
+"Hide %@" = "Hide %@";
+
+/* No comment provided by engineer. */
+"Minimize" = "Minimize";
+
+/* No comment provided by engineer. */
+"Mute" = "Mute";
+
+/* No comment provided by engineer. */
+"Open…" = "Open…";
+
+/* No comment provided by engineer. */
+"Play / Pause" = "Play / Pause";
+
+/* No comment provided by engineer. */
+"Playback" = "Playback";
+
+/* No comment provided by engineer. */
+"Quit %@" = "Quit %@";
+
+/* No comment provided by engineer. */
+"Repeat" = "Repeat";
+
+/* No comment provided by engineer. */
+"This file cannot be played." = "This file cannot be played.";
+
+/* No comment provided by engineer. */
+"This file has only sound" = "This file has only sound";
+
+/* No comment provided by engineer. */
+"Video Player" = "Video Player";
+
+/* No comment provided by engineer. */
+"View" = "View";
+
+/* No comment provided by engineer. */
+"Volume Down" = "Volume Down";
+
+/* No comment provided by engineer. */
+"Volume Up" = "Volume Up";
+
+/* No comment provided by engineer. */
+"Window" = "Window";
+
+/* No comment provided by engineer. */
+"Zoom" = "Zoom";

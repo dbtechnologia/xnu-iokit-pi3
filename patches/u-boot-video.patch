@@ -1,0 +1,43 @@
+diff --git a/arch/arm/mach-bcm283x/msg.c b/arch/arm/mach-bcm283x/msg.c
+index 05e1a02..829d57d 100644
+--- a/arch/arm/mach-bcm283x/msg.c
++++ b/arch/arm/mach-bcm283x/msg.c
+@@ -162,15 +162,24 @@ int bcm2835_set_video_params(int *widthp, int *heightp, int depth_bpp,
+ 			     ulong *fb_sizep, int *pitchp)
+ {
+ 	ALLOC_CACHE_ALIGN_BUFFER(struct msg_setup, msg_setup, 1);
++	/*
++	 * Room for a second screen below the first, so that the system can
++	 * draw off screen and flip by moving the virtual offset. It starts on
++	 * a row that is a multiple of 64: with 32-bit pixels that is a page
++	 * boundary whatever the width, because the pitch is a multiple of 64.
++	 * U-Boot itself only ever shows and draws the first one.
++	 */
++	int virt_h = ALIGN(*heightp, 64) + *heightp;
+ 	int ret;
+ 
++retry:
+ 	BCM2835_MBOX_INIT_HDR(msg_setup);
+ 	BCM2835_MBOX_INIT_TAG(&msg_setup->physical_w_h, SET_PHYSICAL_W_H);
+ 	msg_setup->physical_w_h.body.req.width = *widthp;
+ 	msg_setup->physical_w_h.body.req.height = *heightp;
+ 	BCM2835_MBOX_INIT_TAG(&msg_setup->virtual_w_h, SET_VIRTUAL_W_H);
+ 	msg_setup->virtual_w_h.body.req.width = *widthp;
+-	msg_setup->virtual_w_h.body.req.height = *heightp;
++	msg_setup->virtual_w_h.body.req.height = virt_h;
+ 	BCM2835_MBOX_INIT_TAG(&msg_setup->depth, SET_DEPTH);
+ 	msg_setup->depth.body.req.bpp = 32;
+ 	BCM2835_MBOX_INIT_TAG(&msg_setup->pixel_order, SET_PIXEL_ORDER);
+@@ -190,6 +199,12 @@ int bcm2835_set_video_params(int *widthp, int *heightp, int depth_bpp,
+ 	BCM2835_MBOX_INIT_TAG_NO_REQ(&msg_setup->pitch, GET_PITCH);
+ 
+ 	ret = bcm2835_mbox_call_prop(BCM2835_MBOX_PROP_CHAN, &msg_setup->hdr);
++	if (virt_h != *heightp &&
++	    (ret || !msg_setup->allocate_buffer.body.resp.fb_address)) {
++		/* not enough memory for two (gpu_mem): one, as before */
++		virt_h = *heightp;
++		goto retry;
++	}
+ 	if (ret) {
+ 		printf("bcm2835: Could not configure display\n");
+ 		return ret;

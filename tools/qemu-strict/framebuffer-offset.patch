@@ -1,0 +1,13 @@
+--- a/hw/display/bcm2835_fb.c
++++ b/hw/display/bcm2835_fb.c
+@@ -396,6 +396,9 @@
+     BCM2835FBState *s = BCM2835_FB(obj);
+ 
+     memory_region_init_io(&s->iomem, obj, &bcm2835_fb_ops, s, TYPE_BCM2835_FB,
+                           0x10);
++    /* which of the guest's two buffers is on screen, for tools/qemu_boot_test.py */
++    object_property_add_uint32_ptr(obj, "yoffset", &s->config.yoffset,
++                                   OBJ_PROP_FLAG_READ);
+     sysbus_init_mmio(SYS_BUS_DEVICE(s), &s->iomem);
+     sysbus_init_irq(SYS_BUS_DEVICE(s), &s->mbox_irq);
+ }

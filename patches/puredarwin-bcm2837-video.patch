@@ -1,0 +1,960 @@
+diff --git a/nix/arm64.nix b/nix/arm64.nix
+index a5e8a5f2..47f4c5ec 100644
+--- a/nix/arm64.nix
++++ b/nix/arm64.nix
+@@ -606,6 +606,15 @@ EOF
+     mesa = mesaArm64NoxBuild;
+   } // args);
+   utilityAppArm64Builds = map utilityAppArm64 utilityAppArm64Specs;
++  # plays with the board's H.264 decoder (pdmmaldec) or ffmpeg's NEON ones
++  videoPlayerBcm2837Arm64Build = utilityAppArm64 {
++    appName = "Video Player"; appDir = "VideoPlayer"; iconSvg = "videoplayer.svg";
++    description = "PureDarwin Video Player: movies, decoded by the board where it can";
++    extraCflags = "-mcpu=cortex-a53 -I${ffmpegBcm2837Arm64Build}/usr/include -I${../src/Frameworks/VideoToolbox} -I${../src/Tools/pdmmaldec}"
++      + " -I${audiotoolboxArm64Build}/usr/include -F${audiotoolboxArm64Build}/System/Library/Frameworks";
++    extraLibs = "-L${ffmpegBcm2837Arm64Build}/usr/lib -lavformat -lavcodec -lswresample -lswscale -lavutil"
++      + " -F${audiotoolboxArm64Build}/System/Library/Frameworks -framework AudioToolbox -framework CoreAudio";
++  };
+   utilityAppArm64Specs = [
+     { appName = "Text Editor"; appDir = "TextEditor"; iconSvg = "texteditor.svg"; description = "PureDarwin Text Editor: plain text documents"; }
+     { appName = "Image Viewer"; appDir = "ImageViewer"; iconSvg = "imageviewer.svg"; description = "PureDarwin Image Viewer: pictures and their folder"; }
+@@ -781,6 +790,25 @@ EOF
+     iokit = iokitArm64Build;
+     corefoundation = coreFoundationArm64Build;
+   };
++  # the Raspberry Pi's: H.264 on the VideoCore, over MMAL
++  pdmmaldecArm64Build = mkArm64Build ./pkgs/gpu/pdmmaldec.nix {
++    appleSdk = pkgs.appleSdk;
++    iokit = iokitArm64Build;
++    corefoundation = coreFoundationArm64Build;
++  };
++  # FFmpeg for the Raspberry Pi: its NEON decoders, tuned for the Cortex-A53, are what video falls back to. No GPU
++  # interfaces, there is none of those here
++  ffmpegBcm2837Arm64Build = pdArm64.ffmpeg.override {
++    extraConfigureFlags = [
++      "--cpu=cortex-a53" "--disable-ffplay" "--disable-sdl2" "--disable-vaapi" "--disable-vulkan" "--disable-videotoolbox"
++    ];
++  };
++  # the test of the two above, run by the card's report
++  pdvideotestArm64Build = mkArm64Build ./pkgs/gpu/pdvideotest.nix {
++    appleSdk = pkgs.appleSdk;
++    hostFfmpeg = pkgs.ffmpeg-headless;
++    ffmpeg = ffmpegBcm2837Arm64Build;
++  };
+   # the a690's gles stack for the x13s ramdisk: freedreno, pdgltri, msmsync + dylibs
+   a690GlArm64Bundle = pkgs.runCommand "puredarwin-a690-gl-arm64" {
+     # each part under its own licence
+@@ -2383,7 +2411,9 @@ EOF
+     ]) ++ [ sudoArm64Build neuswcCpuEnv bluetoothArm64Build raspberryPiRadioFirmware raspberryPiDesktopPictures
+       raspberryPiReport raspberryPiClock ioregArm64Build
+       # Disks' tools: mke2fs, e2fsck, newfs_msdos and fsck_msdos
+-      pdArm64.e2fsprogs pdArm64.msdosCmds pdArm64.pcmplay ]);
++      pdArm64.e2fsprogs pdArm64.msdosCmds pdArm64.pcmplay
++      # video: the board's decoder as a service, the codecs and the player
++      pdmmaldecArm64Build pdvideotestArm64Build ffmpegBcm2837Arm64Build videoPlayerBcm2837Arm64Build ]);
+   userlandArm32Bcm2835Build = userlandBuild.override {
+     pname = "puredarwin-userland-arm32-bcm2835";
+     puredarwinArch = "armv6";
+@@ -2454,7 +2484,7 @@ EOF
+       "msdosfs.kext" "IOAudioFamily.kext" "PDUSBAudio.kext" "BCM2837Audio.kext"
+       "IOUSBFamily" "IOUSBCompositeDriver.kext"
+       "IOUSBHIDDriver.kext" "AppleUSBMergeNub.kext"
+-      "IOGraphicsFamily.kext" "IOGOPFramebuffer.kext" "PDVirtualFramebuffer.kext"
++      "IOGraphicsFamily.kext" "IOGOPFramebuffer.kext" "BCM2837Display.kext" "PDVirtualFramebuffer.kext"
+       "IO80211Family.kext" "BCM43430Wifi.kext" "PDUSBBluetooth.kext" "BCM43430Bluetooth.kext"
+       "PDI2CFamily.kext"
+       # what programs already ask the kernel for: disk images, Mac and CD volumes, USB network adapters
+@@ -2474,7 +2504,7 @@ EOF
+       "msdosfs.kext" "IOAudioFamily.kext" "PDUSBAudio.kext" "BCM2837Audio.kext"
+       "IOUSBFamily.kext" "IOUSBCompositeDriver.kext"
+       "IOUSBHIDDriver.kext" "AppleUSBMergeNub.kext"
+-      "IOGraphicsFamily.kext" "IOGOPFramebuffer.kext" "PDVirtualFramebuffer.kext"
++      "IOGraphicsFamily.kext" "IOGOPFramebuffer.kext" "BCM2837Display.kext" "PDVirtualFramebuffer.kext"
+       "IO80211Family.kext" "BCM43430Wifi.kext" "PDUSBBluetooth.kext" "BCM43430Bluetooth.kext"
+       "PDI2CFamily.kext"
+       # what programs already ask the kernel for: disk images, Mac and CD volumes, USB network adapters
+@@ -3003,6 +3033,7 @@ in
+     systemInformationMsmArm64Build
+     loginwindowMsmArm64Build
+     argonDesktopBcm2837Arm64Packages
++    videoPlayerBcm2837Arm64Build pdmmaldecArm64Build pdvideotestArm64Build ffmpegBcm2837Arm64Build
+     sharedCacheLibrariesArm64
+     argonDesktopSc8280xpArm64Packages
+     pdgltriMsmArm64Build
+diff --git a/nix/image/pi-report.sh b/nix/image/pi-report.sh
+index 5b979cbd..21998426 100644
+--- a/nix/image/pi-report.sh
++++ b/nix/image/pi-report.sh
+@@ -43,9 +43,14 @@ item() { printf '%-22s %-14s %s\n' "$1" "$2" "$3"; }
+ 
+ # one device class of IOKit, how many of it are attached
+ count() { grep -c "<class $1," "$work/IOREG.TXT"; }
++# the value of a property that only one driver has
++property() { sed -n "s/.*\"$1\" = \"\{0,1\}\([^\"]*\).*/\1/p" "$work/IOREG.TXT" | head -1; }
+ 
+ reading() { sysctl -n "kern.pd_soc.$1" 2>/dev/null | grep -E '^[0-9]+$' || echo 0; }
+ 
++# a value of pdvideotest's line, without the decimals
++field() { echo "$video" | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
++
+ summary() {
+ 	model=$(grep -o 'raspberrypi,[a-z0-9-]*' "$work/IOREG.TXT" | head -1)
+ 	case $model in
+@@ -61,7 +66,7 @@ summary() {
+ 	echo "Partida:  $number, medido $(uptime | sed 's/^ *//')"
+ 	echo
+ 	echo "OK: funcionou nesta partida. PRONTO: o driver subiu, falta ouvir ou usar."
+-	echo "FALHOU: o motivo está ao lado. AUSENTE: nada ligado. NÃO SE APLICA: a placa não tem."
++	echo "FALHOU: o motivo está ao lado. AUSENTE: nada ligado. REDUZIDA: funciona pelo caminho simples. NÃO SE APLICA: a placa não tem."
+ 	echo
+ 
+ 	off=
+@@ -73,9 +78,35 @@ summary() {
+ 	if has 'BCM2837SDHost: card ready'; then item "Cartão SD" OK "$(log 'BCM2837SDHost: SD clock')"
+ 	else item "Cartão SD" FALHOU "sem registro do driver"; fi
+ 
+-	if [ "$(count IOGOPFramebuffer)" -gt 0 ]; then item "Tela" OK
++	if [ "$(count BCM2837Framebuffer)" -gt 0 ]; then
++		item "Tela" OK "$(log 'BCM2837Display: [0-9]+x')"
++		case "$(property PiDisplayBuffers) $(property PiDisplayFlip)" in
++		"2 sim") item "Troca de quadros" OK "pelo VideoCore, $(property PiDisplayFlips) trocas" ;;
++		"2 a confirmar") item "Troca de quadros" PRONTO "$(property PiDisplayFlips) trocas, falta conferir no chip" ;;
++		*) item "Troca de quadros" REDUZIDA "um quadro só, desenhado direto na tela" ;;
++		esac
++		case "$(property PiDisplayCursor)" in
++		sim) item "Ponteiro do mouse" OK "pelo VideoCore, $(property PiDisplayCursorMoves) movimentos" ;;
++		nao) item "Ponteiro do mouse" REDUZIDA "desenhado pela CPU: $(property PiDisplayCursorWhy)" ;;
++		*) item "Ponteiro do mouse" PRONTO "ainda não apareceu" ;;
++		esac
++	elif [ "$(count IOGOPFramebuffer)" -gt 0 ]; then item "Tela" REDUZIDA "sem aceleração, desenhada pela CPU"
+ 	else item "Tela" FALHOU "sem framebuffer"; fi
+ 
++	# "$video" is pdvideotest's line, "$codec" why the decoder's service is not there
++	case $video in
++	*"chip ok"*) item "Vídeo H.264" OK "pelo chip: $(field pictures) quadros conferidos com os do processador, $(field chip_fps) por segundo (processador: $(field cpu_fps))" ;;
++	*"chip absent"*) item "Vídeo H.264" REDUZIDA "pelo processador, $(field cpu_fps) quadros por segundo. O chip: ${codec:-sem registro do serviço}" ;;
++	*"chip short"*) item "Vídeo H.264" REDUZIDA "pelo chip, mas faltaram $(field missing) quadros no fim, $(field chip_fps) por segundo" ;;
++	*"chip "*) item "Vídeo H.264" FALHOU "$(field different) quadros diferentes (até $(field largest) de 255) e $(field missing) perdidos no chip" ;;
++	*) item "Vídeo H.264" FALHOU "o teste não terminou" ;;
++	esac
++	case $video in
++	*"chip absent"*) item "Vídeo em tela cheia" REDUZIDA "pela janela, sem a camada do chip" ;;
++	*" layer="[1-9]*) item "Vídeo em tela cheia" OK "pela camada do chip, $(field layer) quadros entregues a ela" ;;
++	*) item "Vídeo em tela cheia" REDUZIDA "pela janela, a camada do chip não aceitou os quadros" ;;
++	esac
++
+ 	if has 'BCM2837DWC2: enumeration complete'; then item "USB" OK "$(log 'BCM2837DWC2: enumeration complete')"
+ 	else item "USB" FALHOU "$(log 'BCM2837DWC2:')"; fi
+ 	hids=$(count PDUSBHIDDevice)
+@@ -156,9 +187,18 @@ scan() {
+ 	fi
+ }
+ 
++# three seconds of video through the chip and through the processor, once in each start
++watch() {
++	[ -z "$video" ] || return
++	video=$(nice -n 10 timeout 120 pdvideotest /usr/share/pdvideotest/clip.mp4 2>/dev/null | grep '^video: ')
++	codec=$(sed -n 's/^.*pdmmaldec: //p' /var/log/pdmmaldec.log 2>/dev/null | tail -1)
++	: "${video:=none}"
++}
++
+ collect() {
+ 	dmesg > "$work/KERNEL.TXT" 2>&1
+ 	scan
++	watch
+ 	timeout 60 ioreg -l -w0 > "$work/IOREG.TXT" 2>&1
+ 	# the programs only: their arguments can name files and people
+ 	ps axo pid,stat,time,comm > "$work/PROCESSO.TXT" 2>&1
+@@ -175,7 +215,7 @@ collect() {
+ 			echo
+ 		done
+ 		for f in /var/log/neuswc.log /var/log/argon.log /var/log/pd-boot.log /var/log/coreaudiod.log \
+-		    /var/log/pdbluetoothd.log /var/log/net-hotplug.log; do
++		    /var/log/pdbluetoothd.log /var/log/net-hotplug.log /var/log/pdmmaldec.log; do
+ 			[ -s "$f" ] || continue
+ 			echo "== $f"
+ 			tail -200 "$f"
+diff --git a/nix/pkgs/apps/ffmpeg.nix b/nix/pkgs/apps/ffmpeg.nix
+index 55deee54..892ccf12 100644
+--- a/nix/pkgs/apps/ffmpeg.nix
++++ b/nix/pkgs/apps/ffmpeg.nix
+@@ -29,6 +29,8 @@
+ , appFrameworks
+ , src
+ , version
++  # for a CPU to tune for, and the parts a build leaves out
++, extraConfigureFlags ? [ ]
+ , targetTriple ? "x86_64-apple-darwin20.4"
+ }:
+ 
+@@ -72,7 +74,7 @@ stdenv.mkDerivation {
+     EXTRA_CFLAGS="-isysroot $SDK -mmacosx-version-min=26.5 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -fno-stack-protector -I${libSystem}/usr/include -I${corefoundation}/include -I${foundation}/usr/include -I${libobjc}/usr/include -I${mesa}/usr/include -I${coregraphics}/usr/include -I${corevideo}/usr/include -I${coreservices}/usr/include -I${quartzcore}/usr/include -I${zlib}/include -I${libiconv}/usr/include -I${sdl2}/usr/include/SDL2 -I${libva}/usr/include -I${libdrm}/include -I${libdrm}/include/libdrm -I${vulkanHeaders}/include ${fwFlags}"
+     EXTRA_LDFLAGS="-isysroot $SDK -mmacosx-version-min=26.5 -fuse-ld=${nativeLd}/bin/ld -nostdlib -L${libSystem}/usr/lib -L${corefoundation}/usr/lib -L${foundation}/usr/lib -L${libobjc}/usr/lib -L${coregraphics}/usr/lib -L${corevideo}/usr/lib -L${coreservices}/usr/lib -L${quartzcore}/usr/lib -L${zlib}/lib -L${libiconv}/usr/lib -L${sdl2}/usr/lib -L${libva}/usr/lib -L${libdrm}/lib ${fwFlags} -Wl,-dylib_file,/usr/lib/system/libdyld.dylib:${libSystem}/usr/lib/system/libdyld.dylib -Wl,-platform_version,macos,26.5,26.5 -lSystem"
+ 
+-    ./configure       --enable-cross-compile       --target-os=darwin       --arch=${ffArch}       --cc="$CC"       --cxx="$CC" --objcc="$CC"       --ar="$AR"       --ranlib="$RANLIB"       --nm="$NM"       --strip="$STRIP"       --pkg-config="${pkg-config}/bin/pkg-config"       --prefix=/usr       --libdir=/usr/lib       --shlibdir=/usr/lib       --incdir=/usr/include       --extra-cflags="$EXTRA_CFLAGS" --extra-cxxflags="$EXTRA_CFLAGS" --extra-objcflags="$EXTRA_CFLAGS"       --extra-ldflags="$EXTRA_LDFLAGS"       --enable-shared       --disable-static       --enable-pic       --disable-debug       --disable-stripping       --disable-doc       --disable-avdevice       --disable-indevs       --disable-outdevs       --disable-audiotoolbox       --disable-avfoundation       --disable-appkit       --disable-coreimage       --disable-metal       --disable-securetransport       --enable-sdl2 --enable-ffplay       --disable-bzlib       --disable-lzma       --enable-zlib       --enable-iconv       --enable-videotoolbox       --disable-encoder=h264_videotoolbox,hevc_videotoolbox,prores_videotoolbox       --enable-vaapi       --enable-vulkan --disable-libxcb --disable-xlib --disable-vdpau --disable-sndio --disable-alsa || { grep -E "error:|ERROR:|check_apple_framework|VTDecompression" ffbuild/config.log | tail -n 80; exit 1; }
++    ./configure       --enable-cross-compile       --target-os=darwin       --arch=${ffArch}       --cc="$CC"       --cxx="$CC" --objcc="$CC"       --ar="$AR"       --ranlib="$RANLIB"       --nm="$NM"       --strip="$STRIP"       --pkg-config="${pkg-config}/bin/pkg-config"       --prefix=/usr       --libdir=/usr/lib       --shlibdir=/usr/lib       --incdir=/usr/include       --extra-cflags="$EXTRA_CFLAGS" --extra-cxxflags="$EXTRA_CFLAGS" --extra-objcflags="$EXTRA_CFLAGS"       --extra-ldflags="$EXTRA_LDFLAGS"       --enable-shared       --disable-static       --enable-pic       --disable-debug       --disable-stripping       --disable-doc       --disable-avdevice       --disable-indevs       --disable-outdevs       --disable-audiotoolbox       --disable-avfoundation       --disable-appkit       --disable-coreimage       --disable-metal       --disable-securetransport       --enable-sdl2 --enable-ffplay       --disable-bzlib       --disable-lzma       --enable-zlib       --enable-iconv       --enable-videotoolbox       --disable-encoder=h264_videotoolbox,hevc_videotoolbox,prores_videotoolbox       --enable-vaapi       --enable-vulkan --disable-libxcb --disable-xlib --disable-vdpau --disable-sndio --disable-alsa ${toString extraConfigureFlags} || { grep -E "error:|ERROR:|check_apple_framework|VTDecompression" ffbuild/config.log | tail -n 80; exit 1; }
+ 
+     runHook postConfigure
+   '';
+diff --git a/nix/pkgs/apps/utility-app.nix b/nix/pkgs/apps/utility-app.nix
+index 464b1174..f0304428 100644
+--- a/nix/pkgs/apps/utility-app.nix
++++ b/nix/pkgs/apps/utility-app.nix
+@@ -10,6 +10,8 @@
+ # DiskArbitration, for an app that mounts volumes, and Security, for one whose folder has a helper that works as root
+ # (helper/: the relay the app starts and the service launchd runs, as Settings has them)
+ , diskArbitration ? null, security ? null, python3
++# what an app needs beyond the desktop's own frameworks
++, extraCflags ? "", extraLibs ? ""
+ , argonSrc ? ../../../src/Userspace/Argon
+ , targetTriple ? "x86_64-apple-darwin20.4" }:
+ 
+@@ -46,7 +48,7 @@ stdenv.mkDerivation {
+         -I${windowserver}/usr/include -I${mesa}/usr/include \
+         -F${appkit}/System/Library/Frameworks -F${openglFramework}/System/Library/Frameworks ${
+           lib.concatMapStringsSep " " (f: "-F${f}/System/Library/Frameworks") extraFrameworks} \
+-        -c "$f" -o "objs/$(basename "$f" .m).o"
++        ${extraCflags} -c "$f" -o "objs/$(basename "$f" .m).o"
+     done
+ 
+     $cc -isysroot "$SDK" -mmacosx-version-min=26.5 \
+@@ -57,7 +59,7 @@ stdenv.mkDerivation {
+       -L${windowserver}/usr/lib -F${iokit}/System/Library/Frameworks \
+       -Wl,-dylib_file,/usr/lib/system/libdyld.dylib:${libSystem}/usr/lib/system/libdyld.dylib \
+       -Wl,-platform_version,macos,26.5,26.5 \
+-      objs/*.o \
++      objs/*.o ${extraLibs} \
+       -lAppKit -lQuartzCore -lCoreText -lCoreGraphics -lOnyx2D -lWindowServer \
+       ${lib.concatMapStringsSep " " (f: "-F${f}/System/Library/Frameworks") extraFrameworks} \
+       ${lib.optionalString (diskArbitration != null) "-framework DiskArbitration"} \
+diff --git a/nix/pkgs/toolchain/kc-arm64-bcm2837.nix b/nix/pkgs/toolchain/kc-arm64-bcm2837.nix
+index 43d5bf0a..a7c9ce2f 100644
+--- a/nix/pkgs/toolchain/kc-arm64-bcm2837.nix
++++ b/nix/pkgs/toolchain/kc-arm64-bcm2837.nix
+@@ -80,6 +80,7 @@ stdenv.mkDerivation {
+       -kext "$KEXTS/IOPCIFamily.kext" \
+       -kext "$KEXTS/IOGraphicsFamily.kext" \
+       -kext "$KEXTS/IOGOPFramebuffer.kext" \
++      -kext "$KEXTS/BCM2837Display.kext" \
+       -kext "$KEXTS/PDIOSurface.kext" \
+       -kext "$KEXTS/PDSerialHID.kext" \
+       -kext "$KEXTS/IOAudioFamily.kext" \
+diff --git a/nix/pkgs/x11/xvfb-pixman.nix b/nix/pkgs/x11/xvfb-pixman.nix
+index 15ebe2dd..8a3533dc 100644
+--- a/nix/pkgs/x11/xvfb-pixman.nix
++++ b/nix/pkgs/x11/xvfb-pixman.nix
+@@ -52,7 +52,7 @@ EOF
+       --cross-file puredarwin-cross.ini \
+       --prefix=$out \
+       --libdir=lib \
+-      --buildtype=debug \
++      --buildtype=release \
+       -Ddefault_library=static \
+       -Dtests=disabled \
+       -Ddemos=disabled \
+diff --git a/src/Kernel/Extensions/Audio/BCM2837Audio/CMakeLists.txt b/src/Kernel/Extensions/Audio/BCM2837Audio/CMakeLists.txt
+index 5a7190a1..e8028286 100644
+--- a/src/Kernel/Extensions/Audio/BCM2837Audio/CMakeLists.txt
++++ b/src/Kernel/Extensions/Audio/BCM2837Audio/CMakeLists.txt
+@@ -1,5 +1,6 @@
+ # Raspberry Pi 2B v1.2, 3B and 3B+: the 3.5 mm jack, PWM fed by DMA, and the HDMI output,
+-# which the VideoCore firmware plays from what it gets over VCHIQ
++# which the VideoCore firmware plays from what it gets over VCHIQ. VCHIQ also has a user
++# client, for pdmmaldec, the hardware video decoder's daemon
+ add_kext_bundle(BCM2837Audio.kext INFO_PLIST Info.plist KERNEL_PRIVATE
+     BUNDLE_IDENTIFIER org.puredarwin.kext.BCM2837Audio BUNDLE_VERSION 1.0.0)
+ set_property(TARGET BCM2837Audio.kext PROPERTY OUTPUT_NAME BCM2837Audio)
+@@ -10,12 +11,14 @@ target_sources(BCM2837Audio.kext PRIVATE
+     BCM2837PWMAudio.cpp
+     BCM2837HDMIAudio.cpp
+     BCM2837VCHIQ.cpp
++    BCM2837VCHIQUserClient.cpp
+     vchiq_arm.c
+     vchiq_core.c
++    vchiq_dev.c
+     vchiq_xnu.c
+ )
+ # Linux's files, kept as they are
+-set_source_files_properties(vchiq_arm.c vchiq_core.c vchiq_xnu.c PROPERTIES COMPILE_OPTIONS
++set_source_files_properties(vchiq_arm.c vchiq_core.c vchiq_dev.c vchiq_xnu.c PROPERTIES COMPILE_OPTIONS
+     "-Wno-unused-parameter;-Wno-unused-function;-Wno-unused-variable;-Wno-sign-compare;-Wno-missing-field-initializers")
+ target_include_directories(BCM2837Audio.kext PRIVATE
+     ${CMAKE_CURRENT_SOURCE_DIR}
+diff --git a/src/Kernel/Extensions/Audio/BCM2837Audio/Info.plist b/src/Kernel/Extensions/Audio/BCM2837Audio/Info.plist
+index 60a5cdfe..ecd660c9 100644
+--- a/src/Kernel/Extensions/Audio/BCM2837Audio/Info.plist
++++ b/src/Kernel/Extensions/Audio/BCM2837Audio/Info.plist
+@@ -57,6 +57,8 @@
+ 			<string>org.puredarwin.kext.BCM2837Audio</string>
+ 			<key>IOClass</key>
+ 			<string>BCM2837VCHIQ</string>
++			<key>IOUserClientClass</key>
++			<string>BCM2837VCHIQUserClient</string>
+ 			<key>IONameMatch</key>
+ 			<string>vchiq</string>
+ 			<key>IOProviderClass</key>
+diff --git a/src/Kernel/Extensions/CMakeLists.txt b/src/Kernel/Extensions/CMakeLists.txt
+index 05c5cec5..a092346f 100644
+--- a/src/Kernel/Extensions/CMakeLists.txt
++++ b/src/Kernel/Extensions/CMakeLists.txt
+@@ -58,6 +58,9 @@ if(PUREDARWIN_ENABLE_IOGRAPHICS_FAMILY)
+     add_subdirectory(Graphics/IOGraphicsFamily)
+ endif()
+ add_subdirectory(Graphics/IOGOPFramebuffer)
++if(PD_ENABLE_BCM2837 AND PUREDARWIN_ARM64)
++    add_subdirectory(Graphics/BCM2837Display)
++endif()
+ add_subdirectory(Graphics/PDVirtualFramebuffer)
+ add_subdirectory(VirtIO/IOVirtIOFamily)
+ add_subdirectory(VirtIO/IOVirtIOGPU)
+diff --git a/src/Kernel/Extensions/Graphics/BCM2837Display/CMakeLists.txt b/src/Kernel/Extensions/Graphics/BCM2837Display/CMakeLists.txt
+new file mode 100644
+index 00000000..312cc135
+--- /dev/null
++++ b/src/Kernel/Extensions/Graphics/BCM2837Display/CMakeLists.txt
+@@ -0,0 +1,19 @@
++# Raspberry Pi 2B v1.2, 3B and 3B+: the VideoCore's flip pair and pointer plane, on top of IOGOPFramebuffer
++add_kext_bundle(BCM2837Display.kext INFO_PLIST Info.plist KERNEL_PRIVATE
++    BUNDLE_IDENTIFIER org.puredarwin.kext.BCM2837Display BUNDLE_VERSION 1.0.0)
++set_property(TARGET BCM2837Display.kext PROPERTY OUTPUT_NAME BCM2837Display)
++
++target_sources(BCM2837Display.kext PRIVATE BCM2837Display.cpp)
++target_include_directories(BCM2837Display.kext PRIVATE
++    ${CMAKE_CURRENT_SOURCE_DIR}
++    ${CMAKE_CURRENT_SOURCE_DIR}/../IOGOPFramebuffer
++    ${CMAKE_CURRENT_SOURCE_DIR}/../IOGraphicsFamily
++    ${CMAKE_CURRENT_SOURCE_DIR}/../../Input/IOHIDFamily/IOHIDSystem
++    # BCM2837Mailbox.h
++    ${CMAKE_CURRENT_SOURCE_DIR}/../../Platform/PDArmPlatformExpert)
++target_link_libraries(BCM2837Display.kext PRIVATE xnu_kernel_private_headers)
++target_compile_options(BCM2837Display.kext PRIVATE
++    -Wno-sign-conversion -Wno-implicit-int-conversion -Wno-shorten-64-to-32 -Wno-cast-qual)
++set_property(TARGET BCM2837Display.kext PROPERTY CXX_STANDARD 14)
++add_dependencies(BCM2837Display.kext IOGOPFramebuffer.kext PDArmPlatformExpert)
++install(TARGETS BCM2837Display.kext DESTINATION System/Library/Extensions COMPONENT BaseSystem)
+diff --git a/src/Kernel/Extensions/Graphics/BCM2837Display/Info.plist b/src/Kernel/Extensions/Graphics/BCM2837Display/Info.plist
+new file mode 100644
+index 00000000..31cb06e0
+--- /dev/null
++++ b/src/Kernel/Extensions/Graphics/BCM2837Display/Info.plist
+@@ -0,0 +1,57 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
++<plist version="1.0">
++<dict>
++	<key>CFBundleDevelopmentRegion</key>
++	<string>English</string>
++	<key>CFBundleExecutable</key>
++	<string>BCM2837Display</string>
++	<key>CFBundleIdentifier</key>
++	<string>org.puredarwin.kext.BCM2837Display</string>
++	<key>CFBundleInfoDictionaryVersion</key>
++	<string>6.0</string>
++	<key>CFBundleName</key>
++	<string>BCM2837Display</string>
++	<key>CFBundlePackageType</key>
++	<string>KEXT</string>
++	<key>CFBundleShortVersionString</key>
++	<string>1.0.0</string>
++	<key>CFBundleVersion</key>
++	<string>1.0.0</string>
++	<key>IOKitPersonalities</key>
++	<dict>
++		<key>Raspberry Pi display</key>
++		<dict>
++			<key>CFBundleIdentifier</key>
++			<string>org.puredarwin.kext.BCM2837Display</string>
++			<key>IOClass</key>
++			<string>BCM2837Framebuffer</string>
++			<key>IONameMatch</key>
++			<string>framebuffer</string>
++			<key>IOProbeScore</key>
++			<integer>3000</integer>
++			<key>IOProviderClass</key>
++			<string>IOPlatformDevice</string>
++		</dict>
++	</dict>
++	<key>OSBundleLibraries</key>
++	<dict>
++		<key>com.ravynos.iokit.IOGOPFramebuffer</key>
++		<string>1.0.0</string>
++		<key>com.apple.iokit.IOGraphicsFamily</key>
++		<string>576.1</string>
++		<key>org.puredarwin.kext.PDArmPlatformExpert</key>
++		<string>1</string>
++		<key>com.apple.kpi.iokit</key>
++		<string>8.0.0</string>
++		<key>com.apple.kpi.libkern</key>
++		<string>8.0.0</string>
++		<key>com.apple.kpi.mach</key>
++		<string>8.0.0</string>
++		<key>com.apple.kpi.private</key>
++		<string>8.0.0</string>
++		<key>com.apple.kpi.unsupported</key>
++		<string>8.0.0</string>
++	</dict>
++</dict>
++</plist>
+diff --git a/src/Kernel/Extensions/Graphics/IOGOPFramebuffer/IOGOPFramebuffer.h b/src/Kernel/Extensions/Graphics/IOGOPFramebuffer/IOGOPFramebuffer.h
+index d3457f47..b198bb0f 100644
+--- a/src/Kernel/Extensions/Graphics/IOGOPFramebuffer/IOGOPFramebuffer.h
++++ b/src/Kernel/Extensions/Graphics/IOGOPFramebuffer/IOGOPFramebuffer.h
+@@ -7,7 +7,7 @@ class IOGOPFramebuffer : public IOFramebuffer
+ {
+     OSDeclareDefaultStructors(IOGOPFramebuffer);
+ 
+-private:
++protected:
+     void   *fbBase;
+     UInt32  width;
+     UInt32  height;
+diff --git a/src/Kernel/xnu/pexpert/arm/pe_serial.c b/src/Kernel/xnu/pexpert/arm/pe_serial.c
+index a9d89201..74fcc05d 100644
+--- a/src/Kernel/xnu/pexpert/arm/pe_serial.c
++++ b/src/Kernel/xnu/pexpert/arm/pe_serial.c
+@@ -810,7 +810,15 @@ bcm2837_miniuart_init(void)
+     if (divisor == 0 || divisor > 0x10000u) {
+         panic("BCM2837 mini-UART baud divisor out of range");
+     }
+-    bcm2837_miniuart_write(BCM2837_AUX_MU_BAUD, divisor - 1u);
++    /*
++     * The firmware (enable_uart=1) already set 115200 for the core clock it
++     * chose: 250 MHz on the Pi 2, 400 MHz on the 3B and 3B+. Its divisor is
++     * right on all of them, the computed one only where nobody set any.
++     */
++    uint32_t firmware_divisor = bcm2837_miniuart_read(BCM2837_AUX_MU_BAUD) & 0xffffu;
++    if (firmware_divisor == 0) {
++        bcm2837_miniuart_write(BCM2837_AUX_MU_BAUD, divisor - 1u);
++    }
+     bcm2837_miniuart_write(BCM2837_AUX_MU_CNTL, 3);
+ }
+ 
+diff --git a/src/ThirdParty/neuswc/libswc/fb.c b/src/ThirdParty/neuswc/libswc/fb.c
+index f7e72035..4ca92378 100644
+--- a/src/ThirdParty/neuswc/libswc/fb.c
++++ b/src/ThirdParty/neuswc/libswc/fb.c
+@@ -72,15 +72,14 @@ static uint8_t fb_cursor_image[64 * 64 * 4];
+ static uint32_t fb_cursor_width, fb_cursor_height;
+ static uint32_t fb_cursor_hotspot_x, fb_cursor_hotspot_y;
+ 
+-bool
+-fb_hardware_cursor_active(void)
++static bool
++virgl_cursor_active(void)
+ {
+ 	return fb_cursor_connection && fb_cursor_image_active;
+ }
+ 
+-bool
+-fb_set_hardware_cursor(struct wld_buffer *buffer, int32_t hotspot_x,
+-                       int32_t hotspot_y)
++static bool
++virgl_cursor_set(struct wld_buffer *buffer, int32_t hotspot_x, int32_t hotspot_y)
+ {
+ 	struct wld_buffer *cursor;
+ 	int result;
+@@ -150,9 +149,8 @@ failure:
+ 	return false;
+ }
+ 
+-void
+-fb_move_hardware_cursor(int32_t x, int32_t y, int32_t hotspot_x,
+-                        int32_t hotspot_y)
++static void
++virgl_cursor_move(int32_t x, int32_t y, int32_t hotspot_x, int32_t hotspot_y)
+ {
+ 	int64_t px, py;
+ 
+@@ -188,87 +186,130 @@ failure:
+ 	fb_cursor_has_image = false;
+ 	fb_cursor_width = fb_cursor_height = 0;
+ }
+-#elif defined(ENABLE_DARWIN_FB)
+-// the presenter's hardware cursor (PDDRMFramebuffer): the kernel clips it to the first display and
++#endif
++
++#ifdef ENABLE_DARWIN_FB
++// the presenter's hardware cursor (PDDRMFramebuffer, BCM2837Framebuffer): the kernel clips it to the first display and
+ // moves it at the next vblank, so a pointer move repaints nothing
+ #define FB_CURSOR_MAX 64
+-static bool fb_cursor_failed, fb_cursor_has_image;
+-static uint32_t fb_cursor_pixels[FB_CURSOR_MAX * FB_CURSOR_MAX];
++static bool presenter_failed, presenter_has_image;
++static uint32_t presenter_pixels[FB_CURSOR_MAX * FB_CURSOR_MAX];
+ 
+ static void
+-fb_cursor_give_up(void)
++presenter_give_up(void)
+ {
+ 	fprintf(stderr, "neuswc: presenter hardware cursor unavailable; using software cursor\n");
+-	if (fb_cursor_has_image)
++	if (presenter_has_image)
+ 		(void)framebuffer_cursor_image(NULL, 0, 0);
+-	fb_cursor_failed = true;
+-	fb_cursor_has_image = false;
++	presenter_failed = true;
++	presenter_has_image = false;
+ }
+ 
+-bool
+-fb_hardware_cursor_active(void)
++static bool
++presenter_cursor_active(void)
+ {
+-	return !fb_cursor_failed && fb_cursor_has_image;
++	return !presenter_failed && presenter_has_image;
+ }
+ 
+-bool
+-fb_set_hardware_cursor(struct wld_buffer *buffer, int32_t hotspot_x,
+-                       int32_t hotspot_y)
++static bool
++presenter_cursor_set(struct wld_buffer *buffer)
+ {
+-	(void)hotspot_x;
+-	(void)hotspot_y;
+-	if (fb_cursor_failed)
++	if (presenter_failed)
+ 		return false;
+ 	// the presenter shows it on the first display only, the others draw it themselves
+ 	if (framebuffer_extra_count() > 0) {
+-		fb_cursor_give_up();
++		presenter_give_up();
+ 		return false;
+ 	}
+ 	if (!buffer || fb_cursor_hidden) {
+-		if (fb_cursor_has_image && !framebuffer_cursor_image(NULL, 0, 0)) {
+-			fb_cursor_give_up();
++		if (presenter_has_image && !framebuffer_cursor_image(NULL, 0, 0)) {
++			presenter_give_up();
+ 			return false;
+ 		}
+-		fb_cursor_has_image = false;
++		presenter_has_image = false;
+ 		return true;
+ 	}
+ 	// too large for the presenter: this image is drawn in software, a later one may fit
+ 	if (fb_cursor_relative || buffer->width == 0 || buffer->height == 0 || buffer->width > FB_CURSOR_MAX ||
+ 	    buffer->height > FB_CURSOR_MAX || buffer->pitch < buffer->width * 4 ||
+ 	    !wld_map(buffer)) {
+-		if (fb_cursor_has_image)
++		if (presenter_has_image)
+ 			(void)framebuffer_cursor_image(NULL, 0, 0);
+-		fb_cursor_has_image = false;
++		presenter_has_image = false;
+ 		return false;
+ 	}
+ 	if (!buffer->map) {
+ 		wld_unmap(buffer);
+-		if (fb_cursor_has_image)
++		if (presenter_has_image)
+ 			(void)framebuffer_cursor_image(NULL, 0, 0);
+-		fb_cursor_has_image = false;
++		presenter_has_image = false;
+ 		return false;
+ 	}
+ 	for (uint32_t y = 0; y < buffer->height; y++)
+-		memcpy(fb_cursor_pixels + (size_t)y * buffer->width,
++		memcpy(presenter_pixels + (size_t)y * buffer->width,
+ 		       (uint8_t *)buffer->map + (size_t)y * buffer->pitch,
+ 		       (size_t)buffer->width * 4);
+ 	wld_unmap(buffer);
+-	if (!framebuffer_cursor_image(fb_cursor_pixels, buffer->width, buffer->height)) {
+-		fb_cursor_give_up();
++	if (!framebuffer_cursor_image(presenter_pixels, buffer->width, buffer->height)) {
++		presenter_give_up();
+ 		return false;
+ 	}
+-	fb_cursor_has_image = true;
++	presenter_has_image = true;
+ 	return true;
+ }
+ 
++static void
++presenter_cursor_move(int32_t x, int32_t y)
++{
++	if (presenter_cursor_active() && !framebuffer_cursor_move(x, y))
++		presenter_give_up();
++}
++#endif
++
++#if defined(PD_VIRTIO_CURSOR) || defined(ENABLE_DARWIN_FB)
++// VirtIOGPU's cursor queue where there is one, else the display's presenter
++bool
++fb_hardware_cursor_active(void)
++{
++#ifdef PD_VIRTIO_CURSOR
++	if (fb_cursor_connection)
++		return virgl_cursor_active();
++#endif
++#ifdef ENABLE_DARWIN_FB
++	return presenter_cursor_active();
++#else
++	return false;
++#endif
++}
++
++bool
++fb_set_hardware_cursor(struct wld_buffer *buffer, int32_t hotspot_x,
++                       int32_t hotspot_y)
++{
++#ifdef PD_VIRTIO_CURSOR
++	if (fb_cursor_connection)
++		return virgl_cursor_set(buffer, hotspot_x, hotspot_y);
++#endif
++#ifdef ENABLE_DARWIN_FB
++	return presenter_cursor_set(buffer);
++#else
++	return false;
++#endif
++}
++
+ void
+ fb_move_hardware_cursor(int32_t x, int32_t y, int32_t hotspot_x,
+                         int32_t hotspot_y)
+ {
+-	(void)hotspot_x;
+-	(void)hotspot_y;
+-	if (fb_hardware_cursor_active() && !framebuffer_cursor_move(x, y))
+-		fb_cursor_give_up();
++#ifdef PD_VIRTIO_CURSOR
++	if (fb_cursor_connection) {
++		virgl_cursor_move(x, y, hotspot_x, hotspot_y);
++		return;
++	}
++#endif
++#ifdef ENABLE_DARWIN_FB
++	presenter_cursor_move(x, y);
++#endif
+ }
+ #endif
+ 
+@@ -764,6 +805,9 @@ fb_display_mode_changed(uint32_t mode_id)
+ #ifdef __PUREDARWIN__
+ static void gpu_try_flip_pair(void);
+ #endif
++#ifdef ENABLE_DARWIN_FB
++static void direct_owe_all(void);
++#endif
+ 
+ // the backend switches first, then the composition buffer follows its new size
+ bool
+@@ -791,6 +835,9 @@ fb_set_mode(uint32_t mode_id)
+ 	free(swc_fb.pixels);
+ 	swc_fb.pixels = pixels;
+ 	swc_fb.pitch = (size_t)swc_fb.width * sizeof(*swc_fb.pixels);
++#ifdef ENABLE_DARWIN_FB
++	direct_owe_all();
++#endif
+ 	return true;
+ }
+ 
+@@ -1326,6 +1373,111 @@ fb_present_extra(int i, struct wld_buffer *buffer, int32_t origin_x, int32_t ori
+ 	return framebuffer_extra_present(i, extra[i].pixels, extra[i].pitch, width, height);
+ }
+ 
++#ifdef ENABLE_DARWIN_FB
++// a framebuffer that is plain memory takes the composited frame without a copy in between: only the
++// damaged rectangles are written, once, and the display's memory is never read. The composited buffer
++// already is the previous frame, so nothing has to be compared either
++static struct {
++	bool started, late;
++	// what each scanout buffer still lacks
++	pixman_region32_t owed[2];
++} direct;
++
++static void
++direct_owe_all(void)
++{
++	for (int i = 0; i < 2; i++) {
++		if (direct.started)
++			pixman_region32_fini(&direct.owed[i]);
++		pixman_region32_init_rect(&direct.owed[i], 0, 0, swc_fb.width, swc_fb.height);
++	}
++	direct.started = true;
++}
++
++// pixels x1 to x2 of row y, with the cursor over them
++static void
++direct_span(uint32_t *row, const uint32_t *source, int32_t x1, int32_t x2, int32_t y, struct wld_buffer *cursor,
++            int32_t cursor_x, int32_t cursor_y)
++{
++	int32_t from = x2, to = x2;
++
++	if (cursor && y >= cursor_y && y < cursor_y + (int32_t)cursor->height) {
++		from = MIN(MAX(cursor_x, x1), x2);
++		to = MAX(MIN(cursor_x + (int32_t)cursor->width, x2), from);
++	}
++	if (from > x1)
++		memcpy(row + x1, source + x1, (size_t)(from - x1) * 4);
++	while (from < to) {
++		uint32_t mixed[64];
++		const uint32_t *over = (const uint32_t *)((uint8_t *)cursor->map + (size_t)(y - cursor_y) * cursor->pitch) +
++		                       (from - cursor_x);
++		int32_t n = MIN(to - from, 64);
++
++		for (int32_t i = 0; i < n; i++)
++			mixed[i] = blend(source[from + i], over[i]);
++		memcpy(row + from, mixed, (size_t)n * 4);
++		from += n;
++	}
++	if (to < x2)
++		memcpy(row + to, source + to, (size_t)(x2 - to) * 4);
++}
++
++// false when the frame has to go the other way; copied is what was written, in pixels
++static bool
++direct_present(struct wld_buffer *buffer, struct wld_buffer *cursor, int32_t cursor_x, int32_t cursor_y,
++               pixman_region32_t *damage, unsigned long long *copied)
++{
++	bool fresh = pixman_region32_not_empty(damage);
++
++	*copied = 0;
++	if (!direct.started)
++		direct_owe_all();
++	for (int i = 0; i < 2; i++)
++		pixman_region32_union(&direct.owed[i], &direct.owed[i], damage);
++	// what the buffer off screen lacks is already in the one on screen
++	if (!fresh && !direct.late)
++		return true;
++
++	for (int tries = 0; tries < 2; tries++) {
++		uint32_t pitch;
++		bool pair;
++		int index, nboxes;
++		uint8_t *base = framebuffer_direct_buffer(&index, &pitch, &pair);
++
++		if (!base)
++			return false;
++		if (pair && framebuffer_acquire_back(index) == 0) {
++			direct.late = true;
++			gpu_retry_flip_later();
++			return true;
++		}
++		pixman_box32_t *boxes = pixman_region32_rectangles(&direct.owed[index], &nboxes);
++
++		for (int i = 0; i < nboxes; i++) {
++			for (int32_t y = boxes[i].y1; y < boxes[i].y2; y++)
++				direct_span((uint32_t *)(base + (size_t)y * pitch),
++				            (const uint32_t *)((uint8_t *)buffer->map + (size_t)y * buffer->pitch),
++				            boxes[i].x1, boxes[i].x2, y, cursor, cursor_x, cursor_y);
++			*copied += (unsigned long long)(boxes[i].x2 - boxes[i].x1) * (boxes[i].y2 - boxes[i].y1);
++		}
++		framebuffer_direct_written();
++		if (!pair || framebuffer_flip(index)) {
++			pixman_region32_clear(&direct.owed[index]);
++			direct.late = false;
++			return true;
++		}
++		// a refused flip: the driver went back to one buffer, or the display was relit
++		uint32_t width = swc_fb.width, height = swc_fb.height;
++		if (!framebuffer_reattach(&swc_fb))
++			return false;
++		if (swc_fb.width != width || swc_fb.height != height)
++			return false;
++		direct_owe_all();
++	}
++	return false;
++}
++#endif
++
+ bool
+ fb_present(struct wld_buffer *buffer, int32_t origin_x, int32_t origin_y)
+ {
+@@ -1408,6 +1560,28 @@ fb_present(struct wld_buffer *buffer, int32_t origin_x, int32_t origin_y)
+ 		fb_damage.cursor_w = cursor->width, fb_damage.cursor_h = cursor->height;
+ 	}
+ 
++#ifdef ENABLE_DARWIN_FB
++	if (width == swc_fb.width && height == swc_fb.height && framebuffer_direct_available()) {
++		unsigned long long written;
++
++		if (direct_present(buffer, cursor_mapped ? cursor : NULL, cursor_x, cursor_y, &copy, &written)) {
++			pixman_region32_fini(&copy);
++			if (cursor_mapped)
++				wld_unmap(cursor);
++			wld_unmap(buffer);
++			fb_stats_add(written, &present_start);
++			return true;
++		}
++		// the other path starts from nothing: every row, both buffers
++		width = MIN(buffer->width, swc_fb.width);
++		height = MIN(buffer->height, swc_fb.height);
++		partial = false;
++		pixman_region32_fini(&copy);
++		pixman_region32_init_rect(&copy, 0, 0, width, height);
++		direct_owe_all();
++	}
++#endif
++
+ 	int nboxes;
+ 	pixman_box32_t *boxes = pixman_region32_rectangles(&copy, &nboxes);
+ 	pixman_box32_t *extents = pixman_region32_extents(&copy);
+diff --git a/src/ThirdParty/neuswc/libswc/fb.h b/src/ThirdParty/neuswc/libswc/fb.h
+index 24590afc..5a2cdfcc 100644
+--- a/src/ThirdParty/neuswc/libswc/fb.h
++++ b/src/ThirdParty/neuswc/libswc/fb.h
+@@ -74,6 +74,10 @@ int framebuffer_acquire_back(int index);
+ void framebuffer_cancel_back(int index);
+ #endif
+ bool framebuffer_flip(int index);
++// a framebuffer that is plain memory: where the next frame goes, one of a flip pair or the only one
++bool framebuffer_direct_available(void);
++uint8_t *framebuffer_direct_buffer(int *index, uint32_t *pitch, bool *pair);
++void framebuffer_direct_written(void);
+ bool framebuffer_reattach(struct swc_fb *fb);
+ // the displays past the first, each its own framebuffer, frames copied in on the cpu
+ int framebuffer_extra_count(void);
+diff --git a/src/ThirdParty/neuswc/libswc/fb_darwin.c b/src/ThirdParty/neuswc/libswc/fb_darwin.c
+index b00c6d14..c8589a7d 100644
+--- a/src/ThirdParty/neuswc/libswc/fb_darwin.c
++++ b/src/ThirdParty/neuswc/libswc/fb_darwin.c
+@@ -90,6 +90,8 @@ static struct {
+ 	bool previous_buffer_valid[2];
+ 	bool fileport_presenter;
+ 	bool clean_cpu_scanout;
++	// the aperture and the flip pair are memory the display reads by itself
++	bool plain_memory;
+ 	int front;
+ } darwin_fb;
+ 
+@@ -126,9 +128,12 @@ open_presenter(struct swc_fb *fb)
+ 	}
+ 	if (IOConnectCallScalarMethod(darwin_fb.presenter, kPresenterGetInfo, NULL, 0,
+ 	                              info, &count) != KERN_SUCCESS || count < 4 ||
+-	    info[0] != fb->width || info[1] != fb->height || info[3] < 2)
++	    info[0] != fb->width || info[1] != fb->height || info[3] < 1)
+ 		goto fail;
+ 	darwin_fb.front = 0;
++	// one buffer: the presenter stays for its hardware cursor, frames go to the aperture
++	if (info[3] < 2)
++		return;
+ 	for (i = 0; i < 2; i++) {
+ 		if (IOConnectMapMemory64(darwin_fb.presenter, i, mach_task_self(),
+ 		                         &darwin_fb.buffers[i], &darwin_fb.buffer_lengths[i],
+@@ -841,6 +846,7 @@ framebuffer_initialize(struct swc_fb *fb)
+ 		io_name_t name = "";
+ 		IOObjectGetClass(darwin_fb.service, name);
+ 		darwin_fb.clean_cpu_scanout = !strcmp(name, "PDDRMFramebufferMsm");
++		darwin_fb.plain_memory = !strcmp(name, "BCM2837Framebuffer") || !strcmp(name, "IOGOPFramebuffer");
+ 		fb_note("neuswc: drawing to %s\n", name);
+ 	}
+ 	if (darwin_fb.service == IO_OBJECT_NULL) {
+@@ -1378,6 +1384,37 @@ framebuffer_flip(int index)
+ 	return true;
+ }
+ 
++bool
++framebuffer_direct_available(void)
++{
++	return darwin_fb.plain_memory && darwin_fb.bits_per_pixel == 32 && darwin_fb.memory &&
++	       getenv("SWC_COPY_PRESENT") == NULL;
++}
++
++uint8_t *
++framebuffer_direct_buffer(int *index, uint32_t *pitch, bool *pair)
++{
++	if (!framebuffer_direct_available())
++		return NULL;
++	*pair = darwin_fb.buffers[0] && darwin_fb.buffers[1];
++	*index = *pair ? 1 - darwin_fb.front : 0;
++	*pitch = darwin_fb.pitch;
++	// the other path's copies of the frame no longer match
++	darwin_fb.previous_valid = false;
++	return (uint8_t *)(uintptr_t)(*pair ? darwin_fb.buffers[*index] : darwin_fb.memory);
++}
++
++// drains the write-combined stores, before a flip or the next frame
++void
++framebuffer_direct_written(void)
++{
++#if defined(__aarch64__) || defined(__arm64__)
++	__asm__ volatile("dsb sy" ::: "memory");
++#else
++	__sync_synchronize();
++#endif
++}
++
+ // tells the host which part of the scanned out resource changed
+ bool
+ framebuffer_present_rect(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+diff --git a/src/ThirdParty/neuswc/libswc/window.c b/src/ThirdParty/neuswc/libswc/window.c
+index 6c0a8432..3d63b7e7 100644
+--- a/src/ThirdParty/neuswc/libswc/window.c
++++ b/src/ThirdParty/neuswc/libswc/window.c
+@@ -298,6 +298,9 @@ swc_window_focus(struct swc_window *base)
+ 	}
+ 	if (old && old->window && old->window->impl->unfocus) {
+ 		old->window->impl->unfocus(old->window);
++		// it was above the bars and goes back among the windows, under the one that takes over
++		if (window && old->window->mode == WINDOW_MODE_FULLSCREEN)
++			raise_window(new);
+ 	}
+ 
+ 	keyboard_set_focus(swc.seat->keyboard, new);
+diff --git a/src/ThirdParty/neuswc/libswc/xdg_shell.c b/src/ThirdParty/neuswc/libswc/xdg_shell.c
+index 8a79a700..fca96c60 100644
+--- a/src/ThirdParty/neuswc/libswc/xdg_shell.c
++++ b/src/ThirdParty/neuswc/libswc/xdg_shell.c
+@@ -24,6 +24,7 @@
+ #include "xdg_shell.h"
+ #include "compositor.h"
+ #include "internal.h"
++#include "keyboard.h"
+ #include "screen.h"
+ #include "seat.h"
+ #include "surface.h"
+@@ -307,6 +308,16 @@ configure(struct window *window, uint32_t width, uint32_t height)
+ 	    send_configure(toplevel, width, height);
+ }
+ 
++// a full screen window covers the bars while it has the focus, as xwm.c does for X11's
++static void
++layer_fullscreen(struct window *window, bool covers)
++{
++	uint32_t layer = covers ? STACK_LAYER_OVERLAY : STACK_LAYER_NORMAL;
++
++	if (window->view->stack_layer != layer)
++		compositor_view_set_stack_layer(window->view, layer, true);
++}
++
+ static void
+ focus(struct window *window)
+ {
+@@ -314,6 +325,7 @@ focus(struct window *window)
+ 	uint32_t width = window->view->base.geometry.width;
+ 	uint32_t height = window->view->base.geometry.height;
+ 
++	layer_fullscreen(window, window->mode == WINDOW_MODE_FULLSCREEN);
+ 	add_state(toplevel, XDG_TOPLEVEL_STATE_ACTIVATED);
+ 	// the view still has the old size until the client commits, sending it would undo the client's choice
+ 	if (toplevel->client_sized && window->mode == WINDOW_MODE_STACKED)
+@@ -330,6 +342,7 @@ unfocus(struct window *window)
+ 	uint32_t width = window->view->base.geometry.width;
+ 	uint32_t height = window->view->base.geometry.height;
+ 
++	layer_fullscreen(window, false);
+ 	remove_state(toplevel, XDG_TOPLEVEL_STATE_ACTIVATED);
+ 	// the view still has the old size until the client commits, sending it would undo the client's choice
+ 	if (toplevel->client_sized && window->mode == WINDOW_MODE_STACKED)
+@@ -369,6 +382,8 @@ set_mode(struct window *window, unsigned mode)
+ 		break;
+ 	}
+ 
++	// called before the mode changes
++	layer_fullscreen(window, mode == WINDOW_MODE_FULLSCREEN && swc.seat->keyboard->focus.view == window->view);
+ 	send_configure(toplevel, -1, -1);
+ }
+ 
+diff --git a/src/Userspace/Argon/ICON-CREDITS b/src/Userspace/Argon/ICON-CREDITS
+index d5a4bd72..603dc1cc 100644
+--- a/src/Userspace/Argon/ICON-CREDITS
++++ b/src/Userspace/Argon/ICON-CREDITS
+@@ -67,6 +67,7 @@ Settings/Resources/symbolic/volume.svg       status/scalable/audio-volume-high-s
+ Settings/Resources/symbolic/wifi.svg         status/scalable/network-wireless-connected-symbolic.svg  (changed)
+ Terminal/Resources/terminal.svg              scalable/org.gnome.Terminal.svg  (changed)
+ TextEditor/Resources/texteditor.svg          scalable/org.gnome.gedit.svg
++VideoPlayer/Resources/videoplayer.svg        scalable/org.gnome.Totem.svg
+ 
+ Not from Trenta Icons. The PureDarwin beak logo by Kevin Doyle (@KevDoy), derived from Hexley,
+ used with Jon Hooper's permission. At Kevin Doyle's choice the logo is under the same terms as

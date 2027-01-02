@@ -350,6 +350,27 @@ Os programas da imagem já pediam estas funções, e o kernel não respondia. O 
 
 Ainda sem prova física. No emulador não existem relógio variável, HDMI nem câmera.
 
+### 9.18 Tela e vídeo pelo VideoCore
+
+Nos três modelos. O detalhe do caminho está em [<kbd>vídeo</kbd>](video-decode.md).
+
+| Etiqueta | Problema | Solução | Referência |
+|---|---|---|---|
+| `TELA` | O compositor desenhava em memória comum e copiava para a tela; a imagem podia aparecer cortada | `BCM2837Display` oferece dois quadros na memória da tela. O compositor desenha no que está escondido, e o firmware troca no retraço | `iokit/BCM2837Display`; tags `SET_VIRTUAL_OFFSET` e `SET_PLANE` do firmware |
+| `TELA` | Cada movimento do mouse redesenhava o que estava embaixo do ponteiro | O ponteiro é um plano do chip. Sem resposta do firmware, o compositor volta a desenhá-lo | idem |
+| `TELA` | `pixman` compilada sem otimização | Compilada com otimização | `nix/pkgs/x11/xvfb-pixman.nix`, no patch de vídeo |
+| `RELOGIO` | O relógio da CPU podia ficar baixo antes de o sistema subir | `force_turbo=1`, sem aumento de tensão. O relógio central fica fixo por placa (250 MHz no Pi 2, 400 no Pi 3), porque a serial e o cartão dependem dele | `config.txt`; documentação do Raspberry Pi |
+| `VIDEO` | Nenhum programa abria vídeo, e o VCHIQ só servia ao som | Cliente do driver para programas, serviço `pdmmaldec`, FFmpeg e Video Player | `overlay/video` |
+| `VIDEO` | O chip pode falhar ou não existir | O Video Player passa para a CPU sem parar o vídeo | `PDMovie.m`; `tools/tests/video/run.sh` |
+| `VIDEO` | 1080p em tela cheia com cópia fica aquém no Pi 3 real (142 de 300 quadros) | Em tela cheia, os quadros vão do decodificador para uma camada do próprio chip, e a barra do Video Player para outra acima dela. Se a camada falhar, o vídeo volta para a janela | `backend_mmal.c`, `pdvideod_layer.h`, `PDMovie.m`; histórico do Git, `09e658c` |
+| `VIDEO` | No fim do arquivo, o serviço esperava os últimos quadros (até 28) sem devolver os que já tinha. O chip ficava sem espaço e eles se perdiam | O fim é pedido em etapas, e cada etapa entrega o que há | `backend_mmal.c`, `be_drain` |
+| `TELA` | Em tela cheia, a barra de menus e o Dock ficavam por cima do vídeo. O compositor só punha acima deles as janelas do X11 | A janela em tela cheia dos aplicativos do sistema cobre a barra e o Dock enquanto está em uso, e volta ao lugar quando outra janela passa a ser usada. O teste confere a imagem nas duas faixas | `neuswc`, `libswc/xdg_shell.c` e `window.c`, no patch de vídeo |
+| `TESTE` | O script de montagem deixava a cópia do PureDarwin alterada depois de um erro, e a montagem seguinte parava | A limpeza devolve os patches na ordem inversa com o índice do Git em dia | `tools/build_puredarwin2026_rpi3_boot.sh` |
+| `VIDEO` | `pdvideotest` exigia quadros idênticos aos da CPU. O chip de um Pi 3 real difere em 1 em alguns pontos, e a placa boa seria dada como defeituosa | Diferença de até 1 é aceita, e quadros perdidos no fim são contados à parte | Histórico do Git, `29d995c`, `hwdec_compare.c` |
+| `TESTE` | O teste de partida esperava na serial do kernel uma linha que o carregador escreve na outra serial, e não terminava | A linha é lida na saída do carregador | `tools/qemu_boot_test.py` |
+
+Ainda sem prova física: troca no retraço, plano do ponteiro, H.264 pelo chip e camada em tela cheia não existem no emulador.
+
 ### 9.19 Releitura de 2027-01-02: manuais que não abriam antes e o sistema antigo
 
 Pedidos, anotações, links e o histórico do sistema antigo (XNU 7195), que rodou em uma placa real, foram relidos e comparados com o código atual.
