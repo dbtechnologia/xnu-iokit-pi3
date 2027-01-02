@@ -108,7 +108,7 @@ def prove(guest, stage, timeout):
 def test(guest, args, boot_to_shell, started):
     timeout = args.timeout
     boot_to_shell(guest, timeout)
-    root = re.compile(rb"\n\S*disk0s2 +(\d+) +(\d+)")
+    root = re.compile(rb"\n\S+ +(\d+) +\d+ +\d+ +\d+%[^\n]* /\r*\n")  # df calls the disk "root_device"
     size = int(guest.run("root partition's size", "df -k /", root).group(1))
     print(f"     root file system: {size >> 10} MiB of a card of {CARD >> 20} MiB", flush=True)
     if size < (CARD >> 10) * 0.93:

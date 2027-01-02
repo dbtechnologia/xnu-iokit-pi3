@@ -20,31 +20,58 @@ let
   t = de: para: { inherit de para; };
   prefixo = t "--prefix=/usr" "--prefix=${P}";
 
-  nano = pd.nano.overrideAttrs (o: {
+  # Quase toda receita passa CFLAGS sem -O, e o clang compila então sem otimizar nada (auditoria, 9.16). O compilador
+  # daqui começa por -O2; uma opção da própria receita vem depois e vale mais
+  compilador = pkgs.runCommand "pacote-toolchain-o2" { } ''
+    mkdir -p $out/bin
+    for f in ${pd.darwinCrossToolchain}/bin/*; do ln -s "$f" $out/bin/; done
+    for c in clang clang++; do
+      n=arm64-apple-darwin20.4-$c
+      rm $out/bin/$n
+      printf '%s\n' '#!${pkgs.runtimeShell}' "exec ${pd.darwinCrossToolchain}/bin/$n -O2 -fno-strict-aliasing \"\$@\"" > $out/bin/$n
+      chmod 555 $out/bin/$n
+    done
+  '';
+  # Os programas, e as bibliotecas que eles ligam dentro de si, feitos por ele. O resto do conjunto fica como está
+  rapidos = [
+    "nano" "less" "htop" "vim" "git" "curl" "openssh" "python"
+    "zlib" "libffi" "bzip2" "xz" "sqlite" "libeditStatic" "ncurses" "openssl" "opensslThreads"
+  ];
+  # Estes quatro chegam prontos ao conjunto, com as bibliotecas já escolhidas
+  feitos = f: let t = { darwinCrossToolchain = compilador; }; in {
+    sqlite = pd.sqlite.override t;
+    opensslThreads = pd.opensslThreads.override t;
+    curl = pd.curl.override (t // { inherit (f) openssl zlib; });
+    git = pd.git.override (t // { inherit (f) openssl zlib curl; });
+  };
+  pdRapido = pd.overrideScope (f: _: removeAttrs pd (rapidos ++ [ "callPackage" "newScope" "overrideScope" "packages" ])
+    // { darwinCrossToolchain = compilador; } // feitos f);
+
+  nano = pdRapido.nano.overrideAttrs (o: {
     configurePhase = troca [ (t "--prefix=$out" "--prefix=${P}") ] o.configurePhase;
     installPhase = troca [ (t "make install" "make install DESTDIR=$out") ] o.installPhase;
   });
-  less = pd.less.overrideAttrs (o: {
+  less = pdRapido.less.overrideAttrs (o: {
     configurePhase = troca [ prefixo ] o.configurePhase;
     installPhase = troca [ (t "$out/usr/" "$out${P}/") ] o.installPhase;
   });
-  htop = pd.htop.overrideAttrs (o: { configurePhase = troca [ prefixo ] o.configurePhase; });
-  vim = pd.vim.overrideAttrs (o: {
+  htop = pdRapido.htop.overrideAttrs (o: { configurePhase = troca [ prefixo ] o.configurePhase; });
+  vim = pdRapido.vim.overrideAttrs (o: {
     configurePhase = troca [ prefixo ] o.configurePhase;
     installPhase = troca [ (t "$out/usr/" "$out${P}/") ] o.installPhase;
   });
-  git = pd.git.overrideAttrs (o:
+  git = pdRapido.git.overrideAttrs (o:
     let mk = troca [ (t "prefix=/usr" "prefix=${P} INSTALL_SYMLINKS=YesPlease DEFAULT_EDITOR=nano") ]; in {
       buildPhase = mk o.buildPhase;
       installPhase = mk o.installPhase;
     });
   # a biblioteca continua a do sistema de receitas, aqui só o comando
-  curl = pd.curl.overrideAttrs (o: {
+  curl = pdRapido.curl.overrideAttrs (o: {
     configurePhase = troca [ (t "--prefix=$out" "--prefix=${P}") ] o.configurePhase;
     installPhase = "runHook preInstall\nmake install DESTDIR=$out\nrm -r $out${P}/lib $out${P}/include $out${P}/bin/curl-config\nrunHook postInstall\n";
   });
   # só o lado de quem conecta: ligar um servidor é uma escolha à parte, não efeito de instalar o ssh
-  openssh = pd.openssh.overrideAttrs (o: {
+  openssh = pdRapido.openssh.overrideAttrs (o: {
     configurePhase = troca [
       prefixo (t "--bindir=/bin" "--bindir=${P}/bin") (t "--sbindir=/sbin" "--sbindir=${P}/sbin")
       (t "--libexecdir=/libexec" "--libexecdir=${P}/libexec") (t "--sysconfdir=/etc/ssh" "--sysconfdir=${P}/etc/ssh")
@@ -60,7 +87,7 @@ let
       runHook postInstall
     '';
   });
-  python = pd.python.overrideAttrs (o: {
+  python = pdRapido.python.overrideAttrs (o: {
     configurePhase = troca [ prefixo ] o.configurePhase;
     installPhase = troca [ (t "$out/usr/" "$out${P}/") (t "#!/usr/bin/python3" "#!${P}/bin/python3") ] o.installPhase + ''
       # o que só serve para compilar extensões contra um Python estático
@@ -121,11 +148,13 @@ let
     ${lib.concatMapStrings (d: "um ${d.pname} ${d.src}\n") (dentro.${nome} or [ ])}
     touch $out
   '';
+  # uma que continuasse igual à do PureDarwin não teria passado pelo compilador daqui
+  iguais = lib.filter (n: pdRapido.${n}.drvPath == pd.${n}.drvPath) rapidos;
   fontes = lib.filterAttrs (n: _: n != "linux") (lib.mapAttrs (_: d: d.src) principais);
 in
 principais // {
   # tudo o que empacotar.py lê: raizes/NOME, versoes.json e as fontes que as licenças mandam oferecer
-  tudo = pkgs.runCommand "pacote-tudo" { } ''
+  tudo = if iguais != [ ] then throw "sem otimização: ${toString iguais}" else pkgs.runCommand "pacote-tudo" { } ''
     mkdir -p $out/raizes $out/fontes
     ${lib.concatStrings (lib.mapAttrsToList (n: d: ''
       cp -r ${d} $out/raizes/${n}; chmod -R u+w $out/raizes/${n}

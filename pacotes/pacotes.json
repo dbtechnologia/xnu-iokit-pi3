@@ -1,11 +1,11 @@
 [
- {"nome": "nano", "revisao": 1, "licenca": "GPL-3.0-or-later", "descricao": "Editor de texto simples"},
- {"nome": "vim", "revisao": 1, "licenca": "Vim", "descricao": "Editor de texto avançado"},
- {"nome": "less", "revisao": 1, "licenca": "BSD-2-Clause (Less License)", "descricao": "Leitor de textos longos, página a página"},
- {"nome": "htop", "revisao": 1, "licenca": "GPL-2.0-only", "descricao": "Monitor de processos, memória e processador"},
- {"nome": "git", "revisao": 1, "precisa": ["less", "nano"], "licenca": "GPL-2.0-only", "descricao": "Controle de versões de código"},
- {"nome": "curl", "revisao": 1, "licenca": "curl", "descricao": "Baixa e envia arquivos pela internet"},
- {"nome": "openssh", "revisao": 1, "licenca": "BSD-2-Clause", "descricao": "Acesso seguro a outros computadores: ssh, scp e sftp"},
- {"nome": "python", "revisao": 1, "licenca": "PSF-2.0", "descricao": "Linguagem Python 3, com pip"},
+ {"nome": "nano", "revisao": 2, "licenca": "GPL-3.0-or-later", "descricao": "Editor de texto simples"},
+ {"nome": "vim", "revisao": 2, "licenca": "Vim", "descricao": "Editor de texto avançado"},
+ {"nome": "less", "revisao": 2, "licenca": "BSD-2-Clause (Less License)", "descricao": "Leitor de textos longos, página a página"},
+ {"nome": "htop", "revisao": 2, "licenca": "GPL-2.0-only", "descricao": "Monitor de processos, memória e processador"},
+ {"nome": "git", "revisao": 2, "precisa": ["less", "nano"], "licenca": "GPL-2.0-only", "descricao": "Controle de versões de código"},
+ {"nome": "curl", "revisao": 2, "licenca": "curl", "descricao": "Baixa e envia arquivos pela internet"},
+ {"nome": "openssh", "revisao": 2, "licenca": "BSD-2-Clause", "descricao": "Acesso seguro a outros computadores: ssh, scp e sftp"},
+ {"nome": "python", "revisao": 2, "licenca": "PSF-2.0", "descricao": "Linguagem Python 3, com pip"},
  {"nome": "linux", "revisao": 1, "licenca": "MPL-2.0, LGPL-2.1-or-later e GPL-3.0 com exceção", "descricao": "Roda programas de Linux para arm64"}
 ]
