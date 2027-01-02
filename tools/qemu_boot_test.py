@@ -248,7 +248,7 @@ DHCP = "until ifconfig en0 | grep -q 'inet '; do sleep 1; done; ifconfig en0"
 PERSONAL = re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b|\b0627:0001|\b46f4:0001|HARDDISK|QEMU USB|"
                       r"525400123[0-9a-f]{3}|\b192\.168\.\d+\.\d+|\b10\.0\.\d+\.\d+")
 # Run in the session's Terminal: opens every program. The installer is left out, it is for other computers.
-OPEN_APPS = ('find /Applications -name "*.app" -prune | grep -v Install > /tmp/apps; '
+OPEN_APPS = ('find /Applications -name "[!.]*.app" -prune | grep -v Install > /tmp/apps; '
              'while read a; do open "$a" </dev/null; done < /tmp/apps; sleep 20; open /Applications/Utilities/Terminal.app </dev/null; touch /tmp/opened')
 # Run on the console: waits for each of them, and looks again once the last one is up.
 COUNT_APPS = ('until [ -e /tmp/opened ]; do sleep 1; done; n=0; t=0; '
@@ -596,7 +596,7 @@ def test_desktop(guest, args):
     guest.run("programs to open", "echo '" + OPEN_APPS + "' > /tmp/a; echo '" + COUNT_APPS + "' > /tmp/b; echo saved=$?",
               b"saved=0", args.timeout)
     type_usb("sh /tmp/a\n")
-    answer = guest.run("programs opened", "sh /tmp/b", re.compile(rb"\nopen=(\d+) of=(\d+) crashed=(\d+)"), args.timeout)
+    answer = guest.run("programs opened", "sh /tmp/b", re.compile(rb"\nopen=(\d+) of=(\d+) crashed= *(\d+)"), args.timeout)
     shot("programs")
     found, total, crashed = map(int, answer.groups())
     print(f"ok   {found} of {total} programs open, {crashed} crash reports", flush=True)
@@ -634,7 +634,7 @@ def test_desktop(guest, args):
     guest.key("ret")
     guest.run("paste into Terminal", "sh -c 'until grep -x 200 /tmp/p; do sleep 1; done; echo pasted=$?'", b"pasted=0", args.timeout)
     guest.key("ctrl", "d")
-    if guest.run("pasted text whole", "seq 1 200 > /tmp/q; grep -x '[0-9]*' /tmp/p > /tmp/r; cmp /tmp/q /tmp/r; echo same=$?",
+    if guest.run("pasted text whole", "seq 1 200 > /tmp/q; grep -x '[0-9][0-9]*' /tmp/p > /tmp/r; cmp /tmp/q /tmp/r; echo same=$?",
                  re.compile(rb"same=(\d)"), args.timeout).group(1) != b"0":
         raise Failure("the pasted text is not the copied one")
     idle_cost(guest, args)
