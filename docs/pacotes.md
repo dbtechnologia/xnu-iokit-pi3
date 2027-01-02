@@ -40,14 +40,14 @@ Os nomes em inglês também valem: `search`, `info`, `install`, `update`, `remov
 
 | Programa | Versão | Para baixar | No cartão | Observação |
 |---|---|---|---|---|
-| curl | 8.21.0 | 1,9 MB | 7,9 MB | Baixa e envia arquivos pela internet |
-| git | 2.54.0 | 5,2 MB | 46,5 MB | Instala junto o less e o nano |
-| htop | 3.5.1 | 0,2 MB | 0,8 MB | Monitor de processos, memória e processador |
+| curl | 8.21.0 | 1,8 MB | 5,8 MB | Baixa e envia arquivos pela internet |
+| git | 2.54.0 | 4,9 MB | 32,9 MB | Instala junto o less e o nano |
+| htop | 3.5.1 | 0,2 MB | 0,7 MB | Monitor de processos, memória e processador |
 | less | 692 | 0,2 MB | 0,7 MB | Leitor de textos longos, página a página |
 | linux | 2.39 | 2,1 MB | 8,3 MB | Ver [<kbd>Programas de Linux</kbd>](#programas-de-linux) |
-| nano | 9.1 | 0,4 MB | 1,6 MB | Editor de texto simples |
-| openssh | 10.4p1 | 4,5 MB | 63,0 MB | Só o cliente: `ssh`, `scp`, `sftp` |
-| python | 3.13.14 | 13,5 MB | 83,2 MB | Com `pip` |
+| nano | 9.1 | 0,4 MB | 1,3 MB | Editor de texto simples |
+| openssh | 10.4p1 | 4,2 MB | 45,3 MB | Só o cliente: `ssh`, `scp`, `sftp` |
+| python | 3.13.14 | 13,4 MB | 79,3 MB | Com `pip` |
 | vim | 9.2.0389 | 5,7 MB | 26,8 MB | Editor de texto avançado |
 
 Um só conjunto serve às três placas, porque todas têm o processador Cortex-A53 de 64 bits. Tudo fica em `/opt/puredarwin`, separado do sistema.
