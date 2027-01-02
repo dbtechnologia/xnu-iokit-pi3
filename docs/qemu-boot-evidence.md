@@ -35,6 +35,9 @@ Data: 28-12-2026, atualizado em 29-12-2026. PureDarwin `bc192982`, xnu-loader `1
 | `en0` pelo LAN7800 emulado: link, DHCP, `ping` de 56, 1400 e 462 bytes | passa (`--test ethernet --ethernet lan7800`) |
 | `en0` pelo LAN9514 emulado, com o DTB do Pi 2B | passa (`--test ethernet --ethernet lan9514`) |
 | Teclado, mouse e rede juntos no mesmo hub, com o desktop aberto | passa (`--test desktop --ethernet lan7800`) |
+| Tela com dois quadros: o compositor troca de quadro em vez de copiar | passa, 3B+ e 3B (`--test desktop`) |
+| Video Player pela CPU: abrir pelo Terminal, tocar em janela e em tela cheia sobre a barra de menus e o Dock, barra flutuante, voltar, pausar e fechar | passa, 3B+ e 3B (`--test desktop`) |
+| Serviço do decodificador sem o chip: espera dormindo, e o vídeo vai para a CPU | passa (`--test desktop`) |
 | Compositor derrubado de propósito: relatório de queda, login de volta e desktop completo | passa (`--test desktop`) |
 | Relatório automático lido do cartão, nos três modelos | passa |
 | `reboot` e `halt` pelo watchdog do BCM2835 | passa |
@@ -47,7 +50,7 @@ Data: 28-12-2026, atualizado em 29-12-2026. PureDarwin `bc192982`, xnu-loader `1
 - Cache, ordenação de memória, DMA e temporização do cartão são idealizados. Defeitos dessas classes só aparecem na placa.
 - A velocidade do desktop no emulador não indica a da placa. Não há aceleração por GPU.
 - O QEMU não tem PWM: o driver de áudio inicia com registradores em RAM e nada é ouvido.
-- Wi-Fi, Bluetooth, VCHIQ e V3D não estão na imagem.
+- O emulador não tem o VideoCore: H.264 pelo chip, camada de vídeo em tela cheia, ponteiro em plano próprio, Wi-Fi, Bluetooth e som pelo HDMI estão na imagem, mas só a placa os confirma. O V3D (3D) não está na imagem.
 
 ## A parada depois de `MCFG: not found in ACPI`
 
