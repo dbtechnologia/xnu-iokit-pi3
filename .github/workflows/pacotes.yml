@@ -9,6 +9,8 @@ on:
     paths:
       - "pacotes/**"
       - "!pacotes/publicado/**"
+      - "!pacotes/juntar.sh"
+      - "!pacotes/prova.sh"
       - ".github/workflows/pacotes.yml"
   workflow_dispatch:
 

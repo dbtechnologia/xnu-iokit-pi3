@@ -19,5 +19,8 @@
   pluginsSupport = false;
 }).overrideAttrs (old: {
   patches = (old.patches or [ ]) ++ [ ./memory-types.patch ./dwc2-channel-halt.patch ./usb-split.patch ];
+  # the network behind them
+  buildInputs = old.buildInputs ++ [ pkgs.libslirp ];
+  configureFlags = old.configureFlags ++ [ "--enable-slirp" ];
   doCheck = false;
 })

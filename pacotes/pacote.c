@@ -42,7 +42,7 @@ static const char *raiz(void) { return ""; }
 
 #define ID "org.puredarwin.pacote."
 #define PREFIXO "opt/puredarwin"
-#define URL_INDICE "https://github.com/dbtechnologia/xnu-iokit-pi3/releases/download/pacotes/indice"
+#define URL_INDICE "https://github.com/dbtechnologia/PureDarwinXmas2026PI/releases/download/pacotes/indice"
 #define INDICE_MAX (1024 * 1024)
 #define MAX 512
 

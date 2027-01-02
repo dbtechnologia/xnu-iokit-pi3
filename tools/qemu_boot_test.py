@@ -16,6 +16,8 @@ card's FAT partition. Two more modes:
                    again, and saves screenshots
   --test ethernet  replaces the USB keyboard by the board's Ethernet chip
                    (pi_ethernet_usbredir.py), gets an address over DHCP and pings
+  --test packages  installs, uses and removes every terminal program, on a card
+                   larger than the image (qemu_packages.py)
 
 --ethernet names the chip; with the desktop test it shares a hub with the
 keyboard and the mouse, which must keep working while it is polled.
@@ -39,12 +41,13 @@ import tempfile
 import threading
 import time
 
+import qemu_packages
 from pi_ethernet_usbredir import CHIPS, PiEthernet
 
 ANSI = re.compile(rb"\x1b\[[0-9;?]*[a-zA-Z]")
 PROMPT = b"\x1b[?2004h"  # zsh turns bracketed paste on each time it reads a line
 # The start-up on a small television, 1360 x 768, as the one of the physical tests
-SCREENS = {"boot": (1360, 768), "desktop": (1920, 1080), "ethernet": (1920, 1080)}
+SCREENS = {"boot": (1360, 768), "desktop": (1920, 1080), "ethernet": (1920, 1080), "packages": (1360, 768)}
 SLOW = "usb_version=1"  # a full speed device, as most keyboards and mice are
 VIDEO_MEMORY = 128 << 20  # gpu_mem in config.txt: the board's memory map ends at 896 MiB
 FRAMEBUFFER = (1 << 30) - VIDEO_MEMORY + (1 << 20)  # bcm2835-fb leaves 1 MiB below
@@ -72,7 +75,14 @@ class Guest:
         self.log_name = args.log
         self.card = card
         self.lan = None
-        if args.ethernet:
+        self.failure = Failure
+        if args.test == "packages":
+            stick, network = qemu_packages.prepare(args.packages, tmp)
+            self.lan = PiEthernet(os.path.join(tmp, "lan"), args.ethernet, "high", os.path.join(tmp, "cable"))
+            command += [*network, "-chardev", f"socket,id=lan,path={tmp}/lan", "-device", "usb-hub,port=1",
+                        "-device", "usb-redir,chardev=lan,port=1.1",
+                        "-drive", f"if=none,id=stick,file={stick},format=raw", "-device", "usb-storage,drive=stick,port=1.2"]
+        elif args.ethernet:
             # As on the board, everything hangs off one high speed hub, and the
             # keyboard and the mouse are slower: they need split transactions.
             alone = args.test == "ethernet"
@@ -699,7 +709,8 @@ def test_ethernet(guest, args):
         raise Failure(f"{args.ethernet}: no zero-length packet after a 512-byte transfer")
 
 
-TESTS = {"boot": test_boot, "desktop": test_desktop, "ethernet": test_ethernet}
+TESTS = {"boot": test_boot, "desktop": test_desktop, "ethernet": test_ethernet,
+         "packages": lambda guest, args: qemu_packages.test(guest, args, boot_to_shell, start_noted)}
 
 
 def main():
@@ -714,10 +725,13 @@ def main():
     parser.add_argument("--test", choices=TESTS, default="boot")
     parser.add_argument("--ethernet", choices=CHIPS, help="put this chip on the USB bus")
     parser.add_argument("--screenshots", help="directory for the desktop test's PPM files")
+    parser.add_argument("--packages", help="directory made by pacotes/juntar.sh, for --test packages")
     parser.add_argument("--no-usb", action="store_true")
     args = parser.parse_args()
-    if args.test == "ethernet" and not args.ethernet:
-        parser.error("--test ethernet needs --ethernet")
+    if args.test in ("ethernet", "packages") and not args.ethernet:
+        parser.error(f"--test {args.test} needs --ethernet")
+    if args.test == "packages" and not args.packages:
+        parser.error("--test packages needs --packages")
 
     with tempfile.TemporaryDirectory() as tmp:
         # The image is an artifact and the guest writes to its card, so use a
@@ -725,7 +739,7 @@ def main():
         card = os.path.join(tmp, "card.img")
         subprocess.run(["cp", "--sparse=always", args.image, card], check=True)
         os.chmod(card, 0o644)
-        os.truncate(card, 4 << 30)
+        os.truncate(card, qemu_packages.CARD if args.test == "packages" else 4 << 30)
         if args.test == "ethernet":
             # As if the start before this one had stopped half way.
             subprocess.run(["mcopy", "-i", f"{card}@@{ESP_OFFSET}", "-", "::/PARTIDA.TRY"],

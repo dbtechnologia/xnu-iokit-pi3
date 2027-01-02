@@ -7,7 +7,8 @@ the other end of it. It answers as the Ethernet function of the Pi 3B+
 (LAN7800, 0424:7800) or of the Pi 2B and 3B (LAN9514, 0424:ec00): descriptors,
 vendor register requests, internal PHY, and bulk frames with each chip's TX/RX
 command words. Behind the "cable" is one host, 192.168.7.1, that answers ARP
-and ping and hands out 192.168.7.2 over DHCP.
+and ping and hands out 192.168.7.2 over DHCP. With uplink=PATH the cable goes
+to QEMU's own network instead, a "-netdev stream" on that UNIX socket.
 
 A frame whose transfer is a multiple of the packet size and is not ended by a
 zero-length packet runs into the next one, as on the real bus, and is reported.
@@ -96,7 +97,7 @@ def ipv4(proto, src, dst, payload):
 
 
 class PiEthernet:
-    def __init__(self, path, chip="lan7800", speed="high"):
+    def __init__(self, path, chip="lan7800", speed="high", uplink=None):
         self.chip = CHIPS[chip]
         self.speed, self.mps = (2, 512) if speed == "high" else (1, 64)
         self.device = struct.pack("<BBHBBBBHHHBBBB", 18, 1, 0x0200, 255, 0, 255, 64,
@@ -118,6 +119,13 @@ class PiEthernet:
         self.pending = None         # what is left of the bulk IN transfer being read
         self.config = 0
         self.wide_ids = False
+        self.lock = threading.Lock()    # the two ends, USB and uplink
+        self.uplink = None
+        if uplink:
+            self.outside = socket.socket(socket.AF_UNIX)
+            self.outside.bind(uplink)
+            self.outside.listen(1)
+            threading.Thread(target=self.incoming, daemon=True).start()
         self.listener = socket.socket(socket.AF_UNIX)
         self.listener.bind(path)
         self.listener.listen(1)
@@ -133,17 +141,32 @@ class PiEthernet:
                 kind, length = struct.unpack("<II", self.recv(8))
                 ident = struct.unpack("<Q", self.recv(8))[0] if self.wide_ids \
                     else struct.unpack("<I", self.recv(4))[0]
-                self.packet(kind, ident, self.recv(length))
+                data = self.recv(length)
+                with self.lock:
+                    self.packet(kind, ident, data)
         except (EOFError, ConnectionError):
             pass
         except Exception as error:      # a dead thread must not look like silence
             self.errors.append(f"emulator failed: {error!r}")
             raise
 
-    def recv(self, size):
+    def incoming(self):
+        """Frames from the uplink, each behind its length."""
+        self.uplink, _ = self.outside.accept()
+        try:
+            while True:
+                frame = self.recv(struct.unpack(">I", self.recv(4, self.uplink))[0], self.uplink)
+                with self.lock:
+                    if len(self.frames) < 512:      # a full chip drops them, and TCP sends again
+                        self.frames.append(frame)
+                    self.feed()
+        except (EOFError, ConnectionError):
+            pass
+
+    def recv(self, size, sock=None):
         data = b""
         while len(data) < size:
-            part = self.sock.recv(size - len(data))
+            part = (sock or self.sock).recv(size - len(data))
             if not part:
                 raise EOFError
             data += part
@@ -308,6 +331,9 @@ class PiEthernet:
     # --------------------------------------------------- the other host
 
     def wire(self, frame):
+        if self.uplink:
+            self.uplink.sendall(struct.pack(">I", len(frame)) + frame)
+            return
         source, kind, body = frame[6:12], frame[12:14], frame[14:]
         if kind == b"\x08\x06" and body[6:8] == b"\0\x01" and body[24:28] == HOST_IP:
             self.counts["arp"] += 1
