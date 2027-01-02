@@ -727,6 +727,16 @@ def video(guest, args, type_usb, shot):
 
     guest.until("full screen video over the menu bar and the Dock", covered, 30)
     shot("video-full")
+
+    def controls():
+        guest.move(3, 3)
+        width, height, pixels = guest.screen()
+        line = pixels[(height - 40) * width * 3:(height - 39) * width * 3]
+        return sum(max(p) < 70 for p in zip(line[::3], line[1::3], line[2::3])) > width * 0.2
+
+    guest.until("controls float over the full screen video", controls, 60)
+    shot("video-controls")
+    guest.until("controls go when the mouse rests", covered, 60)
     guest.key("esc")
     guest.until("video back in its window", lambda: picture()[0] < window * 1.3, args.timeout)
     type_usb(" ")
